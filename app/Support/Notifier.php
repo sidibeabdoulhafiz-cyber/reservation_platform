@@ -73,6 +73,7 @@ final class Notifier
             config('mail.en_file') ? $envoi->queue($mail) : $envoi->send($mail);
         } catch (Throwable $e) {
             report($e);
+            JournalEmails::echec((string) $user->email, class_basename($mail), $e, $reservation->exists ? $reservation->id : null);
         }
     }
 }

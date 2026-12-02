@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Mail\Transport\BrevoTransport;
+use App\Support\JournalEmails;
+use Illuminate\Mail\Events\MessageSent;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -28,6 +31,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Mot de passe : 8 caractères minimum, avec au moins une lettre et un chiffre.
         Password::defaults(fn () => Password::min(8)->letters()->numbers());
+
+        Event::listen(MessageSent::class, [JournalEmails::class, 'remis']);
 
         // MAIL_MAILER=brevo : envoi par l'API Brevo (voir config/mail.php).
         Mail::extend('brevo', fn (array $config) => new BrevoTransport(

@@ -67,7 +67,7 @@ class SubmitPaymentProof
                 'montant_attendu' => $locked->montant,
                 'quantite_deduite' => (int) $locked->quantite,
                 'controle' => ControlePaiement::Conforme,
-                'capture_path' => $capture->store('captures', 'local'),
+                'capture_path' => \App\Support\ImagePropre::stocker($capture, 'captures', 'local'),
                 'capture_hash' => $hash,
                 'statut' => PaiementStatus::EnVerification,
             ]);

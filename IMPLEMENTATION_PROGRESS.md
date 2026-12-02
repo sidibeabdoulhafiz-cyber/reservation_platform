@@ -49,3 +49,16 @@ Fichier de reprise : à lire en premier après toute interruption.
 - Sur la page d'un événement, le message « Un compte existe déjà avec cet e-mail » reste affiché : il aide le client à se connecter, mais il révèle qu'une adresse est inscrite. Le risque est réduit par la limite à 10 par heure. Dites-moi si vous préférez un message neutre.
 - La vérification obligatoire de l'e-mail dépend du code à 6 chiffres (`CODE_CONNEXION`). Il est actif par défaut en production (tout sauf `APP_ENV=local`). Vérifiez que le `.env` du serveur n'a pas `APP_ENV=local`.
 - Le verrou anti-doublon utilise le cache : en production, `CACHE_STORE=database` convient.
+
+## Lot 3 : captures nettoyées et journal des e-mails (2 décembre 2026)
+
+**Ce qui a changé**
+- Les captures de reçus sont ré-encodées en JPEG à l'envoi : la position GPS, l'appareil et la date de prise de vue disparaissent, les images sont réduites à 1800 px au maximum, le nom du fichier est généré (jamais celui du client). Un fichier qui n'est pas une vraie image est refusé. Les anciennes captures déjà stockées ne sont pas modifiées.
+- Journal des e-mails (Administration > Plateforme > Journal des e-mails, lecture seule) : chaque e-mail accepté par Brevo est noté « Remis au service d'envoi », chaque refus est noté « Échec » avec la cause (les clés sont masquées). Le site n'affiche donc plus rien de faux quand Brevo refuse.
+- Migration : 2026_12_02_110000 (ajout seulement). Retour en arrière : `php artisan migrate:rollback --step=1`.
+- Tests : 115 sur 115 passent (6 nouveaux dans `Lot3CapturesEtEmailsTest.php`).
+
+**Limites honnêtes**
+- « Remis » veut dire accepté par Brevo, pas lu ni arrivé dans la boîte. Pour la livraison réelle, il faudra regarder le tableau de bord Brevo.
+- Si `MAIL_EN_FILE=true`, un échec survenu plus tard dans la file d'attente n'est pas encore noté dans ce journal.
+- La politique de sécurité de contenu (CSP) n'est pas encore ajoutée : elle demande d'abord de sortir le CSS et le JavaScript du gabarit (Lot performance), sinon elle casserait le site.
