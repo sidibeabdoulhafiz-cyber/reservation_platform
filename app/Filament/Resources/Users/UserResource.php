@@ -51,6 +51,7 @@ class UserResource extends Resource
                 ->options([
                     'client' => 'Client',
                     'controleur' => 'Contrôleur',
+                    'conducteur' => 'Conducteur',
                     'admin' => 'Administrateur',
                 ])
                 ->default('client')->required()
@@ -75,7 +76,7 @@ class UserResource extends Resource
                 TextColumn::make('role')->label('Rôle')->badge()
                     ->color(fn (string $state) => match ($state) {
                         'admin' => 'warning',
-                        'controleur' => 'info',
+                        'controleur', 'conducteur' => 'info',
                         default => 'gray',
                     }),
                 ...Dates::colonnes(),
@@ -87,6 +88,7 @@ class UserResource extends Resource
                 SelectFilter::make('role')->label('Rôle')->options([
                     'client' => 'Client',
                     'controleur' => 'Contrôleur',
+                    'conducteur' => 'Conducteur',
                     'admin' => 'Administrateur',
                 ]),
             ])

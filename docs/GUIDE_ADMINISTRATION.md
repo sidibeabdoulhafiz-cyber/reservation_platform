@@ -35,3 +35,8 @@ Voir `DEPLOIEMENT.md`. Après une mise à jour qui ajoute des tables, lancez `ph
 - 24 h avant chaque départ, le site vérifie les places payées. 50 % ou plus : le voyage est maintenu. Moins : il est annulé, les clients reçoivent un e-mail.
 - Réservations → filtre **Remboursement à faire** : remboursez chaque client vous-même (Wave), puis cliquez **Marquer remboursé**. Le site ne rembourse jamais automatiquement.
 - Le serveur doit faire tourner la tâche planifiée (`php artisan schedule:run` chaque minute).
+
+## Conducteurs
+- Utilisateurs → modifier un compte → Rôle **Conducteur**.
+- Départs → champ **Conducteur**. Il voit ses trajets sur le site (menu « Mes trajets »), sans aucun prix.
+- « Je suis parti » / « Arrivé » préviennent les passagers payés par e-mail.

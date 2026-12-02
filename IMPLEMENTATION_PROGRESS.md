@@ -143,3 +143,13 @@ Fichier de reprise : à lire en premier après toute interruption.
 - Tests : `Lot9SeuilMaintienTest` ; suite : 144 verts.
 
 **Décisions à confirmer** : le délai de 24 h avant départ, et l'avertissement des clients à la réservation (texte légal à valider).
+
+## Lot 10 — Espace conducteur
+
+**Fait**
+- Nouveau rôle « Conducteur » ; l'administrateur l'attribue à un compte et choisit le conducteur sur chaque départ (migration additive `2026_12_02_140000`, retour : `migrate:rollback --step=1`).
+- Pages `/conducteur` (mes trajets) et `/conducteur/departs/{id}` : places payées / total, arrêts avec heure et nombre de passagers, liens carte OpenStreetMap, Google Maps, Waze (gratuits, aucune clé API). **Aucun montant affiché.**
+- Boutons « Je suis parti » et « Arrivé » : e-mail aux passagers payés, une seule fois (verrou anti double clic), journal d'audit. Seul le conducteur assigné y a accès (403 sinon).
+- Tests : `Lot10ConducteurTest` ; suite : 147 verts.
+
+**Limites** : pas de suivi GPS en direct ni de carte intégrée (liens externes) ; notifications par e-mail seulement (Web Push bloqué : bibliothèque non installable ici).

@@ -52,6 +52,11 @@ final class Notifier
         self::envoyer($reservation, new PaiementRefuse($reservation, $motif));
     }
 
+    public static function infoTrajet(Reservation $reservation, string $titre, string $texte): void
+    {
+        self::envoyer($reservation, new \App\Mail\InfoTrajet($reservation, $titre, $texte));
+    }
+
     public static function departAnnule(Reservation $reservation): void
     {
         self::envoyer($reservation, new \App\Mail\DepartAnnule($reservation));

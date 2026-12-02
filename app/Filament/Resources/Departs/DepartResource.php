@@ -59,6 +59,8 @@ class DepartResource extends Resource
                         $set('places_total', $vehicule->capacite);
                     }
                 }),
+            Select::make('conducteur_id')->label('Conducteur')->relationship('conducteur', 'name', fn ($query) => $query->where('role', 'conducteur')->where('actif', true))->searchable()->preload()
+                ->helperText('Le conducteur voit ce départ dans son espace (sans aucun montant).'),
             DateTimePicker::make('depart_at')->label('Départ (aller)')->seconds(false)->required()
                 ->helperText('Heure de départ du premier arrêt.'),
             DateTimePicker::make('retour_at')->label('Retour')->seconds(false)->after('depart_at')

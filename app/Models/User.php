@@ -61,6 +61,11 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->role === UserRole::Admin->value;
     }
 
+    public function estConducteur(): bool
+    {
+        return $this->role === UserRole::Conducteur->value && $this->actif;
+    }
+
     public function peutScanner(): bool
     {
         return in_array($this->role, [UserRole::Admin->value, UserRole::Controleur->value], true)

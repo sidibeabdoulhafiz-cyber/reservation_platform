@@ -121,6 +121,9 @@
                     @if ($user->peutScanner())
                         <a href="{{ route('controle.scanner') }}" @class(['on' => request()->routeIs('controle.*')])>Contrôle</a>
                     @endif
+                    @if ($user->estConducteur())
+                        <a href="{{ route('conducteur.index') }}" @class(['on' => request()->routeIs('conducteur.*')])>Mes trajets</a>
+                    @endif
                     @if ($user->estAdmin())
                         <a href="{{ url('/admin') }}">Administration</a>
                     @endif
@@ -138,6 +141,9 @@
                         @csrf
                         <button type="submit" class="nav-btn outline">Déconnexion</button>
                     </form>
+                    @if ($user->estConducteur())
+                        <a href="{{ route('conducteur.index') }}" class="nav-btn outline mobile-only"><x-ico name="ticket" size="18" /> Mes trajets</a>
+                    @endif
                     @if ($user->peutScanner())
                         <a href="{{ route('controle.scanner') }}" class="nav-btn outline mobile-only"><x-ico name="scan" size="18" /> Contrôle</a>
                     @endif

@@ -29,6 +29,7 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'Allow: /',
     'Disallow: /admin',
     'Disallow: /controle',
+    'Disallow: /conducteur',
     'Disallow: /reservations/',
     'Disallow: /mes-reservations',
     'Disallow: /profile',
@@ -53,6 +54,10 @@ Route::middleware(['auth', 'code'])->group(function () {
             return redirect('/admin');
         }
 
+        if ($user->estConducteur()) {
+            return redirect()->route('conducteur.index');
+        }
+
         if ($user->peutScanner()) {
             return redirect()->route('controle.scanner');
         }
@@ -71,6 +76,8 @@ Route::middleware(['auth', 'code'])->group(function () {
     Route::get('/reservations/{reservation}/agenda.ics', CalendrierController::class)->name('reservations.agenda');
 
     Route::get('/controle', Scanner::class)->name('controle.scanner');
+    Route::get('/conducteur', \App\Livewire\Conducteur\Index::class)->name('conducteur.index');
+    Route::get('/conducteur/departs/{depart}', \App\Livewire\Conducteur\Trajet::class)->name('conducteur.trajet');
 
     Route::get('/captures/{paiement}', [CaptureController::class, 'show'])->name('captures.show');
 

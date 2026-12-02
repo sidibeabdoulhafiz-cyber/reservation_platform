@@ -11,7 +11,7 @@ class Depart extends Model
 {
     protected $fillable = [
         'evenement_id', 'vehicule_id', 'depart_at', 'retour_at',
-        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at',
+        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at',
     ];
 
     protected function casts(): array
@@ -24,6 +24,8 @@ class Depart extends Model
             'max_par_commande' => 'integer',
             'seuil_evalue_at' => 'datetime',
             'annule_at' => 'datetime',
+            'parti_at' => 'datetime',
+            'arrive_at' => 'datetime',
         ];
     }
 
@@ -35,6 +37,11 @@ class Depart extends Model
     public function vehicule(): BelongsTo
     {
         return $this->belongsTo(Vehicule::class);
+    }
+
+    public function conducteur(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'conducteur_id');
     }
 
     public function tarifs(): HasMany
