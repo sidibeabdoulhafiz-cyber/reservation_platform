@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\TypeBillet;
 use App\Models\User;
 use App\Support\Codes;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
@@ -41,7 +42,40 @@ class CreateReservation
         }
         RateLimiter::hit($cle, 60);
 
+        // Anti double clic : une seule création à la fois par personne (verrou de 10 secondes).
+        $verrou = Cache::lock('creation-reservation:'.$user->id, 10);
+        if (! $verrou->get()) {
+            throw ValidationException::withMessages([
+                'reservation' => 'Votre réservation est déjà en cours de création. Patientez un instant.',
+            ]);
+        }
+
+        try {
+            return $this->creer($user, $choix);
+        } finally {
+            $verrou->release();
+        }
+    }
+
+    private function creer(User $user, array $choix): Reservation
+    {
         return DB::transaction(function () use ($user, $choix) {
+            // Un rechargement ou un second clic juste après ne crée pas de doublon : on renvoie la réservation identique.
+            $doublon = $user->reservations()
+                ->where('statut', ReservationStatus::APayer->value)
+                ->where('type', $choix['type'])
+                ->where('quantite', (int) $choix['quantite'])
+                ->where('depart_id', $choix['type'] === ReservationType::Transport->value ? (int) $choix['depart_id'] : null)
+                ->where('zone_id', $choix['type'] === ReservationType::Transport->value ? (int) $choix['zone_id'] : null)
+                ->where('type_billet_id', $choix['type'] === ReservationType::Transport->value ? null : (int) $choix['type_billet_id'])
+                ->where('created_at', '>=', now()->subMinutes(2))
+                ->latest('id')
+                ->first();
+
+            if ($doublon) {
+                return $doublon;
+            }
+
             $enCours = $user->reservations()
                 ->where('statut', ReservationStatus::APayer->value)
                 ->lockForUpdate()

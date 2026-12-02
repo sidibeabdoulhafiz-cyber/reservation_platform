@@ -36,3 +36,16 @@ Fichier de reprise : à lire en premier après toute interruption.
 1. Mettre à jour le serveur (voir DEPLOIEMENT.md), puis `php artisan migrate`.
 2. Vous connecter à /admin, ouvrir « Mon profil » et activer la double authentification. Notez les codes de secours.
 3. Puis ajouter `ADMIN_2FA_OBLIGATOIRE=true` dans le `.env` du serveur.
+
+## Lot 2 : authentification et doublons (2 décembre 2026)
+
+**Ce qui a changé**
+- Mot de passe oublié : la réponse est toujours la même, que le compte existe ou non (plus de moyen de deviner les e-mails inscrits). Limite : 5 demandes par minute.
+- Inscription : 10 par heure et par adresse IP (page d'inscription et création de compte depuis la page d'un événement). Connexion : 30 essais par minute et par IP, en plus de la limite de 5 essais par e-mail déjà présente.
+- Doublons de réservation : un verrou de 10 secondes par personne, et un second clic ou un rechargement dans les 2 minutes qui suivent renvoie la réservation déjà créée au lieu d'en créer une deuxième.
+- Tests : 109 sur 109 passent (6 nouveaux dans `Lot2AuthentificationEtDoublonsTest.php`). Aucune migration.
+
+**Limites honnêtes**
+- Sur la page d'un événement, le message « Un compte existe déjà avec cet e-mail » reste affiché : il aide le client à se connecter, mais il révèle qu'une adresse est inscrite. Le risque est réduit par la limite à 10 par heure. Dites-moi si vous préférez un message neutre.
+- La vérification obligatoire de l'e-mail dépend du code à 6 chiffres (`CODE_CONNEXION`). Il est actif par défaut en production (tout sauf `APP_ENV=local`). Vérifiez que le `.env` du serveur n'a pas `APP_ENV=local`.
+- Le verrou anti-doublon utilise le cache : en production, `CACHE_STORE=database` convient.

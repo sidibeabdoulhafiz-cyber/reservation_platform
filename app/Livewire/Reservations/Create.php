@@ -327,6 +327,14 @@ class Create extends Component
             return;
         }
 
+        // Création de compte en masse : 10 comptes par heure et par adresse IP au maximum.
+        $cleCreation = 'creation-compte:'.request()->ip();
+        if (RateLimiter::tooManyAttempts($cleCreation, 10)) {
+            throw ValidationException::withMessages([
+                'email' => 'Trop de comptes créés depuis cette connexion. Réessayez plus tard.',
+            ]);
+        }
+
         $this->tel = preg_replace('/[^\d+]/', '', $this->tel) ?? '';
         $this->email = Str::lower(trim($this->email));
 
@@ -346,6 +354,8 @@ class Create extends Component
         ], [
             'password' => 'mot de passe',
         ]);
+
+        RateLimiter::hit($cleCreation, 3600);
 
         $user = User::create([
             'name' => $this->nom,
