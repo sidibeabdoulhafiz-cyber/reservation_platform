@@ -133,6 +133,8 @@
             <div class="nav-user">
                 <a href="{{ route('organisateurs') }}" class="nav-btn outline desk" style="white-space:nowrap" data-devis-cta><x-ico name="chat" size="18" /> Demander un devis</a>
                 @auth
+                    @php $nbAlertes = \App\Models\Alerte::where('user_id', $user->id)->whereNull('lu_at')->count(); @endphp
+                    <a href="{{ route('alertes') }}" class="nav-btn outline" title="Alertes" aria-label="Alertes"><x-ico name="bell" size="18" />@if ($nbAlertes > 0)<span class="badge-alertes" style="background:#FB7212;color:#fff;border-radius:99px;padding:0 6px;font-size:12px;margin-left:4px">{{ $nbAlertes }}</span>@endif</a>
                     <a href="{{ route('profile.edit') }}" class="nav-btn desk" title="Mon profil">
                         <span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
                         {{ \Illuminate\Support\Str::of($user->name)->before(' ') }}

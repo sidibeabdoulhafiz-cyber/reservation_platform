@@ -105,6 +105,7 @@ class Settings extends Page
         'mail_rappel_veille' => 'Rappel la veille du départ',
         'mail_rappel_depart' => 'Rappel 2 h avant le départ',
         'mail_accuse_reception' => 'Accusé de réception des formulaires',
+        'alertes_actives' => 'Alertes dans le site et notifications Web Push (cloche)',
     ];
 
     /** Réglages texte simples enregistrés tels quels (clé => libellé). */

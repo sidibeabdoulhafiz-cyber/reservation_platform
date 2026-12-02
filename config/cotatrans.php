@@ -20,6 +20,9 @@ return [
     'seuil_maintien_pourcent' => (int) env('SEUIL_MAINTIEN_POURCENT', 50),
     'seuil_evaluation_heures' => (int) env('SEUIL_EVALUATION_HEURES', 24),
 
+    // Web Push : clés VAPID uniquement dans le .env (jamais dans le code ni sur Git).
+    'vapid' => ['public' => env('VAPID_PUBLIC_KEY'), 'private' => env('VAPID_PRIVATE_KEY')],
+
     // Durée de validité d'un code (minutes).
     'code_validite_minutes' => 10,
 ];

@@ -30,6 +30,7 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'Disallow: /admin',
     'Disallow: /controle',
     'Disallow: /conducteur',
+    'Disallow: /alertes',
     'Disallow: /reservations/',
     'Disallow: /mes-reservations',
     'Disallow: /profile',
@@ -77,6 +78,9 @@ Route::middleware(['auth', 'code'])->group(function () {
 
     Route::get('/controle', Scanner::class)->name('controle.scanner');
     Route::get('/departs/{depart}/liste', \App\Http\Controllers\ListePassagersController::class)->name('departs.liste');
+    Route::get('/alertes', \App\Livewire\Alertes\Liste::class)->name('alertes');
+    Route::post('/push/abonner', [\App\Http\Controllers\PushController::class, 'abonner'])->middleware('throttle:20,1')->name('push.abonner');
+    Route::post('/push/desabonner', [\App\Http\Controllers\PushController::class, 'desabonner'])->middleware('throttle:20,1')->name('push.desabonner');
     Route::get('/conducteur', \App\Livewire\Conducteur\Index::class)->name('conducteur.index');
     Route::get('/conducteur/departs/{depart}', \App\Livewire\Conducteur\Trajet::class)->name('conducteur.trajet');
 

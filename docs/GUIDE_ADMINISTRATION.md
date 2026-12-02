@@ -47,3 +47,11 @@ Voir `DEPLOIEMENT.md`. Après une mise à jour qui ajoute des tables, lancez `ph
 
 ## Changements d'horaire
 Quand vous modifiez l'heure d'un départ ou le point/heure de ramassage d'un arrêt, les passagers payés concernés reçoivent un e-mail automatiquement. Vérifiez l'heure avant d'enregistrer.
+
+## Alertes et notifications sur téléphone
+- La cloche en haut du site affiche les alertes non lues. Réglages → « Alertes… » les coupe pour tout le monde ; chaque client peut les couper sur sa page Alertes.
+- **Activer les notifications sur l'appareil (Web Push)** — à faire une fois sur le serveur :
+  1. `composer require minishlink/web-push`
+  2. `vendor/bin/web-push generate-vapid-keys` puis copiez les deux clés dans le `.env` : `VAPID_PUBLIC_KEY=...` et `VAPID_PRIVATE_KEY=...` (ne les partagez jamais, ne les mettez jamais sur GitHub).
+  3. `php artisan config:clear`
+- Les navigateurs demandent la permission au client. Sur iPhone, l'application doit d'abord être installée sur l'écran d'accueil.

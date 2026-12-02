@@ -170,3 +170,9 @@ Fichier de reprise : à lire en premier après toute interruption.
 
 ## Reste à faire (honnêtement non fait)
 Notifications Web Push (bibliothèque non installable ici), paiement SasPay (clés, accord et documentation du propriétaire nécessaires), formulaires intelligents (brouillons, copie d'un événement précédent), photos avec recadrage, scan hors ligne, CSP stricte, avis vérifiés / codes promo / parrainage / pages villes, Pest (à installer de votre côté).
+
+## Lot 13 — Alertes (cloche) et Web Push
+
+**Fait** : cloche avec compteur, page « Alertes » (lire, tout marquer lu), coupure par l'administrateur (Réglages → « Alertes dans le site… ») et par chaque utilisateur, alertes créées pour billets confirmés, reçu refusé, départ annulé, horaire/arrêt modifié, parti/arrivé. Abonnement du navigateur (HTTPS obligatoire, propre à chaque compte), gestionnaire Push dans `public/sw.js`. Migration additive `2026_12_02_150000`. Tests : `Lot13AlertesTest` ; suite : 155 verts.
+
+**Limite honnête** : l'envoi Push réel (notification sur l'appareil) demande la bibliothèque `minishlink/web-push`, non installable ici (Packagist refusé) et non testé. Sans elle, le bouton d'activation n'apparaît pas et les alertes restent dans le site. Pour l'activer : voir docs/GUIDE_ADMINISTRATION.md.

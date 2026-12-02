@@ -45,21 +45,25 @@ final class Notifier
     public static function billetsConfirmes(Reservation $reservation): void
     {
         self::envoyer($reservation, new BilletsConfirmes($reservation));
+        Alertes::envoyer($reservation->user, 'Billets confirmés', 'Votre paiement est validé, vos billets sont prêts.', route('reservations.show', $reservation));
     }
 
     public static function paiementRefuse(Reservation $reservation, string $motif): void
     {
         self::envoyer($reservation, new PaiementRefuse($reservation, $motif));
+        Alertes::envoyer($reservation->user, 'Reçu non validé', 'Envoyez un nouveau reçu pour confirmer vos places.', route('reservations.show', $reservation));
     }
 
     public static function infoTrajet(Reservation $reservation, string $titre, string $texte): void
     {
         self::envoyer($reservation, new \App\Mail\InfoTrajet($reservation, $titre, $texte));
+        Alertes::envoyer($reservation->user, $titre, ucfirst($texte), route('reservations.show', $reservation));
     }
 
     public static function departAnnule(Reservation $reservation): void
     {
         self::envoyer($reservation, new \App\Mail\DepartAnnule($reservation));
+        Alertes::envoyer($reservation->user, 'Départ annulé', 'Votre départ est annulé, vous serez remboursé.', route('reservations.show', $reservation));
     }
 
     public static function rappelDepart(Reservation $reservation, string $moment): void

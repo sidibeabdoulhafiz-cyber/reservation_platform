@@ -8,13 +8,13 @@
  *  - En cache : images, logos et icônes du site, ainsi que la page hors connexion.
  * Changer VERSION à chaque modification de ce fichier : les anciens caches sont effacés.
  */
-const VERSION = 'ct-v1';
+const VERSION = 'ct-v2';
 const STATIQUE = VERSION + '-statique';
 const HORS_LIGNE = '/hors-ligne.html';
 const PRECHARGE = [HORS_LIGNE, '/images/logo-horizontal-blanc.svg', '/images/icone-192.png'];
 const INTERDITS = ['/admin', '/livewire', '/reservations', '/mes-reservations', '/mes-billets', '/controle', '/captures', '/profile',
     '/login', '/logout', '/register', '/verification', '/forgot-password', '/reset-password', '/verify-email', '/confirm-password',
-    '/storage', '/dev', '/notifications'];
+    '/storage', '/dev', '/notifications', '/alertes', '/push'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(STATIQUE).then((c) => c.addAll(PRECHARGE)).then(() => self.skipWaiting()));
@@ -51,4 +51,19 @@ self.addEventListener('fetch', (event) => {
         }));
     }
     // Tout le reste (dont Livewire et les scripts de paiement) : comportement normal du navigateur.
+});
+
+// Notification Web Push (le contenu vient du serveur ; clic = ouvre la page indiquée sur ce site uniquement).
+self.addEventListener('push', (event) => {
+    let d = {};
+    try { d = event.data ? event.data.json() : {}; } catch (e) { d = {}; }
+    event.waitUntil(self.registration.showNotification(d.titre || 'CotaTrans', {
+        body: d.texte || '', icon: '/images/icone-192.png', badge: '/images/icone-192.png', data: { url: d.url || '/alertes' },
+    }));
+});
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    let cible = '/alertes';
+    try { const u = new URL(event.notification.data.url, self.location.origin); if (u.origin === self.location.origin) cible = u.href; } catch (e) {}
+    event.waitUntil(clients.openWindow(cible));
 });
