@@ -25,3 +25,8 @@ Le voyage est maintenu si au moins 50 % des places sont vendues. Sinon il est an
 
 ## Mise à jour du serveur
 Voir `DEPLOIEMENT.md`. Après une mise à jour qui ajoute des tables, lancez `php artisan migrate`.
+
+## Dates, filtres et fiche utilisateur
+- Chaque liste (utilisateurs, paiements, réservations, messages, événements, véhicules) montre « Créé le » et « Modifié le ». Le filtre **Période** garde les lignes entre deux dates.
+- Utilisateurs → **Fiche** : toutes les informations d'un compte (dates, double authentification, réservations, total payé).
+- Utilisateurs → **Anonymiser** : efface les données personnelles d'un compte après confirmation et motif. Impossible sur votre propre compte ou sur le dernier administrateur. L'action est inscrite au journal d'audit.

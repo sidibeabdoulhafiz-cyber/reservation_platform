@@ -11,6 +11,7 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Support\Dates;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -62,8 +63,10 @@ class ReservationResource extends Resource
                     ->sortable(),
                 TextColumn::make('statut')->badge(),
                 TextColumn::make('created_at')->label('Créée le')->dateTime('d/m/Y H:i')->sortable(),
+                TextColumn::make('updated_at')->label('Modifiée le')->dateTime('d/m/Y H:i')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Dates::filtrePeriode(),
                 SelectFilter::make('statut')->options(ReservationStatus::class),
             ])
             ->recordActions([

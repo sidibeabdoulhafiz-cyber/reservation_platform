@@ -23,6 +23,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Support\Dates;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
@@ -126,6 +127,7 @@ class MessageResource extends Resource
             ])
             ->recordUrl(null)
             ->filters([
+                Dates::filtrePeriode(),
                 SelectFilter::make('type')->options(['organisateur' => 'Organisateurs', 'contact' => 'Contact']),
                 SelectFilter::make('statut')->options(self::STATUTS),
             ])

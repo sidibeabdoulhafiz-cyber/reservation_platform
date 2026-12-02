@@ -24,6 +24,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Support\Dates;
 use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
@@ -128,6 +129,7 @@ class EvenementResource extends Resource
                 TextColumn::make('titre')->searchable()->sortable()
                     ->description(fn (Evenement $record) => $record->lieu),
                 TextColumn::make('debut_at')->label('Date')->dateTime('d/m/Y H:i')->sortable(),
+                ...Dates::colonnes(),
                 TextColumn::make('categorie')->label('Catégorie')->badge()->color('gray')
                     ->formatStateUsing(fn (?string $state) => Evenement::CATEGORIES[$state] ?? '—')->toggleable(),
                 TextColumn::make('departs_count')->label('Départs')->counts('departs'),
@@ -145,6 +147,7 @@ class EvenementResource extends Resource
                         default => 'danger',
                     }),
             ])
+            ->filters([Dates::filtrePeriode()])
             ->recordActions([
                 Action::make('voir')->label('Voir la page')->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('gray')

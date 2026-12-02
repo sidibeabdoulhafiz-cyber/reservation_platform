@@ -118,3 +118,17 @@ Fichier de reprise : à lire en premier après toute interruption.
 - Aucun prix ni commission n'est affiché ni promis : le devis est traité à la main par votre équipe, comme vous l'avez décidé (la commission reste à fixer).
 - Le suivi des conversions n'est pas vérifié contre un vrai compte Google Analytics ou Meta (je n'ai pas vos identifiants).
 - Le bouton « Devis » est ajouté en plus des onglets existants. Si vous préférez un menu plus court sur ordinateur, dites-le moi.
+
+## Lot 8 — Dates, filtres « Période », fiche utilisateur, anonymisation
+
+**Fait**
+- Colonnes « Créé le » / « Modifié le » et filtre « Période » (du / au) sur utilisateurs, paiements, réservations, messages, événements, véhicules (`app/Filament/Support/Dates.php`).
+- Paiements : « Envoyé le », « Payé le » et « Vérifié le », avec filtres de période.
+- Utilisateurs : bouton « Fiche » (identité, dates, sécurité/2FA, activité) et action « Anonymiser » (motif obligatoire, journalisée ; impossible sur soi-même ou le dernier administrateur).
+- Tests : `tests/Feature/Lot8DatesBackOfficeTest.php` ; suite complète : 140 tests verts.
+
+**Limites honnêtes**
+- Vérification visuelle Playwright de l'admin faite en local sans les assets Filament publiés (erreur JS locale `filamentSchema`) : à recontrôler sur le serveur après `php artisan filament:assets`.
+- Pest non installable ici (Packagist refusé) : tests en PHPUnit.
+
+**À faire par vous** : mise à jour serveur habituelle (`git pull`, `php artisan migrate --force`, `php artisan filament:assets`, vider le cache).

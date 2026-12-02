@@ -15,6 +15,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
+use App\Filament\Support\Dates;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -71,9 +72,14 @@ class PaiementResource extends Resource
                 TextColumn::make('controle')->badge(),
                 TextColumn::make('statut')->badge(),
                 TextColumn::make('transaction_id')->label('Transaction')->searchable()->toggleable(),
-                TextColumn::make('created_at')->label('Reçu le')->dateTime('d/m/Y H:i')->sortable(),
+                TextColumn::make('created_at')->label('Envoyé le')->dateTime('d/m/Y H:i')->sortable(),
+                TextColumn::make('payé_le')->label('Payé le')->state(fn (Paiement $r) => $r->statut === PaiementStatus::Valide ? $r->verifie_at : null)->dateTime('d/m/Y H:i')->placeholder('—')->toggleable(),
+                TextColumn::make('verifie_at')->label('Vérifié le')->dateTime('d/m/Y H:i')->sortable()->placeholder('—')->toggleable(),
+                TextColumn::make('updated_at')->label('Modifié le')->dateTime('d/m/Y H:i')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                Dates::filtrePeriode('created_at', 'periode', 'Envoyé'),
+                Dates::filtrePeriode('verifie_at', 'periode_verif', 'Vérifié'),
                 SelectFilter::make('statut')->options(PaiementStatus::class)->default(PaiementStatus::EnVerification->value),
             ])
             ->recordActions([

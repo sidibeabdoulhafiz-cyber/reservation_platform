@@ -5,7 +5,15 @@ namespace App\Filament\Resources\Users;
 use App\Filament\Resources\Users\Pages\ManageUsers;
 use App\Models\User;
 use BackedEnum;
+use App\Actions\Compte\SupprimerDonnees;
+use App\Enums\PaiementStatus;
+use App\Enums\UserRole;
+use App\Models\Paiement;
+use App\Support\Audit;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Notifications\Notification;
+use Illuminate\Validation\ValidationException;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -13,6 +21,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use App\Filament\Support\Dates;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 
@@ -69,17 +78,36 @@ class UserResource extends Resource
                         'controleur' => 'info',
                         default => 'gray',
                     }),
+                ...Dates::colonnes(),
                 ToggleColumn::make('actif')->label('Actif')
                     ->disabled(fn (User $record) => $record->is(auth()->user())), // pas d'auto-suspension
             ])
             ->filters([
+                Dates::filtrePeriode(),
                 SelectFilter::make('role')->label('Rôle')->options([
                     'client' => 'Client',
                     'controleur' => 'Contrôleur',
                     'admin' => 'Administrateur',
                 ]),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([
+                Action::make('fiche')
+                    ->label('Fiche')
+                    ->icon('heroicon-o-identification')
+                    ->modalHeading(fn (User $record) => 'Fiche de '.$record->name)
+                    ->modalContent(fn (User $record) => view('filament.fiche-utilisateur', [
+                        'u' => $record,
+                        'nbReservations' => $record->reservations()->count(),
+                        'nbTrajets' => $record->reservations()->where('statut', 'payee')->whereNotNull('depart_id')->count(),
+                        'totalPaye' => (int) Paiement::query()->where('statut', PaiementStatus::Valide->value)
+                            ->whereHas('reservation', fn ($q) => $q->where('user_id', $record->id))->sum('montant_attendu'),
+                        'dernieres' => $record->reservations()->latest()->limit(5)->get(),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Fermer'),
+                EditAction::make(),
+                self::actionAnonymiser(),
+            ]);
     }
 
     public static function getPages(): array
@@ -87,5 +115,53 @@ class UserResource extends Resource
         return [
             'index' => ManageUsers::route('/'),
         ];
+    }
+
+    /** Anonymisation (jamais son propre compte, jamais le dernier administrateur, motif obligatoire et journalisé). */
+    private static function actionAnonymiser(): Action
+    {
+        return Action::make('anonymiser')
+            ->label('Anonymiser')
+            ->icon('heroicon-o-user-minus')
+            ->color('danger')
+            ->visible(fn (User $record) => ! $record->is(auth()->user()) && ! str_ends_with((string) $record->email, '@anonyme.invalid'))
+            ->requiresConfirmation()
+            ->modalHeading(fn (User $record) => 'Anonymiser le compte de '.$record->name.' ?')
+            ->modalDescription('Son nom, son e-mail, son téléphone et ses captures sont effacés pour toujours. Ses réservations et paiements restent en comptabilité, sans nom. Cette action est irréversible.')
+            ->schema([
+                TextInput::make('motif')->label('Pourquoi ? (obligatoire, noté dans le journal d’audit)')->required()->maxLength(300),
+            ])
+            ->action(function (User $record, array $data) {
+                abort_unless(auth()->user()?->estAdmin(), 403);
+
+                if ($record->is(auth()->user())) {
+                    Notification::make()->title('Vous ne pouvez pas anonymiser votre propre compte ici.')->danger()->send();
+
+                    return;
+                }
+
+                $estDernierAdmin = $record->role === UserRole::Admin->value
+                    && ! User::where('role', UserRole::Admin->value)->where('actif', true)->whereKeyNot($record->id)->exists();
+
+                if ($estDernierAdmin) {
+                    Notification::make()->title('Impossible : c’est le dernier administrateur actif.')->danger()->send();
+
+                    return;
+                }
+
+                $ancienEmail = $record->email;
+                $id = $record->id;
+
+                try {
+                    app(SupprimerDonnees::class)->handle($record);
+                } catch (ValidationException $e) {
+                    Notification::make()->title('Anonymisation refusée')->body(collect($e->errors())->flatten()->first())->danger()->send();
+
+                    return;
+                }
+
+                Audit::noter('utilisateur.anonymise', 'Compte anonymisé (identifiant '.$id.')', $record, ['ancien_domaine' => substr(strrchr($ancienEmail, '@') ?: '', 1)], $data['motif']);
+                Notification::make()->title('Compte anonymisé')->success()->send();
+            });
     }
 }

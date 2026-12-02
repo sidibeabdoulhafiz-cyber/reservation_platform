@@ -12,6 +12,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use App\Filament\Support\Dates;
 use Filament\Tables\Table;
 
 class VehiculeResource extends Resource
@@ -50,8 +51,10 @@ class VehiculeResource extends Resource
                 TextColumn::make('immatriculation'),
                 TextColumn::make('capacite')->label('Places'),
                 TextColumn::make('chauffeur_nom')->label('Chauffeur')->toggleable(),
+                ...Dates::colonnes(),
                 ToggleColumn::make('actif'),
             ])
+            ->filters([Dates::filtrePeriode()])
             ->recordActions([EditAction::make()]);
     }
 
