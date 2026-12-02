@@ -11,7 +11,7 @@ class Depart extends Model
 {
     protected $fillable = [
         'evenement_id', 'vehicule_id', 'depart_at', 'retour_at',
-        'places_total', 'places_reservees', 'max_par_commande', 'statut',
+        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at',
     ];
 
     protected function casts(): array
@@ -22,6 +22,8 @@ class Depart extends Model
             'places_total' => 'integer',
             'places_reservees' => 'integer',
             'max_par_commande' => 'integer',
+            'seuil_evalue_at' => 'datetime',
+            'annule_at' => 'datetime',
         ];
     }
 

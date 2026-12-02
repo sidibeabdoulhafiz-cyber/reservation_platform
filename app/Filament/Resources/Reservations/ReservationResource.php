@@ -68,8 +68,21 @@ class ReservationResource extends Resource
             ->filters([
                 Dates::filtrePeriode(),
                 SelectFilter::make('statut')->options(ReservationStatus::class),
+                \Filament\Tables\Filters\TernaryFilter::make('remboursement_a_faire')->label('Remboursement à faire'),
             ])
             ->recordActions([
+                Action::make('rembourse')
+                    ->label('Marquer remboursé')
+                    ->icon('heroicon-o-banknotes')
+                    ->color('success')
+                    ->requiresConfirmation()
+                    ->modalDescription('À faire seulement après avoir réellement remboursé le client (Wave ou autre). Rien n\'est envoyé automatiquement.')
+                    ->visible(fn (Reservation $record) => (bool) $record->remboursement_a_faire && ! $record->rembourse_at)
+                    ->action(function (Reservation $record) {
+                        $record->update(['rembourse_at' => now(), 'remboursement_a_faire' => false]);
+                        \App\Support\Audit::noter('reservation.remboursee', 'Remboursement confirmé : '.$record->ref, $record, ['montant' => (int) $record->montant]);
+                        Notification::make()->title('Remboursement noté')->success()->send();
+                    }),
                 Action::make('annuler')
                     ->label('Annuler')
                     ->icon('heroicon-o-x-circle')

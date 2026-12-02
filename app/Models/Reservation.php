@@ -13,11 +13,14 @@ class Reservation extends Model
     protected $fillable = [
         'ref', 'user_id', 'type', 'depart_id', 'zone_id', 'type_billet_id',
         'quantite', 'passagers', 'prix_unitaire', 'montant', 'statut', 'expire_at',
+        'remboursement_a_faire', 'rembourse_at',
     ];
 
     protected function casts(): array
     {
         return [
+            'remboursement_a_faire' => 'boolean',
+            'rembourse_at' => 'datetime',
             'type' => ReservationType::class,
             'statut' => ReservationStatus::class,
             'quantite' => 'integer',

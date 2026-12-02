@@ -15,6 +15,11 @@ return [
     // (sinon un admin sans application serait bloqué). À passer à true dans le .env ensuite.
     'admin_2fa_obligatoire' => (bool) env('ADMIN_2FA_OBLIGATOIRE', false),
 
+    // Règle de maintien d'un départ : maintenu si au moins X % des places sont vendues (payées), sinon annulé
+    // et les clients sont remboursés. Évaluée N heures avant le départ (à confirmer par le propriétaire).
+    'seuil_maintien_pourcent' => (int) env('SEUIL_MAINTIEN_POURCENT', 50),
+    'seuil_evaluation_heures' => (int) env('SEUIL_EVALUATION_HEURES', 24),
+
     // Durée de validité d'un code (minutes).
     'code_validite_minutes' => 10,
 ];

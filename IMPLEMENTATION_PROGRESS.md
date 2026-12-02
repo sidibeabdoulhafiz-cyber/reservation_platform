@@ -132,3 +132,14 @@ Fichier de reprise : à lire en premier après toute interruption.
 - Pest non installable ici (Packagist refusé) : tests en PHPUnit.
 
 **À faire par vous** : mise à jour serveur habituelle (`git pull`, `php artisan migrate --force`, `php artisan filament:assets`, vider le cache).
+
+## Lot 9 — Règle des 50 % (maintien ou annulation + remboursements)
+
+**Fait**
+- Tâche `departs:evaluer-seuil` (toutes les 15 min) : 24 h avant le départ, si au moins 50 % des places sont payées le départ est maintenu ; sinon il est annulé, les places libérées, les billets annulés et chaque réservation payée est marquée « remboursement à faire » (journal d'audit + e-mail « Départ annulé »).
+- Aucune somme n'est déplacée automatiquement : l'administrateur rembourse (Wave…) puis clique « Marquer remboursé » (journalisé). Filtre « Remboursement à faire » dans Réservations.
+- Idempotent (un départ n'est évalué qu'une fois, un seul e-mail par client). Migration additive `2026_12_02_130000` (retour : `migrate:rollback --step=1`).
+- Réglages `.env` : `SEUIL_MAINTIEN_POURCENT=50`, `SEUIL_EVALUATION_HEURES=24`.
+- Tests : `Lot9SeuilMaintienTest` ; suite : 144 verts.
+
+**Décisions à confirmer** : le délai de 24 h avant départ, et l'avertissement des clients à la réservation (texte légal à valider).

@@ -52,6 +52,11 @@ final class Notifier
         self::envoyer($reservation, new PaiementRefuse($reservation, $motif));
     }
 
+    public static function departAnnule(Reservation $reservation): void
+    {
+        self::envoyer($reservation, new \App\Mail\DepartAnnule($reservation));
+    }
+
     public static function rappelDepart(Reservation $reservation, string $moment): void
     {
         if (! self::actif($moment === 'veille' ? 'mail_rappel_veille' : 'mail_rappel_depart')) {

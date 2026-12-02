@@ -30,3 +30,8 @@ Voir `DEPLOIEMENT.md`. Après une mise à jour qui ajoute des tables, lancez `ph
 - Chaque liste (utilisateurs, paiements, réservations, messages, événements, véhicules) montre « Créé le » et « Modifié le ». Le filtre **Période** garde les lignes entre deux dates.
 - Utilisateurs → **Fiche** : toutes les informations d'un compte (dates, double authentification, réservations, total payé).
 - Utilisateurs → **Anonymiser** : efface les données personnelles d'un compte après confirmation et motif. Impossible sur votre propre compte ou sur le dernier administrateur. L'action est inscrite au journal d'audit.
+
+## Règle des 50 % et remboursements
+- 24 h avant chaque départ, le site vérifie les places payées. 50 % ou plus : le voyage est maintenu. Moins : il est annulé, les clients reçoivent un e-mail.
+- Réservations → filtre **Remboursement à faire** : remboursez chaque client vous-même (Wave), puis cliquez **Marquer remboursé**. Le site ne rembourse jamais automatiquement.
+- Le serveur doit faire tourner la tâche planifiée (`php artisan schedule:run` chaque minute).
