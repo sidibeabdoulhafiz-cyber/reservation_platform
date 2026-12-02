@@ -78,6 +78,16 @@ Route::middleware(['auth', 'code'])->group(function () {
 
     Route::get('/controle', Scanner::class)->name('controle.scanner');
     Route::get('/departs/{depart}/liste', \App\Http\Controllers\ListePassagersController::class)->name('departs.liste');
+    // Retour de la page SasPay : on redemande TOUJOURS le statut à SasPay avant d'afficher « payé ».
+    Route::get('/reservations/{reservation}/retour-paiement', function (\App\Models\Reservation $reservation, \App\Services\SasPay $saspay) {
+        abort_unless(auth()->user()?->can('view', $reservation), 404);
+        $statut = $saspay->verifier($reservation);
+        session()->flash($statut === 'PAID' ? 'succes' : 'info', $statut === 'PAID'
+            ? 'Paiement reçu, merci ! Vos billets sont prêts.'
+            : 'Nous attendons encore la confirmation de votre paiement. Cette page se met à jour toute seule.');
+
+        return redirect()->route('reservations.show', $reservation);
+    })->name('paiement.retour');
     Route::get('/alertes', \App\Livewire\Alertes\Liste::class)->name('alertes');
     Route::post('/push/abonner', [\App\Http\Controllers\PushController::class, 'abonner'])->middleware('throttle:20,1')->name('push.abonner');
     Route::post('/push/desabonner', [\App\Http\Controllers\PushController::class, 'desabonner'])->middleware('throttle:20,1')->name('push.desabonner');
@@ -106,3 +116,15 @@ if (! app()->environment('production')) {
 }
 
 require __DIR__.'/auth.php';
+
+// Notifications de paiement SasPay (signées) : à déclarer dans le tableau de bord SasPay : https://cotatrans.com/webhooks/saspay
+Route::post('/webhooks/saspay', function (\Illuminate\Http\Request $request, \App\Services\SasPay $saspay) {
+    $corps = $request->getContent();
+    if (! \App\Services\SasPay::signatureValide($corps, $request->header('X-Webhook-Signature'), $request->header('X-Webhook-Timestamp'))) {
+        return response()->json(['ok' => false], 401);
+    }
+    $evenement = json_decode($corps, true) ?: [];
+    app()->terminating(fn () => $saspay->traiterNotification($evenement));
+
+    return response()->json(['ok' => true]);
+})->middleware('throttle:120,1')->name('webhooks.saspay');

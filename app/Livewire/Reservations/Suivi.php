@@ -69,6 +69,28 @@ class Suivi extends Component
         return Wave::lien($this->reservation->montant);
     }
 
+    public function payerEnLigne(\App\Services\SasPay $saspay)
+    {
+        $reservation = $this->reservation;
+        $this->authorize('submitProof', $reservation);
+        abort_unless(\App\Services\SasPay::actif(), 404);
+
+        // Anti double clic : une seule création de page de paiement à la fois pour cette réservation.
+        $verrou = \Illuminate\Support\Facades\Cache::lock('saspay-session:'.$reservation->id, 15);
+        if (! $verrou->get()) {
+            return null;
+        }
+        try {
+            return redirect()->away($saspay->creerSession($reservation));
+        } catch (\RuntimeException $e) {
+            $this->addError('paiement_en_ligne', $e->getMessage());
+
+            return null;
+        } finally {
+            $verrou->release();
+        }
+    }
+
     public function submitProof(SubmitPaymentProof $submit): void
     {
         $reservation = $this->reservation;

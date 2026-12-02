@@ -21,6 +21,12 @@ class ValidatePayment
     {
         abort_unless($admin->estAdmin(), 403);
 
+        return $this->valider($paiement, $admin, $placesAValider);
+    }
+
+    /** Cœur de la validation. $admin = null quand c'est le prestataire de paiement (SasPay) qui confirme. */
+    public function valider(Paiement $paiement, ?User $admin, ?int $placesAValider = null): Reservation
+    {
         return DB::transaction(function () use ($paiement, $admin, $placesAValider) {
             $lockedPaiement = Paiement::whereKey($paiement->getKey())->lockForUpdate()->firstOrFail();
 
@@ -80,7 +86,7 @@ class ValidatePayment
 
             $lockedPaiement->update([
                 'statut' => PaiementStatus::Valide,
-                'verifie_par' => $admin->id,
+                'verifie_par' => $admin?->id,
                 'verifie_at' => now(),
             ]);
 

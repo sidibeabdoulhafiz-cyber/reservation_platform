@@ -176,3 +176,16 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 **Fait** : cloche avec compteur, page « Alertes » (lire, tout marquer lu), coupure par l'administrateur (Réglages → « Alertes dans le site… ») et par chaque utilisateur, alertes créées pour billets confirmés, reçu refusé, départ annulé, horaire/arrêt modifié, parti/arrivé. Abonnement du navigateur (HTTPS obligatoire, propre à chaque compte), gestionnaire Push dans `public/sw.js`. Migration additive `2026_12_02_150000`. Tests : `Lot13AlertesTest` ; suite : 155 verts.
 
 **Limite honnête** : l'envoi Push réel (notification sur l'appareil) demande la bibliothèque `minishlink/web-push`, non installable ici (Packagist refusé) et non testé. Sans elle, le bouton d'activation n'apparaît pas et les alertes restent dans le site. Pour l'activer : voir docs/GUIDE_ADMINISTRATION.md.
+
+## Lot 14 — Paiement en ligne SasPay, avec bascule vers Wave manuel
+
+**Fait** (repris du code SasPay déjà utilisé par Mondialito, adapté) :
+- Bouton « Payer maintenant » : page de paiement SasPay (Wave, Orange Money, MTN, Moov, carte), montant exact calculé par le serveur (entier FCFA), anti double clic.
+- Billets délivrés seulement après vérification serveur : session PAID **et** transaction SUCCESS, montant demandé identique à la réservation. Sinon rien n'est délivré ; un paiement tardif (réservation expirée) ou un montant différent est journalisé « à vérifier à la main ».
+- Notification SasPay `/webhooks/saspay` : signature HMAC-SHA256 sur le corps brut, horodatage ± 5 min, réponse rapide puis revérification ; vérification de secours toutes les 5 min.
+- Idempotent : retour du client + notification = un seul paiement, un seul jeu de billets.
+- Réglages → « Mode de paiement » : SasPay ou Wave manuel (bascule immédiate, sans toucher au code).
+- Migration additive `2026_12_02_160000`. Tests : `Lot14SasPayTest` (réponses SasPay simulées, **aucun appel au vrai service**) ; suite : 163 verts.
+
+**Retour arrière** : Réglages → Wave manuel (immédiat) ; ou vider `SASPAY_SECRET_KEY` ; puis si besoin `php artisan migrate:rollback --step=1`.
+**Limite honnête** : jamais testé contre SasPay réel. Les adresses d'API viennent du code Mondialito (docs.saspay.me) ; à confirmer d'abord avec une clé de test `sk_test_…`.

@@ -11,3 +11,4 @@ Artisan::command('inspire', function () {
 Schedule::command('reservations:expirer')->everyMinute();
 Schedule::command('reservations:rappels')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('departs:evaluer-seuil')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::call(fn () => \App\Services\SasPay::estConfigure() && app(\App\Services\SasPay::class)->verifierEnAttente())->name('saspay-verifier')->everyFiveMinutes()->withoutOverlapping();

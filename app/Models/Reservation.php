@@ -13,7 +13,7 @@ class Reservation extends Model
     protected $fillable = [
         'ref', 'user_id', 'type', 'depart_id', 'zone_id', 'type_billet_id',
         'quantite', 'passagers', 'prix_unitaire', 'montant', 'statut', 'expire_at',
-        'remboursement_a_faire', 'rembourse_at',
+        'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url',
     ];
 
     protected function casts(): array

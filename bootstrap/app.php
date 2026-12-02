@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(\App\Http\Middleware\EnTetesSecurite::class);
+        // Notification signée de SasPay : authentifiée par sa signature HMAC, pas par un jeton CSRF.
+        $middleware->validateCsrfTokens(except: ['webhooks/saspay']);
 
         $middleware->alias([
             'isAdmin' => \App\Http\Middleware\IsAdmin::class,

@@ -94,6 +94,7 @@ class Settings extends Page
             'site_ouvert' => (string) Setting::get('site_ouvert', '1') === '1',
             'hero_image' => Setting::get('hero_image') ?: null,
             ...collect([...array_keys(self::RESEAUX), ...self::TEXTES])->mapWithKeys(fn ($k) => [$k => Setting::get($k, '')])->all(),
+            'mode_paiement' => Setting::get('mode_paiement', 'saspay'),
             ...collect(self::MAILS_FACULTATIFS)->mapWithKeys(fn ($lib, $k) => [$k => (string) Setting::get($k, '1') === '1'])->all(),
         ]);
     }
@@ -170,6 +171,14 @@ class Settings extends Page
                         ->placeholder('Bonjour CotaTrans, j’ai une question…')->maxLength(200),
                 ])->columnSpanFull(),
 
+                Section::make('Mode de paiement')
+                    ->description('SasPay (paiement en ligne automatique) est utilisé seulement si sa clé est dans le fichier .env du serveur. En cas de problème avec SasPay, choisissez « Wave manuel » : les clients paient par lien Wave et envoient leur reçu, comme avant.')
+                    ->schema([
+                        \Filament\Forms\Components\Radio::make('mode_paiement')->label('Mode actif')
+                            ->options(['saspay' => 'SasPay (automatique, si configuré)', 'wave' => 'Wave manuel (lien + reçu à valider)'])
+                            ->default('saspay'),
+                    ])->columnSpanFull(),
+
                 Section::make('E-mails envoyés aux clients')
                     ->description('Toujours envoyés : code de vérification, billets, reçu refusé, mot de passe oublié. Les autres peuvent être coupés pour économiser le quota journalier de Brevo (300 e-mails/jour en offre gratuite).')
                     ->columns(2)
@@ -214,6 +223,7 @@ class Settings extends Page
             return;
         }
 
+        Setting::set('mode_paiement', ($data['mode_paiement'] ?? 'saspay') === 'wave' ? 'wave' : 'saspay');
         Setting::set('wave_link', $lien);
         Setting::set('wave_amount', $data['wave_amount'] ? '1' : '0');
         Setting::set('delai_paiement_min', (string) $data['delai_paiement_min']);

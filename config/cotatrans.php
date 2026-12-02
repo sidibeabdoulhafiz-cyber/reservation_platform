@@ -20,6 +20,14 @@ return [
     'seuil_maintien_pourcent' => (int) env('SEUIL_MAINTIEN_POURCENT', 50),
     'seuil_evaluation_heures' => (int) env('SEUIL_EVALUATION_HEURES', 24),
 
+    // Paiement en ligne SasPay (https://docs.saspay.me). Clés UNIQUEMENT dans le .env. Tant que la clé est vide,
+    // le parcours Wave manuel (lien + reçu) reste utilisé. Clé sk_test_… = bac à sable, sk_live_… = production.
+    'saspay' => [
+        'cle' => env('SASPAY_SECRET_KEY'),
+        'secret_webhook' => env('SASPAY_WEBHOOK_SECRET'),
+        'pays' => env('SASPAY_PAYS', 'CI'),
+    ],
+
     // Web Push : clés VAPID uniquement dans le .env (jamais dans le code ni sur Git).
     'vapid' => ['public' => env('VAPID_PUBLIC_KEY'), 'private' => env('VAPID_PRIVATE_KEY')],
 

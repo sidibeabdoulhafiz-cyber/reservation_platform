@@ -83,6 +83,14 @@
             </div>
         @endif
 
+        @if (\App\Services\SasPay::actif())
+        <section class="panel paystep">
+            <div class="ps-head"><span class="num">1</span><h3>Payez {{ number_format($r->montant, 0, ',', ' ') }} FCFA en ligne</h3></div>
+            <p>Wave, Orange Money, MTN, Moov ou carte. Vos billets arrivent automatiquement dès le paiement confirmé.</p>
+            <button type="button" class="cta" wire:click="payerEnLigne" wire:loading.attr="disabled">Payer maintenant</button>
+            @error('paiement_en_ligne') <p class="err" role="alert">{{ $message }}</p> @enderror
+        </section>
+        @else
         <section class="panel paystep">
             <div class="ps-head"><span class="num">1</span><h3>Payez {{ number_format($r->montant, 0, ',', ' ') }} FCFA sur Wave</h3></div>
             @if ($lien = $this->lienWave())
@@ -174,6 +182,7 @@
                 <span wire:loading wire:target="submitProof">Envoi en cours…</span>
             </button>
         </form>
+        @endif
 
         <p class="hint noprint" style="text-align:center">
             Vous avez changé d’avis ?

@@ -55,3 +55,10 @@ Quand vous modifiez l'heure d'un départ ou le point/heure de ramassage d'un arr
   2. `vendor/bin/web-push generate-vapid-keys` puis copiez les deux clés dans le `.env` : `VAPID_PUBLIC_KEY=...` et `VAPID_PRIVATE_KEY=...` (ne les partagez jamais, ne les mettez jamais sur GitHub).
   3. `php artisan config:clear`
 - Les navigateurs demandent la permission au client. Sur iPhone, l'application doit d'abord être installée sur l'écran d'accueil.
+
+## Paiement en ligne SasPay
+1. Dans le tableau de bord SasPay, récupérez la clé secrète et le secret des notifications. Déclarez l'adresse de notification : `https://cotatrans.com/webhooks/saspay`.
+2. Dans le `.env` du serveur (jamais ailleurs) : `SASPAY_SECRET_KEY=sk_test_...` (commencez par la clé de test), `SASPAY_WEBHOOK_SECRET=...`, puis `php artisan config:clear`.
+3. Faites un essai complet avec la clé de test, puis remplacez-la par la clé `sk_live_...`.
+4. **En cas de problème avec SasPay** : Réglages → Mode de paiement → **Wave manuel**. Les clients reviennent au lien Wave + reçu, immédiatement.
+5. Un paiement reçu mais non délivré (payé trop tard, montant différent) apparaît dans le Journal d'audit (« paiement.en_ligne_a_verifier ») : vérifiez-le dans SasPay et remboursez si besoin.

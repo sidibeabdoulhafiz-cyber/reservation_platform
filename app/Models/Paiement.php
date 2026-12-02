@@ -12,7 +12,7 @@ class Paiement extends Model
     protected $fillable = [
         'reservation_id', 'transaction_id', 'montant_declare', 'montant_attendu',
         'quantite_deduite', 'controle', 'capture_path', 'capture_hash',
-        'statut', 'motif_refus', 'verifie_par', 'verifie_at',
+        'statut', 'motif_refus', 'verifie_par', 'verifie_at', 'fournisseur',
     ];
 
     protected function casts(): array
