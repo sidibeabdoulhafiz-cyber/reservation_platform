@@ -89,3 +89,16 @@ Fichier de reprise : à lire en premier après toute interruption.
 - Non vérifié dans un vrai navigateur : le comportement hors connexion, l'invite d'installation et la boîte d'explication iPhone ont été contrôlés par lecture et par tests de fichiers, pas sur un appareil.
 - Le service worker ne fonctionne qu'en HTTPS (ou localhost) : il le sera sur cotatrans.com.
 - L'icône d'onglet est déjà liée dans la page (`logo-icone.svg`), mais je n'ai pas encore refait les icônes de l'application.
+
+## Lot 6 : vitesse mobile, styles en fichier (2 décembre 2026)
+
+**Ce qui a changé**
+- Les 387 lignes de styles écrites dans chaque page sont déplacées dans `public/css/cotatrans.css` (30 Ko), avec un numéro de version automatique : le navigateur les garde en cache au lieu de les retélécharger à chaque page, ce qui allège chaque page sur réseau 3G.
+- Aucune migration. Tests : 126 sur 126 passent.
+
+**Vérification visuelle (Chrome piloté par script, site local)** : 8 pages (accueil, connexion, inscription, page d'un événement, organisateurs, contact, mot de passe oublié, page hors connexion) mesurées à 360, 390, 1280 et 1920 px : **aucun débordement sur le côté** (mesure faite élément par élément, pas seulement la largeur de la page). La barre d'onglets du bas apparaît sur téléphone et disparaît sur ordinateur. Captures regardées : accueil et page d'un événement à 390 px, accueil à 1280 px. L'espace administration, l'espace chauffeur et les pages connectées (réservations, billets, contrôle) n'ont pas été mesurés.
+
+**Limites honnêtes**
+- La police « Outfit » est toujours chargée depuis Google Fonts : je n'ai pas pu télécharger le fichier de la police ici. À héberger sur le site plus tard (une demande externe en moins, et plus de transmission de l'adresse IP à Google).
+- La bibliothèque de lecture des QR codes vient encore de `unpkg.com`.
+- Le reste des styles écrits dans quelques pages (scanner, suivi, création de réservation, etc.) n'est pas encore sorti : ce sera fait avant d'ajouter une politique de sécurité de contenu.
