@@ -44,7 +44,9 @@ class UserResource extends Resource
                     'controleur' => 'Contrôleur',
                     'admin' => 'Administrateur',
                 ])
-                ->default('client')->required(),
+                ->default('client')->required()
+                ->disabled(fn (?User $record) => $record?->is(auth()->user()) ?? false)
+                ->helperText('Vous ne pouvez pas modifier votre propre rôle.'),
             Toggle::make('actif')->label('Compte actif')->default(true),
             TextInput::make('password')->label('Mot de passe')->password()->revealable()
                 ->dehydrated(fn ($state) => filled($state))

@@ -56,7 +56,7 @@ class SupprimerDonnees
             DB::table('sessions')->where('user_id', $user->id)->delete();
             DB::table('password_reset_tokens')->where('email', $email)->delete();
 
-            $user->forceFill([
+            \App\Support\GardeAdministrateurs::pourSuppressionDeSoi(fn () => $user->forceFill([
                 'name' => 'Compte supprimé',
                 'email' => 'supprime-'.$user->id.'-'.Str::lower(Str::random(6)).'@anonyme.invalid',
                 'tel' => null,
@@ -64,7 +64,9 @@ class SupprimerDonnees
                 'remember_token' => null,
                 'email_verified_at' => null,
                 'actif' => false,
-            ])->save();
+                'app_authentication_secret' => null,
+                'app_authentication_recovery_codes' => null,
+            ])->save());
         });
 
         foreach ($captures as $chemin) {

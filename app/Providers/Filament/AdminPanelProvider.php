@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -28,6 +29,13 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->profile()
+            // Double authentification par application (Google Authenticator, etc.). Facultative tant que
+            // ADMIN_2FA_OBLIGATOIRE=false : on la rend obligatoire après que chaque admin l'a configurée.
+            ->multiFactorAuthentication(
+                [AppAuthentication::make()->recoverable()],
+                isRequired: (bool) config('cotatrans.admin_2fa_obligatoire'),
+            )
             // ->register()
             ->brandName('CotaTrans')
             ->brandLogo(fn () => asset('images/logo-horizontal.svg'))

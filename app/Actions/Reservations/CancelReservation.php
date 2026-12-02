@@ -18,7 +18,7 @@ class CancelReservation
         $estClient = ! $acteur->estAdmin();
         abort_if($estClient && $reservation->user_id !== $acteur->id, 403);
 
-        return DB::transaction(function () use ($reservation, $estClient) {
+        return DB::transaction(function () use ($reservation, $estClient, $acteur) {
             $locked = Reservation::whereKey($reservation->getKey())->lockForUpdate()->firstOrFail();
 
             if ($estClient && $locked->statut !== ReservationStatus::APayer) {
@@ -41,6 +41,12 @@ class CancelReservation
                 'statut' => ReservationStatus::Annulee,
                 'expire_at' => null,
             ]);
+
+            if (! $estClient) {
+                \App\Support\Audit::noter('reservation.annulee_par_admin', 'Réservation annulée par un administrateur : '.$locked->ref, $locked, [
+                    'montant' => (int) $locked->montant,
+                ], null, $acteur);
+            }
 
             return $locked;
         });

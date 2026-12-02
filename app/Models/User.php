@@ -4,6 +4,12 @@ namespace App\Models;
 
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
+use App\Support\Audit;
+use App\Support\GardeAdministrateurs;
+use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
+use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecovery;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
+use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthenticationRecovery;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,10 +21,30 @@ use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password', 'tel', 'role', 'actif'])]
 #[Hidden(['password', 'remember_token'])]
-class User extends Authenticatable implements FilamentUser
+class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, Notifiable;
+
+    protected static function booted(): void
+    {
+        static::updating(function (User $user) {
+            GardeAdministrateurs::verifier($user);
+
+            if ($user->isDirty('role') || $user->isDirty('actif')) {
+                Audit::noter('utilisateur.droits', 'Rôle ou état du compte modifié : '.$user->email, $user, [
+                    'role_avant' => $user->getOriginal('role'),
+                    'role_apres' => $user->role,
+                    'actif_avant' => (bool) $user->getOriginal('actif'),
+                    'actif_apres' => (bool) $user->actif,
+                ]);
+            }
+
+            if ($user->isDirty('password')) {
+                Audit::noter('utilisateur.mot_de_passe', 'Mot de passe modifié : '.$user->email, $user);
+            }
+        });
+    }
 
     public function reservations(): HasMany
     {

@@ -1,0 +1,27 @@
+# Guide d'administration Cotatrans
+
+Écrit pour une personne qui n'est pas développeuse. Ce guide grandit à chaque lot.
+
+## Se connecter à l'administration
+Adresse : `https://cotatrans.com/admin`. Utilisez votre e-mail et votre mot de passe. Si la double authentification est activée, saisissez aussi le code à 6 chiffres de votre application.
+
+## Activer la double authentification (recommandé)
+1. Installez une application d'authentification sur votre téléphone (Google Authenticator, Microsoft Authenticator ou Authy).
+2. Dans l'administration, ouvrez « Mon profil » (menu en haut à droite).
+3. Activez l'authentification par application, scannez le QR code, saisissez le code affiché.
+4. **Notez les codes de secours** dans un endroit sûr (papier, gestionnaire de mots de passe). Ils servent si vous perdez votre téléphone.
+5. Quand tous les administrateurs l'ont fait, demandez à ce que `ADMIN_2FA_OBLIGATOIRE=true` soit ajouté au fichier `.env` du serveur.
+
+## Journal d'audit
+Menu « Plateforme » > « Journal d'audit ». Il montre qui a validé ou refusé un paiement, annulé une réservation, changé le rôle d'un compte ou son mot de passe. On ne peut ni le modifier ni le supprimer. En cas de doute sur un paiement ou un compte, c'est la première page à regarder.
+
+## Règles de protection des comptes
+- Vous ne pouvez pas changer votre propre rôle ni vous désactiver.
+- Le dernier administrateur actif ne peut jamais être retiré ni désactivé.
+- Pour changer le rôle d'un administrateur, un autre administrateur doit le faire.
+
+## Règle de remboursement
+Le voyage est maintenu si au moins 50 % des places sont vendues. Sinon il est annulé et tout le monde est remboursé. En dehors de ce cas, il n'y a pas de remboursement. (La mise en place automatique de cette règle viendra dans un prochain lot.)
+
+## Mise à jour du serveur
+Voir `DEPLOIEMENT.md`. Après une mise à jour qui ajoute des tables, lancez `php artisan migrate`.

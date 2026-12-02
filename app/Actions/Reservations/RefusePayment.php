@@ -8,6 +8,7 @@ use App\Models\Paiement;
 use App\Models\Reservation;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -39,6 +40,11 @@ class RefusePayment
                 'statut' => ReservationStatus::APayer,
                 'expire_at' => now()->addMinutes((int) Setting::get('delai_paiement_min', 30)),
             ]);
+
+            Audit::noter('paiement.refuse', 'Paiement refusé pour la réservation '.$reservation->ref, $lockedPaiement, [
+                'reservation_id' => $reservation->id,
+                'montant' => (int) $reservation->montant,
+            ], $motif, $admin);
 
             return $reservation;
         });

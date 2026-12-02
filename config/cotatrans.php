@@ -11,6 +11,10 @@ return [
     // Lien marchand Wave Business (utilisé si le lien n'est pas saisi dans Réglages). Le montant est ajouté automatiquement.
     'wave_link' => env('WAVE_LINK', ''),
 
+    // Double authentification des administrateurs : obligatoire seulement quand chaque admin l'a configurée
+    // (sinon un admin sans application serait bloqué). À passer à true dans le .env ensuite.
+    'admin_2fa_obligatoire' => (bool) env('ADMIN_2FA_OBLIGATOIRE', false),
+
     // Durée de validité d'un code (minutes).
     'code_validite_minutes' => 10,
 ];

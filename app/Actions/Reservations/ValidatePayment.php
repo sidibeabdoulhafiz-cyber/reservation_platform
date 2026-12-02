@@ -10,6 +10,7 @@ use App\Models\Billet;
 use App\Models\Paiement;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Support\Audit;
 use App\Support\Codes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -82,6 +83,12 @@ class ValidatePayment
                 'verifie_par' => $admin->id,
                 'verifie_at' => now(),
             ]);
+
+            Audit::noter('paiement.valide', 'Paiement validé pour la réservation '.$reservation->ref, $lockedPaiement, [
+                'reservation_id' => $reservation->id,
+                'montant' => (int) $reservation->montant,
+                'places' => (int) $reservation->quantite,
+            ], null, $admin);
 
             return $reservation->fresh(['billets']);
         });
