@@ -27,6 +27,10 @@ class Organisateurs extends Component
 
     public string $participants = '';
 
+    public string $type_trajet = 'aller_retour';
+
+    public string $budget = '';
+
     public string $message = '';
 
     public function envoyer(): void
@@ -40,6 +44,8 @@ class Organisateurs extends Component
             'date_evenement' => ['nullable', 'date', 'after_or_equal:today'],
             'lieu' => ['nullable', 'string', 'max:150'],
             'participants' => ['nullable', 'integer', 'min:1', 'max:1000000'],
+            'type_trajet' => ['required', 'in:aller_retour,aller_simple,a_definir'],
+            'budget' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'message' => ['nullable', 'string', 'max:3000'],
         ], [
             'tel.regex' => 'Numéro de téléphone invalide.',
@@ -54,15 +60,20 @@ class Organisateurs extends Component
             'type' => 'organisateur',
             'date_evenement' => $donnees['date_evenement'] ?: null,
             'participants' => $donnees['participants'] ?: null,
+            'budget' => $donnees['budget'] !== '' ? $donnees['budget'] : null,
         ]);
+
+        if ($this->envoye && $this->site_web === '') {
+            $this->dispatch('ct-conversion', type: 'devis');
+        }
     }
 
     public function render()
     {
         return view('livewire.pages.organisateurs')
-            ->title('Organisateurs : proposez le transport de votre événement')
+            ->title('Demander un devis de transport pour votre événement')
             ->layoutData([
-                'description' => 'Organisateur de concert, festival, match ou sortie ? Confiez le transport aller-retour de votre public à CotaTrans. Envoyez-nous votre événement en 1 minute.',
+                'description' => 'Organisateur de concert, festival, match ou sortie ? Confiez le transport aller-retour de votre public à CotaTrans. Demandez un devis gratuit en 1 minute : vos participants arrivent à l’heure, votre public est plus nombreux.',
             ]);
     }
 }

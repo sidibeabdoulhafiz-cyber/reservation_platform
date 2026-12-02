@@ -9,7 +9,7 @@ class Message extends Model
 {
     protected $fillable = [
         'type', 'nom', 'email', 'tel', 'organisation', 'evenement', 'date_evenement',
-        'lieu', 'participants', 'sujet', 'message', 'statut', 'note_interne', 'ip', 'reponses', 'repondu_at', 'evenement_id',
+        'lieu', 'participants', 'type_trajet', 'budget', 'sujet', 'message', 'statut', 'note_interne', 'ip', 'reponses', 'repondu_at', 'evenement_id',
     ];
 
     protected function casts(): array
@@ -17,6 +17,7 @@ class Message extends Model
         return [
             'date_evenement' => 'date',
             'participants' => 'integer',
+            'budget' => 'integer',
             'reponses' => 'array',
             'repondu_at' => 'datetime',
         ];

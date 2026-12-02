@@ -128,6 +128,7 @@
             </div>
 
             <div class="nav-user">
+                <a href="{{ route('organisateurs') }}" class="nav-btn outline desk" style="white-space:nowrap" data-devis-cta><x-ico name="chat" size="18" /> Demander un devis</a>
                 @auth
                     <a href="{{ route('profile.edit') }}" class="nav-btn desk" title="Mon profil">
                         <span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
@@ -232,6 +233,7 @@
                         !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
                         fbq('init', '{{ $pixel }}'); fbq('track', 'PageView');
                     @endif
+                    window.ctVider && window.ctVider();
                 }
             }" x-show="ouvert" x-cloak x-transition.opacity role="dialog" aria-label="Cookies" @keydown.escape.window="ouvert = false">
             <template x-if="mesure">
@@ -275,12 +277,32 @@
         <button type="button" class="btn btn-block" data-fermer-installer>J’ai compris</button>
     </dialog>
     <style>.aide-installer { border: 0; border-radius: var(--r-lg); max-width: min(420px, calc(100vw - 32px)); padding: 22px; box-shadow: var(--shadow-lg); } .aide-installer::backdrop { background: rgba(15,27,45,.55); } .installer[hidden] { display: none; }</style>
+    <script>
+        // Suivi des conversions (réservation, devis) : seulement si la personne a accepté la mesure d'audience.
+        (function () {
+            var file = [];
+            window.ctVider = function () {
+                if (!window.__ctMesure) return;
+                while (file.length) {
+                    var t = file.shift();
+                    if (window.gtag) window.gtag('event', t === 'devis' ? 'generate_lead' : 'begin_checkout', { event_category: 'conversion', value: 1 });
+                    if (window.fbq) window.fbq('track', t === 'devis' ? 'Lead' : 'InitiateCheckout');
+                }
+            };
+            window.ctConversion = function (t) { file.push(t); window.ctVider(); };
+            window.addEventListener('ct-conversion', function (e) { window.ctConversion((e.detail && (e.detail.type || (e.detail[0] && e.detail[0].type))) || 'devis'); });
+            @if (session('ct_conversion'))
+                window.ctConversion(@json(session('ct_conversion')));
+            @endif
+        })();
+    </script>
     <script src="{{ asset('js/cotatrans-pwa.js') }}?v={{ @filemtime(public_path('js/cotatrans-pwa.js')) }}" defer></script>
 
     {{-- Barre d'onglets mobile --}}
     <nav class="tabbar" aria-label="Navigation mobile">
         <a href="{{ route('home') }}" @class(['on' => $estAccueil])><x-ico name="home" size="22" />Accueil</a>
         <a href="{{ route('home') }}#evenements" @class(['on' => request()->routeIs('evenements.*')])><x-ico name="search" size="22" />Événements</a>
+        <a href="{{ route('organisateurs') }}" @class(['on' => request()->routeIs('organisateurs')])><x-ico name="chat" size="22" />Devis</a>
         @auth
             <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')])><x-ico name="ticket" size="22" />Réservations</a>
             <a href="{{ route('profile.edit') }}" @class(['on' => request()->routeIs('profile.*')])><x-ico name="user" size="22" />Compte</a>

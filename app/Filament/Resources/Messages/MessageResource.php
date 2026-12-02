@@ -76,6 +76,8 @@ class MessageResource extends Resource
                     TextEntry::make('evenement')->label('Événement')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('date_evenement')->label('Date')->date('d/m/Y')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('lieu')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
+                    TextEntry::make('type_trajet')->label('Type de trajet')->formatStateUsing(fn (?string $state) => ['aller_retour' => 'Aller et retour', 'aller_simple' => 'Aller seulement', 'a_definir' => 'À définir'][$state] ?? '—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
+                    TextEntry::make('budget')->label('Budget indicatif')->formatStateUsing(fn ($state) => $state ? number_format((int) $state, 0, ',', ' ').' FCFA' : '—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('participants')->label('Participants')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('sujet')->placeholder('—')->visible(fn (?Message $record) => ! $record?->estOrganisateur()),
                     TextEntry::make('message')->placeholder('—')->columnSpanFull(),

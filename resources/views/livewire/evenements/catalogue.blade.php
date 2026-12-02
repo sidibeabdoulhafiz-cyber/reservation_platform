@@ -37,6 +37,7 @@
                 <div class="hero-cta">
                     <a href="#evenements" class="btn btn-lg">Voir les événements <x-ico name="arrow-right" size="18" /></a>
                     <a href="#comment-ca-marche" class="btn btn-lg btn-ghost-light">Comment ça marche</a>
+                    <a href="{{ route('organisateurs') }}" class="btn btn-lg btn-ghost-light" data-devis-cta>Demander un devis <small style="font-weight:500;opacity:.85">(organisateurs)</small></a>
                 </div>
 
                 <ul class="hero-points">

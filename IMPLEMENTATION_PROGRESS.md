@@ -102,3 +102,19 @@ Fichier de reprise : à lire en premier après toute interruption.
 - La police « Outfit » est toujours chargée depuis Google Fonts : je n'ai pas pu télécharger le fichier de la police ici. À héberger sur le site plus tard (une demande externe en moins, et plus de transmission de l'adresse IP à Google).
 - La bibliothèque de lecture des QR codes vient encore de `unpkg.com`.
 - Le reste des styles écrits dans quelques pages (scanner, suivi, création de réservation, etc.) n'est pas encore sorti : ce sera fait avant d'ajouter une politique de sécurité de contenu.
+
+## Lot 7 : demande de devis pour les organisateurs (2 décembre 2026)
+
+**Ce qui a changé**
+- Bouton « Demander un devis » toujours visible : dans l'en-tête sur ordinateur, dans la barre d'onglets du bas sur téléphone (onglet « Devis »), et dans l'écran d'accueil.
+- La page « Organisateurs » devient une vraie page de devis : titre « Un meilleur transport, c'est plus de public à votre événement », explication de pourquoi (des participants renoncent à venir à cause d'un mauvais transport, que Cotatrans corrige), et deux nouvelles questions : type de trajet (aller et retour, aller seulement, à définir) et budget indicatif (facultatif). Elles apparaissent dans la fiche de la demande dans l'administration.
+- Suivi des conversions : une demande de devis envoyée et une réservation créée sont envoyées à Google Analytics et au pixel Meta, **seulement si la personne a accepté la mesure d'audience** et seulement si vous avez saisi leurs identifiants dans Réglages. Les robots (champ piège rempli) ne comptent pas.
+- Migration : 2026_12_02_120000 (ajout de 2 colonnes). Retour en arrière : `php artisan migrate:rollback --step=1`.
+- Tests : 131 sur 131 passent (5 nouveaux dans `Lot7DevisTest.php`).
+
+**Vérification visuelle** : à 360, 390, 1280 et 1920 px, aucun débordement ; sur ordinateur les textes de l'en-tête ne passent pas à la ligne ; sur téléphone la barre du bas montre Accueil, Événements, Devis, Connexion (ou Réservations et Compte une fois connecté).
+
+**Limites honnêtes**
+- Aucun prix ni commission n'est affiché ni promis : le devis est traité à la main par votre équipe, comme vous l'avez décidé (la commission reste à fixer).
+- Le suivi des conversions n'est pas vérifié contre un vrai compte Google Analytics ou Meta (je n'ai pas vos identifiants).
+- Le bouton « Devis » est ajouté en plus des onglets existants. Si vous préférez un menu plus court sur ordinateur, dites-le moi.

@@ -288,6 +288,7 @@ class Create extends Component
 
         $reservation = $create->handle(Auth::user(), $choix);
         session()->forget('reservation_draft');
+        session()->flash('ct_conversion', 'reservation');
 
         Notifier::reservationCreee($reservation);
 
