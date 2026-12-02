@@ -146,7 +146,11 @@ class DepartResource extends Resource
                         'ouvert' => 'success', 'ferme' => 'warning', default => 'gray'
                     }),
             ])
-            ->recordActions([EditAction::make()]);
+            ->recordActions([
+                \Filament\Actions\Action::make('liste')->label('Liste des passagers')->icon('heroicon-o-printer')->color('gray')
+                    ->url(fn ($record) => route('departs.liste', $record), shouldOpenInNewTab: true),
+                EditAction::make(),
+            ]);
     }
 
     public static function getPages(): array

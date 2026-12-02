@@ -153,3 +153,13 @@ Fichier de reprise : à lire en premier après toute interruption.
 - Tests : `Lot10ConducteurTest` ; suite : 147 verts.
 
 **Limites** : pas de suivi GPS en direct ni de carte intégrée (liens externes) ; notifications par e-mail seulement (Web Push bloqué : bibliothèque non installable ici).
+
+## Lot 11 — Exports et listes imprimables
+
+**Fait**
+- Bouton « Exporter (Excel) » sur Réservations et Paiements : respecte les filtres (dont « Période »), 20 000 lignes max, sans capture ni donnée inutile, cellules neutralisées contre l'injection de formule, export journalisé (qui, quand, combien de lignes).
+- Départs → « Liste des passagers » : page imprimable (à enregistrer en PDF depuis le navigateur), sans montants, réservée au personnel et au conducteur du départ ; consultation journalisée.
+- Le tableau de bord avait déjà places vendues, remplissage à 7 jours, ventes du mois et prochains départs.
+- Tests : `Lot11ExportsTest` ; suite : 150 verts. Aucune migration.
+
+**Limites** : pas de vrai PDF généré par le serveur (aucune bibliothèque PDF installable ici) ; le PDF se fait via « Imprimer ».

@@ -40,3 +40,7 @@ Voir `DEPLOIEMENT.md`. Après une mise à jour qui ajoute des tables, lancez `ph
 - Utilisateurs → modifier un compte → Rôle **Conducteur**.
 - Départs → champ **Conducteur**. Il voit ses trajets sur le site (menu « Mes trajets »), sans aucun prix.
 - « Je suis parti » / « Arrivé » préviennent les passagers payés par e-mail.
+
+## Exports et listes
+- Réservations et Paiements → **Exporter (Excel)** : exporte ce que vous voyez (filtres et période compris). Chaque export est inscrit au journal d'audit.
+- Départs → **Liste des passagers** → bouton « Imprimer / enregistrer en PDF ». Aucun prix n'y figure.

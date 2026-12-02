@@ -76,6 +76,7 @@ Route::middleware(['auth', 'code'])->group(function () {
     Route::get('/reservations/{reservation}/agenda.ics', CalendrierController::class)->name('reservations.agenda');
 
     Route::get('/controle', Scanner::class)->name('controle.scanner');
+    Route::get('/departs/{depart}/liste', \App\Http\Controllers\ListePassagersController::class)->name('departs.liste');
     Route::get('/conducteur', \App\Livewire\Conducteur\Index::class)->name('conducteur.index');
     Route::get('/conducteur/departs/{depart}', \App\Livewire\Conducteur\Trajet::class)->name('conducteur.trajet');
 
