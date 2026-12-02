@@ -62,3 +62,17 @@ Fichier de reprise : à lire en premier après toute interruption.
 - « Remis » veut dire accepté par Brevo, pas lu ni arrivé dans la boîte. Pour la livraison réelle, il faudra regarder le tableau de bord Brevo.
 - Si `MAIL_EN_FILE=true`, un échec survenu plus tard dans la file d'attente n'est pas encore noté dans ce journal.
 - La politique de sécurité de contenu (CSP) n'est pas encore ajoutée : elle demande d'abord de sortir le CSS et le JavaScript du gabarit (Lot performance), sinon elle casserait le site.
+
+## Lot 4 : contrôle des billets, bon véhicule et bonne date (2 décembre 2026)
+
+**Ce qui a changé**
+- Le contrôleur choisit le départ qu'il contrôle (événement, véhicule, heure). S'il n'y en a qu'un seul en ce moment, il est choisi automatiquement.
+- Un billet d'un autre départ est refusé avec le message « Ce billet est pour un autre départ : … ». Un départ hors période (plus de 12 h avant l'aller, ou plus de 24 h après le retour) ne peut pas être contrôlé. Un billet de transport ne peut pas être validé s'il n'y a aucun départ contrôlable.
+- Liste des passagers du départ : « À bord » et « Attendu », avec le compteur, selon le sens (aller ou retour).
+- Les billets d'entrée (sans transport) fonctionnent comme avant.
+- Aucune migration. Tests : 121 sur 121 passent (6 nouveaux dans `Lot4ControleDepartTest.php`). Un ancien test a été adapté : il scannait un billet dont le départ était dans 3 jours, ce que la nouvelle règle refuse.
+
+**Limites honnêtes**
+- Le mode « réseau faible » (file locale rejouée au retour du réseau) n'est pas fait : il demande le service worker du Lot 5 et une file de scans à rejouer, avec le risque de valider deux fois un billet. Je le traiterai à part.
+- La lecture caméra charge sa bibliothèque depuis `unpkg.com` ; hors connexion elle n'est pas disponible (la saisie du numéro reste possible). À héberger sur le site dans le lot performance.
+- Pas vérifié visuellement sur un téléphone.

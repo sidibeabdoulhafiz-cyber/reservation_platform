@@ -4,6 +4,7 @@ namespace App\Actions\Reservations;
 
 use App\Enums\BilletStatus;
 use App\Models\Billet;
+use App\Models\Depart;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -19,17 +20,26 @@ class ScanBillet
 {
     public const SENS = ['aller', 'retour'];
 
+    /** Un départ peut être contrôlé de 12 h avant l'aller jusqu'à 24 h après le retour (ou l'aller sans retour). */
+    public static function fenetreOuverte(Depart $depart): bool
+    {
+        $debut = $depart->depart_at->copy()->subHours(12);
+        $fin = ($depart->retour_at ?? $depart->depart_at)->copy()->addHours(24);
+
+        return now()->between($debut, $fin);
+    }
+
     /**
      * @return array{statut: string, message: string, billet: ?Billet, sens: string}
      */
-    public function handle(string $numero, User $acteur, string $sens = 'aller'): array
+    public function handle(string $numero, User $acteur, string $sens = 'aller', ?int $departId = null): array
     {
         abort_unless($acteur->peutScanner(), 403);
 
         $numero = strtoupper(trim($numero));
         $sens = in_array($sens, self::SENS, true) ? $sens : 'aller';
 
-        return DB::transaction(function () use ($numero, $acteur, $sens) {
+        return DB::transaction(function () use ($numero, $acteur, $sens, $departId) {
             $billet = Billet::query()
                 ->with(['reservation.user', 'reservation.zone', 'depart.evenement', 'typeBillet.evenement'])
                 ->where('numero', $numero)
@@ -42,6 +52,22 @@ class ScanBillet
 
             if ($billet->statut === BilletStatus::Annule) {
                 return $this->resultat('annule', 'Ce billet a été annulé.', $billet, $sens);
+            }
+
+            // Départ choisi par l'agent : le billet doit être pour ce véhicule, et la date doit correspondre.
+            if ($departId !== null && $billet->depart_id) {
+                $choisi = Depart::with('evenement')->find($departId);
+
+                if (! $choisi || ! self::fenetreOuverte($choisi)) {
+                    return $this->resultat('hors_date', 'Ce départ n\'est pas contrôlable à cette date. Choisissez le bon départ.', $billet, $sens);
+                }
+
+                if ((int) $billet->depart_id !== $departId) {
+                    $autre = $billet->depart;
+                    $ou = $autre ? ($autre->evenement?->titre.' le '.$autre->depart_at->format('d/m à H:i')) : 'un autre départ';
+
+                    return $this->resultat('mauvais_depart', 'Ce billet est pour un autre départ : '.$ou.'.', $billet, $sens);
+                }
             }
 
             // Billet d'entrée : contrôle unique.

@@ -82,6 +82,9 @@ class PassagersEtControleTest extends TestCase
         $p = app(SubmitPaymentProof::class)->handle($r, 2500, 'T_AR000001', UploadedFile::fake()->image('r.jpg'));
         $billet = app(ValidatePayment::class)->handle($p, $admin)->billets->first();
 
+        // Le contrôle n'est possible qu'à la date du départ (règle du Lot 4).
+        $depart->update(['depart_at' => now()->addHour()]);
+
         Livewire::actingAs($agent)->test(Scanner::class)
             ->set('sens', 'aller')->set('numero', $billet->numero)->call('verifier')
             ->assertSet('statut', 'valide')->assertSee('Aller validé')

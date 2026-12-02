@@ -15,6 +15,16 @@
         </button>
     </div>
 
+    <label class="field" style="margin-bottom:16px">
+        Départ contrôlé (véhicule et heure)
+        <select wire:model.live="departId">
+            <option value="0">{{ $this->departsControlables->isEmpty() ? 'Aucun départ à contrôler en ce moment' : 'Choisir le départ…' }}</option>
+            @foreach ($this->departsControlables as $d)
+                <option value="{{ $d->id }}">{{ $d->evenement?->titre }} · {{ $d->vehicule?->nom ?? 'Véhicule' }}{{ $d->vehicule?->immatriculation ? ' ('.$d->vehicule->immatriculation.')' : '' }} · {{ $d->depart_at->format('d/m H:i') }}</option>
+            @endforeach
+        </select>
+    </label>
+
     @if ($statut)
         <div class="resultat resultat-{{ $statut }}" role="status" aria-live="assertive">
             <x-ico name="{{ $statut === 'valide' ? 'check-circle' : 'alert' }}" size="30" />
@@ -52,6 +62,24 @@
         </label>
         @error('numero') <span class="err">{{ $message }}</span> @enderror
     </form>
+
+    @if ((int) $departId)
+        @php
+            $aBord = $this->passagers->filter(fn ($b) => $sens === 'retour' ? $b->retour_scanne_at : $b->aller_scanne_at);
+        @endphp
+        <section class="panel" style="margin-top:16px" aria-label="Passagers du départ">
+            <h2 style="font-size:1.1rem">Passagers : {{ $aBord->count() }} à bord sur {{ $this->passagers->count() }}</h2>
+            <ul style="list-style:none;margin:0;padding:0;display:grid;gap:6px">
+                @foreach ($this->passagers as $b)
+                    @php $ok = $sens === 'retour' ? $b->retour_scanne_at : $b->aller_scanne_at; @endphp
+                    <li style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
+                        <span>{{ $b->nom_passager ?: 'Passager' }}@if ($b->siege) <small class="muted">· siège {{ $b->siege }}</small>@endif</span>
+                        <span class="badge {{ $ok ? 'payee' : 'a_payer' }}">{{ $ok ? 'À bord' : 'Attendu' }}</span>
+                    </li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
 
     <style>
         .sens { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
