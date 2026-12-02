@@ -14,6 +14,23 @@ class Depart extends Model
         'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at',
     ];
 
+    protected static function booted(): void
+    {
+        // Changement d'horaire d'un départ : on prévient les passagers qui ont payé.
+        static::updated(function (Depart $d) {
+            if ($d->wasChanged('depart_at') && $d->statut === 'ouvert' && $d->depart_at?->isFuture()) {
+                $d->prevenirPassagers('Horaire de départ modifié', 'l’heure de départ a changé : le nouvel horaire est le '.$d->depart_at->translatedFormat('l j F à H\hi').'.');
+            }
+        });
+    }
+
+    public function prevenirPassagers(string $titre, string $texte, ?int $zoneId = null): void
+    {
+        Reservation::with('user')->where('depart_id', $this->id)->where('statut', 'payee')
+            ->when($zoneId, fn ($q) => $q->where('zone_id', $zoneId))->get()
+            ->each(fn (Reservation $r) => \App\Support\Notifier::infoTrajet($r, $titre, $texte));
+    }
+
     protected function casts(): array
     {
         return [

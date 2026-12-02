@@ -163,3 +163,10 @@ Fichier de reprise : à lire en premier après toute interruption.
 - Tests : `Lot11ExportsTest` ; suite : 150 verts. Aucune migration.
 
 **Limites** : pas de vrai PDF généré par le serveur (aucune bibliothèque PDF installable ici) ; le PDF se fait via « Imprimer ».
+
+## Lot 12 — E-mails de changement d'horaire et d'arrêt
+
+- Si l'heure d'un départ change, les passagers payés sont prévenus par e-mail. Même chose si le lieu ou l'heure de ramassage d'un arrêt change (seulement les passagers de cet arrêt). Les réservations non payées ne reçoivent rien. Tests : `Lot12ChangementsTest` ; suite : 151 verts. Aucune migration.
+
+## Reste à faire (honnêtement non fait)
+Notifications Web Push (bibliothèque non installable ici), paiement SasPay (clés, accord et documentation du propriétaire nécessaires), formulaires intelligents (brouillons, copie d'un événement précédent), photos avec recadrage, scan hors ligne, CSP stricte, avis vérifiés / codes promo / parrainage / pages villes, Pest (à installer de votre côté).

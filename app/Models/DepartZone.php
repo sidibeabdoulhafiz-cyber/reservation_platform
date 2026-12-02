@@ -13,6 +13,16 @@ class DepartZone extends Model
         'depart_id', 'zone_id', 'ordre', 'principal', 'prix', 'point_rdv', 'heure_ramassage', 'actif',
     ];
 
+    protected static function booted(): void
+    {
+        // Changement de lieu ou d'heure de ramassage : on prévient les passagers de cet arrêt.
+        static::updated(function (DepartZone $t) {
+            if ($t->wasChanged(['point_rdv', 'heure_ramassage']) && $t->depart?->depart_at?->isFuture()) {
+                $t->depart->prevenirPassagers('Point de ramassage modifié', 'le ramassage à '.($t->zone?->nom ?? 'votre arrêt').' a changé : '.trim(($t->point_rdv ?: '').' '.($t->heure_ramassage ? 'à '.substr((string) $t->heure_ramassage, 0, 5) : '')).'.', (int) $t->zone_id);
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

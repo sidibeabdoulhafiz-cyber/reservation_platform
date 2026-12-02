@@ -44,3 +44,6 @@ Voir `DEPLOIEMENT.md`. Après une mise à jour qui ajoute des tables, lancez `ph
 ## Exports et listes
 - Réservations et Paiements → **Exporter (Excel)** : exporte ce que vous voyez (filtres et période compris). Chaque export est inscrit au journal d'audit.
 - Départs → **Liste des passagers** → bouton « Imprimer / enregistrer en PDF ». Aucun prix n'y figure.
+
+## Changements d'horaire
+Quand vous modifiez l'heure d'un départ ou le point/heure de ramassage d'un arrêt, les passagers payés concernés reçoivent un e-mail automatiquement. Vérifiez l'heure avant d'enregistrer.
