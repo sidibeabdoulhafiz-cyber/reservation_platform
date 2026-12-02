@@ -1,0 +1,54 @@
+/*
+ * Service worker de CotaTrans (application installable).
+ *
+ * Mise en cache PRUDENTE : on ne garde jamais de vieux horaires.
+ *  - Aucune page HTML n'est mise en cache. Les horaires, les places, les billets et les paiements viennent toujours
+ *    du serveur. Sans réseau, la page « Pas de connexion » s'affiche à la place.
+ *  - Jamais en cache : administration, Livewire, réservations, billets, contrôle, captures, profil, connexion, fichiers envoyés, POST.
+ *  - En cache : images, logos et icônes du site, ainsi que la page hors connexion.
+ * Changer VERSION à chaque modification de ce fichier : les anciens caches sont effacés.
+ */
+const VERSION = 'ct-v1';
+const STATIQUE = VERSION + '-statique';
+const HORS_LIGNE = '/hors-ligne.html';
+const PRECHARGE = [HORS_LIGNE, '/images/logo-horizontal-blanc.svg', '/images/icone-192.png'];
+const INTERDITS = ['/admin', '/livewire', '/reservations', '/mes-reservations', '/mes-billets', '/controle', '/captures', '/profile',
+    '/login', '/logout', '/register', '/verification', '/forgot-password', '/reset-password', '/verify-email', '/confirm-password',
+    '/storage', '/dev', '/notifications'];
+
+self.addEventListener('install', (event) => {
+    event.waitUntil(caches.open(STATIQUE).then((c) => c.addAll(PRECHARGE)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil((async () => {
+        for (const nom of await caches.keys()) {
+            if (!nom.startsWith(VERSION)) await caches.delete(nom);
+        }
+        await self.clients.claim();
+    })());
+});
+
+self.addEventListener('fetch', (event) => {
+    const req = event.request;
+    if (req.method !== 'GET') return;
+    const url = new URL(req.url);
+    if (url.origin !== self.location.origin) return;
+    if (INTERDITS.some((p) => url.pathname === p || url.pathname.startsWith(p + '/'))) return;
+
+    // Pages : toujours le réseau ; sans réseau, la page « Pas de connexion » (aucune page n'est servie depuis le cache).
+    if (req.mode === 'navigate') {
+        event.respondWith(fetch(req).catch(() => caches.match(HORS_LIGNE)));
+        return;
+    }
+
+    // Images, logos et icônes : cache puis mise à jour en arrière-plan.
+    if (url.pathname.startsWith('/images/') || /^\/favicon|^\/apple-touch-icon/.test(url.pathname)) {
+        event.respondWith(caches.open(STATIQUE).then(async (c) => {
+            const enCache = await c.match(req);
+            const reseau = fetch(req).then((rep) => { if (rep.ok) c.put(req, rep.clone()); return rep; }).catch(() => enCache);
+            return enCache || reseau;
+        }));
+    }
+    // Tout le reste (dont Livewire et les scripts de paiement) : comportement normal du navigateur.
+});

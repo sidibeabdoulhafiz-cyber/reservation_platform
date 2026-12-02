@@ -76,3 +76,16 @@ Fichier de reprise : à lire en premier après toute interruption.
 - Le mode « réseau faible » (file locale rejouée au retour du réseau) n'est pas fait : il demande le service worker du Lot 5 et une file de scans à rejouer, avec le risque de valider deux fois un billet. Je le traiterai à part.
 - La lecture caméra charge sa bibliothèque depuis `unpkg.com` ; hors connexion elle n'est pas disponible (la saisie du numéro reste possible). À héberger sur le site dans le lot performance.
 - Pas vérifié visuellement sur un téléphone.
+
+## Lot 5 : application installable et page « Pas de connexion » (2 décembre 2026)
+
+**Ce qui a changé**
+- Service worker (`public/sw.js`) prudent : aucune page n'est jamais gardée en cache, donc jamais de vieux horaires. Sans réseau, la page `public/hors-ligne.html` (« Pas de connexion », logo CotaTrans, bouton Réessayer, rechargement automatique au retour du réseau) s'affiche. Administration, réservations, billets, contrôle, captures, profil, connexion et envois de fichiers ne passent jamais par le cache. Seules les images, logos et icônes sont gardés.
+- Bouton « Installer l'application » dans le pied de page, visible seulement quand l'installation est possible (Android et ordinateur : invite du navigateur). Sur iPhone (Safari), il ouvre une explication : Partager, puis « Sur l'écran d'accueil ». Caché si l'application est déjà installée.
+- Manifeste enrichi (identifiant, catégories, raccourci « Événements »).
+- Aucune migration. Tests : 126 sur 126 passent (5 nouveaux dans `Lot5PwaTest.php`).
+
+**Limites honnêtes**
+- Non vérifié dans un vrai navigateur : le comportement hors connexion, l'invite d'installation et la boîte d'explication iPhone ont été contrôlés par lecture et par tests de fichiers, pas sur un appareil.
+- Le service worker ne fonctionne qu'en HTTPS (ou localhost) : il le sera sur cotatrans.com.
+- L'icône d'onglet est déjà liée dans la page (`logo-icone.svg`), mais je n'ai pas encore refait les icônes de l'application.

@@ -574,6 +574,7 @@
                 @else
                     <a href="{{ route('register') }}">Créer un compte</a>
                 @endauth
+                <button type="button" class="linklike installer" data-installer-app hidden style="color:inherit;text-align:left"><x-ico name="download" size="16" /> Installer l’application</button>
             </div>
             <div class="foot-col">
                 <h4>Organisateurs</h4>
@@ -649,6 +650,19 @@
             <span class="wa-tip">Une question ?</span>
         </a>
     @endif
+
+    <dialog id="aide-installer-iphone" class="aide-installer" aria-label="Installer CotaTrans sur iPhone">
+        <h2 style="font-size:1.2rem">Installer CotaTrans sur iPhone</h2>
+        <ol style="padding-left:20px;line-height:1.7;margin:0 0 16px">
+            <li>Dans Safari, touchez le bouton <b>Partager</b> (le carré avec une flèche vers le haut).</li>
+            <li>Faites défiler et touchez <b>« Sur l’écran d’accueil »</b>.</li>
+            <li>Touchez <b>Ajouter</b>. L’icône CotaTrans apparaît sur votre écran.</li>
+        </ol>
+        <p class="hint">Cette installation est aussi nécessaire pour recevoir les alertes sur iPhone.</p>
+        <button type="button" class="btn btn-block" data-fermer-installer>J’ai compris</button>
+    </dialog>
+    <style>.aide-installer { border: 0; border-radius: var(--r-lg); max-width: min(420px, calc(100vw - 32px)); padding: 22px; box-shadow: var(--shadow-lg); } .aide-installer::backdrop { background: rgba(15,27,45,.55); } .installer[hidden] { display: none; }</style>
+    <script src="{{ asset('js/cotatrans-pwa.js') }}?v={{ @filemtime(public_path('js/cotatrans-pwa.js')) }}" defer></script>
 
     {{-- Barre d'onglets mobile --}}
     <nav class="tabbar" aria-label="Navigation mobile">
