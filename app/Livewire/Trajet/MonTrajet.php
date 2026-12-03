@@ -83,6 +83,8 @@ class MonTrajet extends Component
             'car' => $car,
             'carPres' => $car ? Repere::pres($car['lat'], $car['lng']) : null,
             'majA' => now()->format('H\\hi'),
+            'evenement' => ['titre' => $d->evenement?->titre, 'lieu' => $d->evenement?->lieu, 'heure' => $d->evenement?->debut_at?->format('H\\hi')],
+            'retour' => $d->retour_at?->format('H\\hi'),
             'vehicule' => [
                 'existe' => (bool) $v,
                 'couleurNom' => $v ? ucfirst($v->couleurNom()) : null,

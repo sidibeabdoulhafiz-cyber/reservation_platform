@@ -71,7 +71,7 @@ it('affiche Mon trajet au passager payé seulement, avec véhicule, plaque et ch
 
     $this->actingAs($client);
     Livewire::test(MonTrajet::class)
-        ->assertSee('1234 AB 01')->assertSee($c->name)->assertSee('Blanc')->assertSee('Votre chauffeur')->assertSee('Aller à mon arrêt')
+        ->assertSee('1234 AB 01')->assertSee($c->name)->assertSee('Blanc')->assertSee('Reconnaître mon car')->assertSee('Aller à mon arrêt')
         ->assertDispatched('trajet-maj', fn ($n, $p) => $p['data']['car']['lat'] === 5.36 && $p['data']['etat'] === 'en_route' && $p['data']['carPres'] === 'Carrefour Siporex, Yopougon');
 
         ;
