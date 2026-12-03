@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'tel', 'role', 'actif', 'alertes_actives'])]
+#[Fillable(['name', 'email', 'password', 'tel', 'role', 'actif', 'alertes_actives', 'photo_path'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, HasAppAuthentication, HasAppAuthenticationRecovery
 {
@@ -59,6 +59,11 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     public function estAdmin(): bool
     {
         return $this->role === UserRole::Admin->value;
+    }
+
+    public function photoUrl(): ?string
+    {
+        return $this->photo_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->photo_path) : null;
     }
 
     public function estConducteur(): bool

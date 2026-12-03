@@ -9,7 +9,7 @@ class Vehicule extends Model
 {
     protected $fillable = [
         'nom', 'immatriculation', 'capacite', 'chauffeur_nom', 'chauffeur_tel', 'actif',
-        'categorie', 'couleur', 'modele_3d_path', 'description',
+        'categorie', 'couleur', 'modele_3d_path', 'description', 'conducteur_id', 'marque_modele',
     ];
 
     protected function casts(): array
@@ -61,6 +61,11 @@ class Vehicule extends Model
     public function modele3dUrl(): ?string
     {
         return $this->modele_3d_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->modele_3d_path) : null;
+    }
+
+    public function conducteur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(User::class, 'conducteur_id');
     }
 
     public function departs(): HasMany

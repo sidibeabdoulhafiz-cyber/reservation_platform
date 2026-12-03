@@ -96,3 +96,6 @@ Départs → **Contrôleur à bord** : son numéro s'affiche aux passagers de ce
 
 ## Mon trajet (côté client)
 Les clients suivent leur car dans l'onglet **Mon trajet** : carte, temps estimé, car à sa couleur avec plaque et chauffeur, boutons Google Maps. Pour que la carte marche : coordonnées des arrêts renseignées et chauffeur qui partage sa position. Le bouton « Appeler » compose le numéro du contrôleur du départ (ou du chauffeur).
+
+## Profil et véhicule du chauffeur
+Le chauffeur remplit lui-même, depuis son espace (« Mon profil et mon véhicule ») : son nom, son téléphone, sa photo, et son véhicule (nom, marque, couleur, immatriculation, places, confort). Les passagers voient ces informations dans « Mon trajet ». Vous pouvez aussi désigner le « Chauffeur attitré » d'un véhicule dans Véhicules. Toute modification est visible dans le Journal d'audit.

@@ -87,6 +87,8 @@ class MonTrajet extends Component
                 'couleur' => $v?->couleurSure() ?? '#FB7212',
                 'plaque' => $v?->immatriculation,
                 'chauffeur' => $d->conducteur?->name ?? $v?->chauffeur_nom,
+                'photo' => $d->conducteur?->photoUrl(),
+                'marque' => $v?->marque_modele,
                 'tel' => $tel,
                 'telQui' => $telQui,
             ],

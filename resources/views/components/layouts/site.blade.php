@@ -150,7 +150,8 @@
                         <div class="menu-pop">
                             <a href="{{ route('profile.edit') }}"><x-ico name="user" size="18" /> Mon profil</a>
                             @if ($user->estConducteur())
-                                <a href="{{ route('conducteur.index') }}"><x-ico name="bus" size="18" /> Mes trajets (conducteur)</a>
+                                <a href="{{ route('conducteur.index') }}"><x-ico name="bus" size="18" /> Mes trajets (chauffeur)</a>
+                                <a href="{{ route('conducteur.profil') }}"><x-ico name="settings" size="18" /> Mon profil et mon véhicule</a>
                             @endif
                             @if ($user->peutScanner())
                                 <a href="{{ route('controle.scanner') }}"><x-ico name="scan" size="18" /> Contrôle des billets</a>

@@ -231,3 +231,10 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 - **Appeler** dans « Mon trajet » : numéro du **contrôleur** affecté au départ (nouveau champ « Contrôleur à bord »), sinon celui du chauffeur ; appel direct. Réglage d'affichage retiré. Migration additive `2026_12_03_120000`.
 - Filament : déjà en v5 (dernière version majeure) ; mise à jour des correctifs 5.x à faire depuis votre ordinateur (Packagist inaccessible ici).
 - Tests : 182 verts (Pest).
+
+## Lot 19 — Profil et véhicule du chauffeur
+
+- Espace chauffeur → **Mon profil et mon véhicule** (`/conducteur/profil`) : nom, téléphone, photo (ré-encodée, sans données cachées) ; véhicule : nom, marque et modèle, couleur (12 couleurs courantes + « Autre »), immatriculation (unique), places, confort. Aperçu en direct de ce que voit le passager.
+- Le chauffeur ne modifie que **son** véhicule (vérifié côté serveur) ; s'il n'en a pas, il le crée et il est attribué à ses prochains trajets sans véhicule. Chaque modification est inscrite au journal d'audit (avant / après).
+- « Mon trajet » affiche maintenant la photo du chauffeur et la marque du véhicule. Admin : champs « Marque et modèle » et « Chauffeur attitré » dans Véhicules.
+- Migration additive `2026_12_03_130000`. Tests : `Lot19ProfilChauffeurTest` ; suite : 186 verts.

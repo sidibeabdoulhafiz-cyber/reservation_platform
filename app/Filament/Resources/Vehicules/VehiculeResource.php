@@ -36,6 +36,9 @@ class VehiculeResource extends Resource
         return $schema->components([
             TextInput::make('nom')->required()->maxLength(100),
             TextInput::make('immatriculation')->unique(ignoreRecord: true),
+            TextInput::make('marque_modele')->label('Marque et modèle')->maxLength(80),
+            \Filament\Forms\Components\Select::make('conducteur_id')->label('Chauffeur attitré')->relationship('conducteur', 'name', fn ($q) => $q->where('role', 'conducteur'))->searchable()->preload()
+                ->helperText('Ce chauffeur peut modifier lui-même ce véhicule depuis son espace.'),
             TextInput::make('capacite')->label('Capacité')->numeric()->minValue(1)->maxValue(80)->required(),
             TextInput::make('chauffeur_nom')->label('Chauffeur'),
             TextInput::make('chauffeur_tel')->label('Téléphone chauffeur')->tel(),

@@ -94,6 +94,7 @@ Route::middleware(['auth', 'code'])->group(function () {
     Route::post('/push/abonner', [\App\Http\Controllers\PushController::class, 'abonner'])->middleware('throttle:20,1')->name('push.abonner');
     Route::post('/push/desabonner', [\App\Http\Controllers\PushController::class, 'desabonner'])->middleware('throttle:20,1')->name('push.desabonner');
     Route::get('/conducteur', \App\Livewire\Conducteur\Index::class)->name('conducteur.index');
+    Route::get('/conducteur/profil', \App\Livewire\Conducteur\Profil::class)->name('conducteur.profil');
     Route::get('/conducteur/departs/{depart}', \App\Livewire\Conducteur\Trajet::class)->name('conducteur.trajet');
 
     Route::get('/captures/{paiement}', [CaptureController::class, 'show'])->name('captures.show');

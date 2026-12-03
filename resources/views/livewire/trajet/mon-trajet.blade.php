@@ -43,8 +43,14 @@
                     @if ($data['vehicule']['plaque'])
                         <span class="mt-plaque">{{ $data['vehicule']['plaque'] }}</span>
                     @endif
+                    @if ($data['vehicule']['marque'])
+                        <small class="mt-chauffeur">{{ $data['vehicule']['marque'] }}</small>
+                    @endif
                     @if ($data['vehicule']['chauffeur'])
-                        <span class="mt-chauffeur"><x-ico name="user" size="15" /> {{ $data['vehicule']['chauffeur'] }}</span>
+                        <span class="mt-chauffeur">
+                            @if ($data['vehicule']['photo'])<img src="{{ $data['vehicule']['photo'] }}" alt="" class="mt-photo">@else<x-ico name="user" size="15" />@endif
+                            {{ $data['vehicule']['chauffeur'] }}
+                        </span>
                     @endif
                 </div>
             </div>
@@ -111,6 +117,7 @@
         .mt-pastille { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); vertical-align: -1px; }
         .mt-plaque { justify-self: start; font: 700 15px ui-monospace, monospace; letter-spacing: .08em; padding: 3px 10px; border: 2px solid #111; border-radius: 6px; background: #fff; }
         .mt-chauffeur { color: var(--muted); display: flex; align-items: center; gap: 5px; }
+        .mt-photo { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
         .mt-arret { display: flex; gap: 10px; align-items: flex-start; color: var(--brand); }
         .mt-arret div { display: grid; color: var(--fg); min-width: 0; }
         .mt-arret small { color: var(--muted); }
