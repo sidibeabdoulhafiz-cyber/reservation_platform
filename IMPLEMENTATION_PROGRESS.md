@@ -238,3 +238,11 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 - Le chauffeur ne modifie que **son** véhicule (vérifié côté serveur) ; s'il n'en a pas, il le crée et il est attribué à ses prochains trajets sans véhicule. Chaque modification est inscrite au journal d'audit (avant / après).
 - « Mon trajet » affiche maintenant la photo du chauffeur et la marque du véhicule. Admin : champs « Marque et modèle » et « Chauffeur attitré » dans Véhicules.
 - Migration additive `2026_12_03_130000`. Tests : `Lot19ProfilChauffeurTest` ; suite : 186 verts.
+
+## Lot 20 — Espaces adaptés au rôle, écrans chauffeur refaits
+
+- **Navigation par rôle** (barre du bas sur mobile, menu en haut sur ordinateur) : visiteur (Accueil, Événements, Devis, Connexion) · client (Accueil, Réservations, Mon trajet, Compte) · chauffeur (Mes trajets, Mon véhicule, Alertes, Compte) · contrôleur (Contrôle, Alertes, Compte) · administrateur (Accueil, Contrôle, Admin, Compte). Le logo ramène chacun à son espace.
+- **Mes trajets (chauffeur)** : grande carte du prochain trajet (heure, commune, état, passagers / places, arrêts), liste « Ensuite », trajets terminés repliés, véhicule (couleur + plaque) en raccourci.
+- **Fiche trajet (chauffeur)** : état, 3 chiffres (heure, passagers, arrêts), itinéraire en ligne avec passagers par arrêt et boutons Google Maps / Waze (coordonnées si connues), un seul gros bouton en bas : « Je pars maintenant » (prévient les passagers ET lance le partage GPS) puis « Je suis arrivé » (arrête le partage). Le partage reprend tout seul si la page est rouverte pendant le trajet.
+- Erreur 500 chez le chauffeur : non reproduite en local ; cause probable côté serveur = migrations non lancées (`php artisan migrate --force`).
+- Tests : 187 verts.

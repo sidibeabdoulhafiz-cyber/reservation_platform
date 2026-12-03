@@ -33,7 +33,7 @@ class Lot10ConducteurTest extends TestCase
     {
         [$c, $d] = $this->monde();
         $this->actingAs($c)->get(route('conducteur.index'))->assertOk()->assertSee('Fête');
-        $this->actingAs($c)->get(route('conducteur.trajet', $d))->assertOk()->assertSee('3 / 10')
+        $this->actingAs($c)->get(route('conducteur.trajet', $d))->assertOk()->assertSeeInOrder(['<b>3<span>/10</span></b>', 'passagers'], false)
             ->assertDontSee('4321')->assertDontSee('12963')->assertDontSee('12 963');
     }
 

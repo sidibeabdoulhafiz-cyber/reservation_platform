@@ -23,11 +23,19 @@ class Index extends Component
     #[Computed]
     public function departs(): Collection
     {
-        return Depart::query()->with(['evenement', 'vehicule'])
+        return Depart::query()->with(['evenement', 'vehicule', 'tarifs.zone'])
+            ->withSum(['reservations as passagers_payes' => fn ($q) => $q->where('statut', 'payee')], 'quantite')
             ->where('conducteur_id', Auth::id())
             ->where('statut', '!=', 'annule')
-            ->where('depart_at', '>=', now()->subDay())
+            ->where('depart_at', '>=', now()->subDays(2))
             ->orderBy('depart_at')->get();
+    }
+
+    #[Computed]
+    public function vehicule(): ?\App\Models\Vehicule
+    {
+        return \App\Models\Vehicule::where('conducteur_id', Auth::id())->first()
+            ?? $this->departs->first(fn ($d) => $d->vehicule)?->vehicule;
     }
 
     public function render()

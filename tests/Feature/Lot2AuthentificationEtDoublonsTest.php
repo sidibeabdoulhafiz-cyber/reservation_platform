@@ -139,7 +139,7 @@ class Lot2AuthentificationEtDoublonsTest extends TestCase
         $a = app(CreateReservation::class)->handle($client, ['type' => 'transport', 'depart_id' => $depart->id, 'zone_id' => $zone->id, 'quantite' => 1]);
         app(CreateReservation::class)->handle($client, ['type' => 'transport', 'depart_id' => $depart->id, 'zone_id' => $zone->id, 'quantite' => 2]);
 
-        $this->actingAs($client)->get(route('reservations.index'))->assertOk()->assertSee('À faire maintenant')->assertSee('2 en cours', false);
+        $this->actingAs($client)->get(route('reservations.index'))->assertOk()->assertSee('À faire maintenant')->assertSee('<span class="tab-badge" aria-label="2">2</span>', false);
         $this->actingAs($client)->get(route('reservations.show', $a))->assertOk()->assertSee('1 autre réservation en cours');
         $this->actingAs($client)->get(route('home'))->assertOk()->assertSee('Réservation à finaliser');
     }

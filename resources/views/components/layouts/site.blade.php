@@ -82,6 +82,42 @@
     @php
         $user = auth()->user();
         $estAccueil = request()->routeIs('home');
+        // Espaces adaptés au rôle : chaque profil ne voit que ce qui lui sert.
+        $role = ! $user ? 'visiteur' : ($user->estAdmin() ? 'admin' : ($user->estConducteur() ? 'conducteur' : ($user->peutScanner() ? 'controleur' : 'client')));
+        $nbEnCours = $role === 'client' ? $user->reservations()->whereIn('statut', ['a_payer', 'en_verification'])->count() : 0;
+        $nbAlertesNav = $user ? \App\Models\Alerte::where('user_id', $user->id)->whereNull('lu_at')->count() : 0;
+        $onglets = match ($role) {
+            'visiteur' => [
+                ['Accueil', route('home'), 'home', $estAccueil, 0],
+                ['Événements', route('home').'#evenements', 'search', request()->routeIs('evenements.*'), 0],
+                ['Devis', route('organisateurs'), 'chat', request()->routeIs('organisateurs'), 0],
+                ['Connexion', route('login'), 'user', request()->routeIs('login', 'register'), 0],
+            ],
+            'conducteur' => [
+                ['Mes trajets', route('conducteur.index'), 'route', request()->routeIs('conducteur.index', 'conducteur.trajet'), 0],
+                ['Mon véhicule', route('conducteur.profil'), 'bus', request()->routeIs('conducteur.profil'), 0],
+                ['Alertes', route('alertes'), 'bell', request()->routeIs('alertes'), $nbAlertesNav],
+                ['Compte', route('profile.edit'), 'user', request()->routeIs('profile.*'), 0],
+            ],
+            'controleur' => [
+                ['Contrôle', route('controle.scanner'), 'scan', request()->routeIs('controle.*'), 0],
+                ['Alertes', route('alertes'), 'bell', request()->routeIs('alertes'), $nbAlertesNav],
+                ['Compte', route('profile.edit'), 'user', request()->routeIs('profile.*'), 0],
+            ],
+            'admin' => [
+                ['Accueil', route('home'), 'home', $estAccueil, 0],
+                ['Contrôle', route('controle.scanner'), 'scan', request()->routeIs('controle.*'), 0],
+                ['Admin', url('/admin'), 'settings', false, 0],
+                ['Compte', route('profile.edit'), 'user', request()->routeIs('profile.*'), 0],
+            ],
+            default => [
+                ['Accueil', route('home'), 'home', $estAccueil || request()->routeIs('evenements.*'), 0],
+                ['Réservations', route('reservations.index'), 'ticket', request()->routeIs('reservations.*'), $nbEnCours],
+                ['Mon trajet', route('trajet'), 'route', request()->routeIs('trajet'), 0],
+                ['Compte', route('profile.edit'), 'user', request()->routeIs('profile.*'), 0],
+            ],
+        };
+        $accueilRole = match ($role) { 'conducteur' => route('conducteur.index'), 'controleur' => route('controle.scanner'), default => route('home') };
     @endphp
 
     <a href="#contenu" class="sr">Aller au contenu</a>
@@ -109,23 +145,22 @@
     @endif
     <header class="site-top">
         <nav class="nav" aria-label="Navigation principale">
-            <a href="{{ route('home') }}" class="brand" aria-label="CotaTrans, accueil">
+            <a href="{{ $accueilRole }}" class="brand" aria-label="CotaTrans, accueil">
                 <img src="{{ asset('images/logo-horizontal-blanc.svg') }}" alt="CotaTrans" width="148" height="42">
             </a>
 
             <div class="nav-main">
-                <a href="{{ route('home') }}#evenements" @class(['on' => request()->routeIs('evenements.*', 'home')])>Événements</a>
-                @auth
-                    @php $nbEnCoursH = $user->reservations()->whereIn('statut', ['a_payer', 'en_verification'])->count(); @endphp
-                    <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')])>Réservations
-                        @if ($nbEnCoursH > 0)
-                            <span class="pastille">{{ $nbEnCoursH }}</span>
+                @foreach ($onglets as [$libelle, $lien, $ico, $actif, $badge])
+                    @continue(in_array($libelle, ['Compte', 'Connexion', 'Devis'], true))
+                    <a href="{{ $lien }}" @class(['on' => $actif])>{{ $libelle }}
+                        @if ($badge > 0)
+                            <span class="pastille">{{ $badge }}</span>
                         @endif
                     </a>
-                    <a href="{{ route('trajet') }}" @class(['on' => request()->routeIs('trajet')])>Mon trajet</a>
-                @else
+                @endforeach
+                @guest
                     <a href="{{ route('home') }}#comment-ca-marche">Comment ça marche ?</a>
-                @endauth
+                @endguest
             </div>
 
             <div class="nav-user">
@@ -134,13 +169,7 @@
                 @endguest
                 @auth
                     @php $nbAlertes = \App\Models\Alerte::where('user_id', $user->id)->whereNull('lu_at')->count(); @endphp
-                    <a href="{{ route('alertes') }}" class="nav-btn outline" title="Alertes" aria-label="Alertes"><x-ico name="bell" size="18" />@if ($nbAlertes > 0)<span class="pastille">{{ $nbAlertes }}</span>@endif</a>
-                    @if ($user->peutScanner())
-                        <a href="{{ route('controle.scanner') }}" class="nav-btn outline mobile-only"><x-ico name="scan" size="18" /> Contrôle</a>
-                    @endif
-                    @if ($user->estConducteur())
-                        <a href="{{ route('conducteur.index') }}" class="nav-btn outline mobile-only"><x-ico name="ticket" size="18" /> Mes trajets</a>
-                    @endif
+                    <a href="{{ route('alertes') }}" @class(['nav-btn outline', 'desk' => in_array($role, ['conducteur', 'controleur'], true)]) title="Alertes" aria-label="Alertes"><x-ico name="bell" size="18" />@if ($nbAlertes > 0)<span class="pastille">{{ $nbAlertes }}</span>@endif</a>
                     <details class="menu-user desk">
                         <summary class="nav-btn" aria-label="Mon compte">
                             <span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
@@ -324,25 +353,15 @@
     <script src="{{ asset('js/cotatrans-pwa.js') }}?v={{ @filemtime(public_path('js/cotatrans-pwa.js')) }}" defer></script>
 
     {{-- Barre d'onglets mobile --}}
-    <nav class="tabbar" aria-label="Navigation mobile">
-        <a href="{{ route('home') }}" @class(['on' => $estAccueil])><x-ico name="home" size="22" />Accueil</a>
-        @guest
-        <a href="{{ route('home') }}#evenements" @class(['on' => request()->routeIs('evenements.*')])><x-ico name="search" size="22" />Événements</a>
-        @endguest
-        @guest
-            <a href="{{ route('organisateurs') }}" @class(['on' => request()->routeIs('organisateurs')])><x-ico name="chat" size="22" />Devis</a>
-        @endguest
-        @auth
-            @php $nbEnCours = auth()->check() ? auth()->user()->reservations()->whereIn('statut', ['a_payer', 'en_verification'])->count() : 0; @endphp
-            <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')]) style="position:relative"><x-ico name="ticket" size="22" />Réservations
-                @if ($nbEnCours > 0)<span aria-label="{{ $nbEnCours }} en cours" style="position:absolute;top:2px;left:calc(50% + 6px);background:#FB7212;color:#fff;border-radius:99px;min-width:18px;height:18px;font-size:11px;line-height:18px;text-align:center;padding:0 4px">{{ $nbEnCours }}</span>
+    <nav class="tabbar" aria-label="Navigation mobile" style="--nb-onglets: {{ count($onglets) }}">
+        @foreach ($onglets as [$libelle, $lien, $ico, $actif, $badge])
+            <a href="{{ $lien }}" @class(['on' => $actif]) style="position:relative">
+                <x-ico :name="$ico" size="22" />{{ $libelle }}
+                @if ($badge > 0)
+                    <span class="tab-badge" aria-label="{{ $badge }}">{{ $badge }}</span>
                 @endif
             </a>
-            <a href="{{ route('trajet') }}" @class(['on' => request()->routeIs('trajet')])><x-ico name="route" size="22" />Mon trajet</a>
-            <a href="{{ route('profile.edit') }}" @class(['on' => request()->routeIs('profile.*')])><x-ico name="user" size="22" />Compte</a>
-        @else
-            <a href="{{ route('login') }}" @class(['on' => request()->routeIs('login', 'register')])><x-ico name="user" size="22" />Connexion</a>
-        @endauth
+        @endforeach
     </nav>
 
     {{-- Lecture automatique des reçus (doit être chargé avant Alpine) --}}

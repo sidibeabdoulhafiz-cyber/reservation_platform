@@ -76,3 +76,15 @@ it('refuse une immatriculation déjà prise et une couleur invalide', function (
         ->call('enregistrer')
         ->assertHasErrors(['vPlaque', 'vCouleur']);
 });
+
+it('adapte la barre de navigation au rôle', function () {
+    [$c] = chauffeur19();
+    $this->actingAs($c)->get(route('conducteur.index'))->assertOk()
+        ->assertSee('Mes trajets')->assertSee('Mon véhicule')->assertDontSee('>Réservations', false)->assertDontSee('Mon trajet</a>', false);
+
+    $client = User::factory()->create(['role' => 'client', 'actif' => true]);
+    $this->actingAs($client)->get(route('home'))->assertOk()->assertSee('Mon trajet')->assertDontSee('Mon véhicule');
+
+    $ctrl = User::factory()->create(['role' => 'controleur', 'actif' => true]);
+    $this->actingAs($ctrl)->get(route('alertes'))->assertOk()->assertSee('Contrôle')->assertDontSee('Mon trajet');
+});
