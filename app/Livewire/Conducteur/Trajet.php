@@ -52,6 +52,28 @@ class Trajet extends Component
         $this->agir('arrive_at', 'conducteur.arrive', 'Le véhicule est arrivé', 'votre véhicule est arrivé à destination. Bon événement !');
     }
 
+    /**
+     * Position GPS envoyée par le téléphone du conducteur pendant le trajet (entre « Je suis parti » et « Arrivé »).
+     * Seule la dernière position est gardée ; elle n'est visible que des passagers payés de ce départ.
+     */
+    public function position(mixed $lat, mixed $lng): void
+    {
+        abort_unless($this->depart->conducteur_id === Auth::id(), 403);
+        if (! is_numeric($lat) || ! is_numeric($lng) || abs((float) $lat) > 90 || abs((float) $lng) > 180) {
+            return;
+        }
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts('pos-depart:'.$this->depart->id, 12)) {
+            return;   // au plus 12 positions par minute
+        }
+        \Illuminate\Support\Facades\RateLimiter::hit('pos-depart:'.$this->depart->id, 60);
+
+        $d = Depart::whereKey($this->depart->id)->first();
+        if (! $d || ! $d->enRoute()) {
+            return;
+        }
+        $d->forceFill(['pos_lat' => round((float) $lat, 7), 'pos_lng' => round((float) $lng, 7), 'pos_at' => now()])->saveQuietly();
+    }
+
     private function agir(string $colonne, string $action, string $titre, string $texte): void
     {
         abort_unless($this->depart->conducteur_id === Auth::id(), 403);
@@ -66,7 +88,7 @@ class Trajet extends Component
             if ($d->{$colonne} !== null || $d->statut === 'annule') {
                 return;
             }
-            $d->forceFill([$colonne => now()])->save();
+            $d->forceFill($colonne === 'arrive_at' ? [$colonne => now(), 'pos_lat' => null, 'pos_lng' => null, 'pos_at' => null] : [$colonne => now()])->save();
             Audit::noter($action, "{$titre} : départ {$d->id}", $d);
 
             Reservation::with('user')->where('depart_id', $d->id)->where('statut', ReservationStatus::Payee->value)->get()

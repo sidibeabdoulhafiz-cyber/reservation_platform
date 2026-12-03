@@ -12,6 +12,7 @@
         <li>
             <span class="t-tag">Aller</span>
             <div class="t-body">
+                <small class="t-nom">Départ {{ $depart->nom }}</small>
                 <b>{{ $depart->depart_at->locale('fr')->translatedFormat('l j F') }} · {{ $arret?->heure() ?? $depart->depart_at->format('H\hi') }}</b>
                 <span><x-ico name="pin" size="15" /> {{ $r->zone?->nom }}@if ($arret?->point_rdv) · {{ $arret->point_rdv }}@endif</span>
                 @unless ($compact)

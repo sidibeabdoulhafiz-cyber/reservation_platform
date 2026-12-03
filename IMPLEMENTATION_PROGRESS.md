@@ -189,3 +189,16 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 
 **Retour arrière** : Réglages → Wave manuel (immédiat) ; ou vider `SASPAY_SECRET_KEY` ; puis si besoin `php artisan migrate:rollback --step=1`.
 **Limite honnête** : jamais testé contre SasPay réel. Les adresses d'API viennent du code Mondialito (docs.saspay.me) ; à confirmer d'abord avec une clé de test `sk_test_…`.
+
+## Lot 15 — Noms des départs, véhicules en 3D, suivi du car en direct, Pest
+
+**Fait**
+- **Nom des départs** : chaque départ porte le nom de sa commune de départ (champ « Nom du départ » dans l'admin, sinon le nom du premier arrêt). Affiché partout à la place de la date seule : choix du départ, récapitulatif, billets, e-mails, admin, scanner, espace conducteur, liste des passagers.
+- **Véhicule en 3D** : catégorie (car standard, mini-car, VIP), couleur et description dans Véhicules. Vue 3D tournable au doigt sur la page de réservation et sur le billet ; modèle dessiné automatiquement, ou vrai modèle `.glb` envoyé par l'admin (contenu vérifié). Three.js hébergé sur le site (aucun service externe), chargé seulement quand le client appuie sur « Voir le véhicule en 3D » (économie de données).
+- **Où est mon car ?** : après « Je suis parti », le conducteur peut partager sa position (au plus 12 envois/min, dernière position seulement, effacée à l'arrivée, ignorée si > 10 min). Le passager payé voit sur une carte OpenStreetMap (Leaflet hébergé sur le site) le car, son arrêt, la distance et un temps estimé ; avec « Voir ma distance », sa propre position est calculée **dans son téléphone uniquement** (jamais envoyée). Coordonnées des arrêts : champs Latitude/Longitude dans chaque départ.
+- En-tête `Permissions-Policy` : géolocalisation autorisée pour le site lui-même seulement.
+- **Pest** : `tests/Pest.php` ajouté ; `vendor/bin/pest` → 169 tests verts (nouveaux tests écrits en style Pest).
+- **Mobile** : vérification Playwright à 360, 390, 768, 1280 et 1920 px des pages publiques et client : aucun débordement horizontal, aucune erreur JavaScript.
+- Migration additive `2026_12_03_100000` (retour : `migrate:rollback --step=1`).
+
+**Limites honnêtes** : la vue 3D par défaut est un modèle simplifié (pour la vraie apparence, envoyer un `.glb`) ; le temps estimé est approximatif (vitesse moyenne, pas d'info trafic) ; le partage de position exige que le conducteur garde la page ouverte (limite des navigateurs) ; les tuiles de carte n'ont pas pu être chargées dans mon environnement de test (réseau fermé), elles fonctionnent en ligne.

@@ -10,7 +10,7 @@ class DepartZone extends Model
     protected $table = 'depart_zone';
 
     protected $fillable = [
-        'depart_id', 'zone_id', 'ordre', 'principal', 'prix', 'point_rdv', 'heure_ramassage', 'actif',
+        'depart_id', 'zone_id', 'ordre', 'principal', 'prix', 'point_rdv', 'heure_ramassage', 'actif', 'lat', 'lng',
     ];
 
     protected static function booted(): void

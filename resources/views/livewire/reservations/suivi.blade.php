@@ -210,6 +210,19 @@
             @endif
         </div>
 
+        @if ($r->depart && $r->depart->arrive_at === null)
+            @once
+                <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
+                <style>.suivi-carte{height:min(60vh,340px);border-radius:14px;margin:10px 0;z-index:0}</style>
+                <script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
+                <script src="{{ asset('js/suivi-car.js') }}?v={{ @filemtime(public_path('js/suivi-car.js')) }}"></script>
+            @endonce
+            <livewire:reservations.suivi-car :reservation-id="$r->id" :key="'suivi-car-'.$r->id" />
+        @endif
+        @if ($r->depart?->vehicule)
+            <div class="noprint"><x-vehicule-3d :vehicule="$r->depart->vehicule" /></div>
+        @endif
+
         <div class="billets">
             @foreach ($r->billets as $billet)
                 <x-billet :billet="$billet" :reservation="$r" wire:key="b-{{ $billet->id }}" />

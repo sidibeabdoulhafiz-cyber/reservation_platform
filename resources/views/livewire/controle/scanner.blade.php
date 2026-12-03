@@ -20,7 +20,7 @@
         <select wire:model.live="departId">
             <option value="0">{{ $this->departsControlables->isEmpty() ? 'Aucun départ à contrôler en ce moment' : 'Choisir le départ…' }}</option>
             @foreach ($this->departsControlables as $d)
-                <option value="{{ $d->id }}">{{ $d->evenement?->titre }} · {{ $d->vehicule?->nom ?? 'Véhicule' }}{{ $d->vehicule?->immatriculation ? ' ('.$d->vehicule->immatriculation.')' : '' }} · {{ $d->depart_at->format('d/m H:i') }}</option>
+                <option value="{{ $d->id }}">{{ $d->nom }} · {{ $d->evenement?->titre }} · {{ $d->vehicule?->nom ?? 'Véhicule' }}{{ $d->vehicule?->immatriculation ? ' ('.$d->vehicule->immatriculation.')' : '' }} · {{ $d->depart_at->format('d/m H:i') }}</option>
             @endforeach
         </select>
     </label>

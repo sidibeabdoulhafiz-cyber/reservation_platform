@@ -8,7 +8,7 @@
 Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, voici les informations de votre départ pour **{{ $evt?->titre }}**.
 
 <x-mail::panel>
-**Aller :** {{ $r->depart->depart_at->locale('fr')->translatedFormat('l j F') }} · passage vers **{{ $arret?->heure() ?? $r->depart->depart_at->format('H\hi') }}**<br>
+**Aller ({{ $r->depart->nom }}) :** {{ $r->depart->depart_at->locale('fr')->translatedFormat('l j F') }} · passage vers **{{ $arret?->heure() ?? $r->depart->depart_at->format('H\hi') }}**<br>
 **Votre arrêt :** {{ $r->zone?->nom }}{{ $arret?->point_rdv ? ' · '.$arret->point_rdv : '' }}<br>
 @if ($r->depart->retour_at)
 **Retour :** départ de {{ $evt?->lieu }} vers {{ $r->depart->retour_at->format('H\hi') }}<br>

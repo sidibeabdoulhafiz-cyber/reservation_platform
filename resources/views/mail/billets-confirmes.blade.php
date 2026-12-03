@@ -7,7 +7,7 @@ Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, votre pa
 **Événement :** {{ $evt?->titre }} · {{ $evt?->debut_at?->locale('fr')->translatedFormat('l j F à H\hi') }}<br>
 **Lieu :** {{ $evt?->lieu }}, {{ $evt?->ville }}<br>
 @if ($r->depart)
-**Départ du car :** {{ $r->depart->depart_at->locale('fr')->translatedFormat('l j F à H\hi') }}<br>
+**Départ du car :** {{ $r->depart->nom }} · {{ $r->depart->depart_at->locale('fr')->translatedFormat('l j F à H\hi') }}<br>
 **Votre arrêt :** {{ $r->zone?->nom }}{{ $arret?->heure() ? ' · passage vers '.$arret->heure() : '' }}{{ $arret?->point_rdv ? ' · '.$arret->point_rdv : '' }}<br>
 @endif
 **Réservation :** {{ $r->ref }}

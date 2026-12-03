@@ -24,7 +24,7 @@
             <ul class="facts">
                 <li><x-ico name="pin" size="17" /> {{ $evt->lieu }}, {{ $evt->ville }}</li>
                 @if ($depart)
-                    <li><x-ico name="bus" size="17" /> Départ {{ $depart->depart_at->format('H\hi') }}@if ($depart->retour_at) · retour {{ $depart->retour_at->format('H\hi') }}@endif</li>
+                    <li><x-ico name="bus" size="17" /> Départ {{ $depart->nom }} · {{ $depart->depart_at->format('H\hi') }}@if ($depart->retour_at) · retour {{ $depart->retour_at->format('H\hi') }}@endif</li>
                 @endif
             </ul>
             <x-partage :url="route('evenements.show', $evt)" titre="Partager"
@@ -100,13 +100,20 @@
                                     <button type="button" class="chip {{ $choisi ? 'on' : '' }}" wire:key="dep-{{ $d->id }}" role="radio" aria-checked="{{ $choisi ? 'true' : 'false' }}"
                                             wire:click="choisirDepart({{ $d->id }})" x-on:click="$el.parentElement.querySelectorAll('.chip').forEach(e => e.classList.remove('on')); $el.classList.add('on')" @disabled($reste === 0)>
                                         <span>
-                                            <b>{{ $d->depart_at->locale('fr')->translatedFormat('D j M · H\hi') }}</b>
+                                            <b>{{ $d->nom }}</b>
+                                            <small>{{ $d->depart_at->locale('fr')->translatedFormat('D j M · H\hi') }}@if ($d->vehicule) · {{ $d->vehicule->categorieLibelle() }}@endif</small>
                                             <small @class(['low' => $reste <= 3])>{{ $reste === 0 ? 'Complet' : $reste.' place'.($reste > 1 ? 's' : '').' restante'.($reste > 1 ? 's' : '') }}</small>
                                         </span>
                                     </button>
                                 @endforeach
                             </div>
                         </fieldset>
+                    @endif
+
+                    @if ($depart?->vehicule)
+                        <div wire:key="v3d-{{ $depart->id }}-{{ $depart->vehicule->id }}">
+                            <x-vehicule-3d :vehicule="$depart->vehicule" />
+                        </div>
                     @endif
 
                     <fieldset>
@@ -257,6 +264,7 @@
                             <li>
                                 <span class="leg-tag">Aller</span>
                                 <div>
+                                    <small class="leg-nom">Départ {{ $depart->nom }}</small>
                                     <b>{{ $depart->depart_at->locale('fr')->translatedFormat('D j M') }} · {{ $tarif?->heure() ?? $depart->depart_at->format('H\hi') }}</b>
                                     <small>{{ $tarif?->zone?->nom ?? 'Votre arrêt' }}{{ $tarif?->point_rdv ? ' ('.$tarif->point_rdv.')' : '' }} → {{ $evt->lieu }}</small>
                                 </div>

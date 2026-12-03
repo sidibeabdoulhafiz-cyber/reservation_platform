@@ -11,7 +11,7 @@ class Depart extends Model
 {
     protected $fillable = [
         'evenement_id', 'vehicule_id', 'depart_at', 'retour_at',
-        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at',
+        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at', 'commune_depart',
     ];
 
     protected static function booted(): void
@@ -22,6 +22,36 @@ class Depart extends Model
                 $d->prevenirPassagers('Horaire de départ modifié', 'l’heure de départ a changé : le nouvel horaire est le '.$d->depart_at->translatedFormat('l j F à H\hi').'.');
             }
         });
+    }
+
+    /**
+     * Nom propre du départ : la commune où le véhicule fait son premier ramassage (ex. « Yopougon »).
+     * Saisi par l'administrateur, sinon déduit du premier arrêt de l'itinéraire.
+     */
+    public function getNomAttribute(): string
+    {
+        if (filled($this->commune_depart)) {
+            return (string) $this->commune_depart;
+        }
+        $premier = $this->relationLoaded('tarifs') ? $this->tarifs->first() : $this->tarifs()->with('zone')->first();
+
+        return $premier?->zone?->nom ?? 'Départ n°'.$this->id;
+    }
+
+    /** Le véhicule est en route : position partageable aux passagers. */
+    public function enRoute(): bool
+    {
+        return $this->parti_at !== null && $this->arrive_at === null && $this->statut !== 'annule';
+    }
+
+    /** Dernière position connue, seulement si récente (moins de 10 minutes) et pendant le trajet. */
+    public function positionRecente(): ?array
+    {
+        if (! $this->enRoute() || $this->pos_lat === null || ! $this->pos_at || $this->pos_at->lt(now()->subMinutes(10))) {
+            return null;
+        }
+
+        return ['lat' => (float) $this->pos_lat, 'lng' => (float) $this->pos_lng, 'at' => $this->pos_at->toIso8601String()];
     }
 
     public function prevenirPassagers(string $titre, string $texte, ?int $zoneId = null): void
@@ -43,6 +73,7 @@ class Depart extends Model
             'annule_at' => 'datetime',
             'parti_at' => 'datetime',
             'arrive_at' => 'datetime',
+            'pos_at' => 'datetime',
         ];
     }
 

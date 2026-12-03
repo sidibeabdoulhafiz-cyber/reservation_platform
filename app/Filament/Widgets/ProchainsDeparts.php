@@ -31,7 +31,7 @@ class ProchainsDeparts extends TableWidget
             ->emptyStateIcon('heroicon-o-truck')
             ->columns([
                 TextColumn::make('depart_at')->label('Départ')
-                    ->formatStateUsing(fn ($state) => $state->locale('fr')->translatedFormat('D j M · H\hi'))
+                    ->formatStateUsing(fn ($state, Depart $r) => $r->nom.' · '.$state->locale('fr')->translatedFormat('D j M · H\hi'))
                     ->description(fn (Depart $r) => $r->depart_at->locale('fr')->diffForHumans()),
                 TextColumn::make('evenement.titre')->label('Événement')->wrap()
                     ->description(fn (Depart $r) => $r->evenement?->lieu),

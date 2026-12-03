@@ -62,3 +62,17 @@ Quand vous modifiez l'heure d'un départ ou le point/heure de ramassage d'un arr
 3. Faites un essai complet avec la clé de test, puis remplacez-la par la clé `sk_live_...`.
 4. **En cas de problème avec SasPay** : Réglages → Mode de paiement → **Wave manuel**. Les clients reviennent au lien Wave + reçu, immédiatement.
 5. Un paiement reçu mais non délivré (payé trop tard, montant différent) apparaît dans le Journal d'audit (« paiement.en_ligne_a_verifier ») : vérifiez-le dans SasPay et remboursez si besoin.
+
+## Nom des départs
+Départs → **Nom du départ (commune de départ)** : la commune où le véhicule fait son premier ramassage (ex. Yopougon). C'est ce nom que voient les clients. Laissé vide, le site prend le nom du premier arrêt.
+
+## Véhicules en 3D
+Véhicules → **Catégorie** (car standard, mini-car, VIP), **Couleur**, **Description**. Les clients voient le véhicule en 3D. Pour la vraie apparence, envoyez un fichier **.glb** (modèle 3D réel, 15 Mo max). Sur le serveur, `php artisan storage:link` doit avoir été lancé une fois.
+
+## Suivi du car en direct
+1. Pour chaque arrêt d'un départ, renseignez **Latitude / Longitude** (Google Maps : clic droit sur le point → cliquez sur les coordonnées pour les copier).
+2. Le conducteur appuie sur « Je suis parti » puis **Partager ma position**, et garde la page ouverte.
+3. Les passagers voient le car, leur arrêt et leur distance. Leur propre position ne quitte jamais leur téléphone. Le partage s'arrête à « Arrivé ».
+
+## Tests (Pest)
+Sur votre ordinateur : `vendor/bin/pest`. Pest ne sert qu'à tester : il n'est **pas** installé sur le serveur en ligne (`composer install --no-dev`), et c'est normal.

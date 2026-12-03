@@ -8,7 +8,7 @@
 
     @forelse ($this->departs as $d)
         <a href="{{ route('conducteur.trajet', $d) }}" class="card" style="display:block;margin-bottom:12px;padding:16px">
-            <strong>{{ $d->evenement?->titre }}</strong><br>
+            <strong>Départ {{ $d->nom }}</strong> · {{ $d->evenement?->titre }}<br>
             {{ $d->depart_at->translatedFormat('l j F, H\hi') }} · {{ $d->vehicule?->nom ?? 'Véhicule' }}<br>
             <small>{{ $d->arrive_at ? 'Arrivé' : ($d->parti_at ? 'En route' : 'À venir') }}</small>
         </a>

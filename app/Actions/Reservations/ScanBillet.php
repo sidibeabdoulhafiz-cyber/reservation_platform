@@ -64,7 +64,7 @@ class ScanBillet
 
                 if ((int) $billet->depart_id !== $departId) {
                     $autre = $billet->depart;
-                    $ou = $autre ? ($autre->evenement?->titre.' le '.$autre->depart_at->format('d/m à H:i')) : 'un autre départ';
+                    $ou = $autre ? ('le départ '.$autre->nom.' ('.$autre->evenement?->titre.', '.$autre->depart_at->format('d/m à H:i').')') : 'un autre départ';
 
                     return $this->resultat('mauvais_depart', 'Ce billet est pour un autre départ : '.$ou.'.', $billet, $sens);
                 }

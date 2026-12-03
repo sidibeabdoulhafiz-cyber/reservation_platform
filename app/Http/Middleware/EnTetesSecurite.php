@@ -17,7 +17,7 @@ class EnTetesSecurite
         $h->set('X-Content-Type-Options', 'nosniff');
         $h->set('X-Frame-Options', 'SAMEORIGIN');
         $h->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        $h->set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
+        $h->set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=()');
         $h->set('Cross-Origin-Opener-Policy', 'same-origin');
         $h->remove('X-Powered-By');
 

@@ -51,6 +51,10 @@ class DepartResource extends Resource
     {
         return [
             ...($avecEvenement ? [Select::make('evenement_id')->label('Événement')->relationship('evenement', 'titre')->required()->searchable()->preload()] : []),
+            TextInput::make('commune_depart')->label('Nom du départ (commune de départ)')->maxLength(80)
+                ->datalist(fn () => Zone::query()->where('actif', true)->orderBy('nom')->pluck('nom')->all())
+                ->placeholder('ex. Yopougon')
+                ->helperText('La commune où le véhicule fait son premier ramassage. C’est le nom que voient les clients. Vide = nom du premier arrêt.'),
             Select::make('vehicule_id')->label('Véhicule')->relationship('vehicule', 'nom', fn ($query) => $query->where('actif', true))
                 ->live()
                 ->afterStateUpdated(function ($state, Set $set) {
@@ -120,6 +124,9 @@ class DepartResource extends Resource
                     TextInput::make('prix')->numeric()->minValue(0)->suffix('FCFA')->required(),
                     TextInput::make('point_rdv')->label('Point de rendez-vous'),
                     TimePicker::make('heure_ramassage')->label('Heure de passage estimée')->seconds(false),
+                    TextInput::make('lat')->label('Latitude du point')->numeric()->minValue(-90)->maxValue(90)
+                        ->helperText('Facultatif, pour le suivi sur carte. Google Maps : clic droit sur le point → copier les coordonnées.'),
+                    TextInput::make('lng')->label('Longitude du point')->numeric()->minValue(-180)->maxValue(180),
                     Toggle::make('principal')->label('Point principal'),
                     Toggle::make('actif')->label('Actif')->default(true),
                 ])
@@ -133,9 +140,10 @@ class DepartResource extends Resource
         return $table
             ->defaultSort('depart_at', 'desc')
             ->columns([
+                TextColumn::make('commune_depart')->label('Départ')->state(fn (Depart $record) => $record->nom)->weight('bold')->searchable(),
                 TextColumn::make('evenement.titre')->label('Événement')->searchable(),
                 TextColumn::make('vehicule.nom')->label('Véhicule'),
-                TextColumn::make('depart_at')->label('Départ')->dateTime('d/m/Y H:i')->sortable(),
+                TextColumn::make('depart_at')->label('Heure aller')->dateTime('d/m/Y H:i')->sortable(),
                 TextColumn::make('retour_at')->label('Retour')->dateTime('d/m/Y H:i')->placeholder('—'),
                 TextColumn::make('places_reservees')->label('Remplissage')
                     ->formatStateUsing(fn ($state, Depart $record) => $record->places_reservees.' / '.$record->places_total)

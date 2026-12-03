@@ -32,6 +32,7 @@ class DepartsRelationManager extends RelationManager
             ->emptyStateHeading('Aucun départ pour le moment')
             ->emptyStateDescription('Ajoutez un départ : véhicule, horaires aller/retour et arrêts dans l’ordre de passage.')
             ->columns([
+                TextColumn::make('commune_depart')->label('Départ')->state(fn (Depart $record) => $record->nom)->weight('bold'),
                 TextColumn::make('depart_at')->label('Aller')->dateTime('d/m/Y H:i'),
                 TextColumn::make('retour_at')->label('Retour')->dateTime('d/m/Y H:i')->placeholder('—'),
                 TextColumn::make('vehicule.nom')->label('Véhicule')->placeholder('—'),

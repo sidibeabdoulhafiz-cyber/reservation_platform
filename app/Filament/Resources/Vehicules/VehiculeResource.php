@@ -39,6 +39,23 @@ class VehiculeResource extends Resource
             TextInput::make('capacite')->label('Capacité')->numeric()->minValue(1)->maxValue(80)->required(),
             TextInput::make('chauffeur_nom')->label('Chauffeur'),
             TextInput::make('chauffeur_tel')->label('Téléphone chauffeur')->tel(),
+            \Filament\Forms\Components\Select::make('categorie')->label('Catégorie')->options(Vehicule::CATEGORIES)->default('standard')->required()
+                ->helperText('Choisit la forme du véhicule dans la vue 3D quand aucun modèle n’est fourni.'),
+            \Filament\Forms\Components\ColorPicker::make('couleur')->label('Couleur de carrosserie')->default('#FB7212')->regex('/^#[0-9A-Fa-f]{6}$/'),
+            \Filament\Forms\Components\FileUpload::make('modele_3d_path')->label('Modèle 3D réel (facultatif, fichier .glb)')
+                ->disk('public')->directory('vehicules-3d')->maxSize(15360)
+                ->acceptedFileTypes(['model/gltf-binary', 'application/octet-stream'])
+                ->rules([fn () => function (string $attr, $value, \Closure $fail) {
+                    // Contrôle réel du contenu : un fichier .glb commence toujours par « glTF ».
+                    if ($value instanceof \Illuminate\Http\UploadedFile) {
+                        $debut = (string) file_get_contents($value->getRealPath(), false, null, 0, 4);
+                        if ($debut !== 'glTF' || strtolower($value->getClientOriginalExtension()) !== 'glb') {
+                            $fail('Le fichier doit être un modèle 3D au format .glb.');
+                        }
+                    }
+                }])
+                ->helperText('Sans fichier, le site affiche un modèle 3D dessiné automatiquement selon la catégorie et la couleur.'),
+            \Filament\Forms\Components\Textarea::make('description')->label('Description (confort, climatisation…)')->rows(2)->maxLength(300),
             Toggle::make('actif')->default(true),
         ]);
     }
@@ -49,6 +66,7 @@ class VehiculeResource extends Resource
             ->columns([
                 TextColumn::make('nom')->searchable()->sortable(),
                 TextColumn::make('immatriculation'),
+                TextColumn::make('categorie')->label('Catégorie')->badge()->formatStateUsing(fn ($state) => Vehicule::CATEGORIES[$state] ?? $state),
                 TextColumn::make('capacite')->label('Places'),
                 TextColumn::make('chauffeur_nom')->label('Chauffeur')->toggleable(),
                 ...Dates::colonnes(),
