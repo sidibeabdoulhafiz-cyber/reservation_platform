@@ -223,16 +223,11 @@
         </div>
 
         @if ($r->depart && $r->depart->arrive_at === null)
-            @once
-                <link rel="stylesheet" href="{{ asset('vendor/leaflet/leaflet.css') }}">
-                <style>.suivi-carte{height:min(60vh,340px);border-radius:14px;margin:10px 0;z-index:0}</style>
-                <script src="{{ asset('vendor/leaflet/leaflet.js') }}"></script>
-                <script src="{{ asset('js/suivi-car.js') }}?v={{ @filemtime(public_path('js/suivi-car.js')) }}"></script>
-            @endonce
-            <livewire:reservations.suivi-car :reservation-id="$r->id" :key="'suivi-car-'.$r->id" />
-        @endif
-        @if ($r->depart?->vehicule)
-            <div class="noprint"><x-vehicule-3d :vehicule="$r->depart->vehicule" /></div>
+            <a class="panel noprint suivre-car" href="{{ route('trajet', ['r' => $r->ref]) }}">
+                <x-ico name="route" size="22" />
+                <span><b>Suivre mon car en direct</b><small>Où est le car, distance de votre arrêt, itinéraire Google Maps</small></span>
+                <x-ico name="arrow-right" size="18" />
+            </a>
         @endif
 
         <div class="billets">
@@ -272,6 +267,9 @@
         .rhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
         .rbody { display: flex; justify-content: space-between; gap: 16px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); flex-wrap: wrap; }
         .resume-trajet { margin-top: 16px; padding: 14px; background: var(--soft); border-radius: 12px; }
+        .suivre-car { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--brand); margin-bottom: 16px; }
+        .suivre-car span { flex: 1; display: grid; color: var(--fg); }
+        .suivre-car small { color: var(--muted); }
         .pax-names { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 4px; }
         .pax-names li { display: flex; gap: 6px; align-items: center; font-weight: 500; }
         .pax-names .ico { color: var(--brand); }

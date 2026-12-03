@@ -12,6 +12,6 @@ class ListEvenements extends ListRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Ajouter un événement')];
+        return [\App\Filament\Support\ImportDocument::action(), CreateAction::make()->label('Ajouter un événement')];
     }
 }

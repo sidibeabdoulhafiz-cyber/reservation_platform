@@ -1,16 +1,14 @@
 /*
- * Vue 3D d'un véhicule (Three.js hébergé sur le site, aucun service externe).
- * - Si l'administrateur a fourni un modèle réel (.glb), il est affiché.
- * - Sinon, un modèle est dessiné selon la catégorie (car standard, mini-car, VIP) et la couleur du véhicule.
- * Rotation au doigt / à la souris, zoom au pincement. Le rendu ne démarre que quand la vue est visible.
+ * Image 3D FIXE d'un véhicule (comme dans Yango) : rendue une seule fois en image, à la couleur du véhicule.
+ * Aucune interaction : le défilement de la page n'est jamais bloqué. Three.js est hébergé sur le site.
+ * Si l'administrateur a fourni un vrai modèle (.glb), c'est lui qui est photographié.
  */
 import * as THREE from 'three';
-import { OrbitControls } from '/vendor/three/OrbitControls.js';
 import { RoundedBoxGeometry } from '/vendor/geometries/RoundedBoxGeometry.js';
 
 const DIMS = {
     standard: { L: 11, W: 2.5, H: 3.2, roue: 0.55, rangs: 9, essieux: [-3.6, 3.4] },
-    minicar:  { L: 7,  W: 2.2, H: 2.8, roue: 0.45, rangs: 5, essieux: [-2.2, 2.1] },
+    minicar:  { L: 7.4, W: 2.2, H: 2.7, roue: 0.45, rangs: 5, essieux: [-2.4, 2.3] },
     vip:      { L: 5.4, W: 2.0, H: 2.1, roue: 0.42, rangs: 3, essieux: [-1.7, 1.8] },
 };
 
@@ -91,90 +89,66 @@ function dessiner(categorie, couleur) {
     return g;
 }
 
-function cadrer(camera, controls, objet) {
-    const box = new THREE.Box3().setFromObject(objet);
-    const taille = box.getSize(new THREE.Vector3()).length();
-    const centre = box.getCenter(new THREE.Vector3());
-    controls.target.copy(centre);
-    camera.position.set(centre.x + taille * 0.75, centre.y + taille * 0.38, centre.z + taille * 0.95);
-    camera.near = taille / 100;
-    camera.far = taille * 20;
-    camera.updateProjectionMatrix();
-    controls.update();
+
+let rendu = null;
+function moteur() {
+    if (rendu) return rendu;
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    renderer.setPixelRatio(2);
+    renderer.setSize(480, 300, false);
+    renderer.shadowMap.enabled = true;
+    rendu = { renderer };
+    return rendu;
 }
 
-async function monter(el) {
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 500);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.shadowMap.enabled = true;
-    el.querySelector('.v3d-scene').appendChild(renderer.domElement);
+async function photographier(couleur, modele) {
+    const cle = 'ct-veh:' + couleur + ':' + (modele || '');
+    try { const c = sessionStorage.getItem(cle); if (c) return c; } catch (e) {}
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.6));
-    const soleil = new THREE.DirectionalLight(0xffffff, 2.2);
-    soleil.position.set(8, 14, 10);
+    const { renderer } = moteur();
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(32, 480 / 300, 0.1, 500);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa7b5, 1.8));
+    const soleil = new THREE.DirectionalLight(0xffffff, 2.4);
+    soleil.position.set(6, 12, 9);
     soleil.castShadow = true;
     scene.add(soleil);
-    const sol = new THREE.Mesh(new THREE.CircleGeometry(14, 48), new THREE.ShadowMaterial({ opacity: 0.18 }));
+    const sol = new THREE.Mesh(new THREE.CircleGeometry(14, 48), new THREE.ShadowMaterial({ opacity: 0.16 }));
     sol.rotation.x = -Math.PI / 2;
     sol.receiveShadow = true;
     scene.add(sol);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.autoRotate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    controls.autoRotateSpeed = 1.2;
-    controls.enablePan = false;
-    controls.maxPolarAngle = Math.PI * 0.49;
-    controls.addEventListener('start', () => { controls.autoRotate = false; });
-
     let objet = null;
-    const url = el.dataset.modele;
-    if (url) {
+    if (modele) {
         try {
             const { GLTFLoader } = await import('/vendor/three/GLTFLoader.js');
-            const gltf = await new GLTFLoader().loadAsync(url);
-            objet = gltf.scene;
+            objet = (await new GLTFLoader().loadAsync(modele)).scene;
             objet.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-        } catch (e) {
-            objet = null;   // modèle illisible : on retombe sur le modèle dessiné
-        }
+        } catch (e) { objet = null; }
     }
-    if (!objet) objet = dessiner(el.dataset.categorie, el.dataset.couleur || '#FB7212');
+    if (!objet) objet = dessiner('minicar', couleur);
     scene.add(objet);
-    cadrer(camera, controls, objet);
 
-    const taille = () => {
-        const w = el.clientWidth, h = Math.max(220, Math.round(w * 0.62));
-        renderer.setSize(w, h, false);
-        renderer.domElement.style.width = '100%';
-        renderer.domElement.style.height = h + 'px';
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-    };
-    taille();
-    new ResizeObserver(taille).observe(el);
-
-    let visible = true;
-    new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(el);
-    renderer.setAnimationLoop(() => {
-        if (!visible) return;
-        controls.update();
-        renderer.render(scene, camera);
-    });
-    el.classList.add('pret');
+    // Vue de trois quarts avant, légèrement en hauteur (style application de VTC)
+    const box = new THREE.Box3().setFromObject(objet);
+    const t = box.getSize(new THREE.Vector3()).length();
+    const c = box.getCenter(new THREE.Vector3());
+    camera.position.set(c.x + t * 0.95, c.y + t * 0.42, c.z + t * 1.05);
+    camera.lookAt(c);
+    renderer.render(scene, camera);
+    const url = renderer.domElement.toDataURL('image/png');
+    scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    try { sessionStorage.setItem(cle, url); } catch (e) {}
+    return url;
 }
 
-function init() {
-    document.querySelectorAll('[data-vehicule-3d]:not([data-monte])').forEach((el) => {
-        el.dataset.monte = '1';
-        const lancer = () => monter(el).catch(() => el.classList.add('erreur'));
-        // Ne charge la 3D que si on l'ouvre (économie de données mobiles)
-        const bouton = el.querySelector('.v3d-lancer');
-        if (bouton) bouton.addEventListener('click', () => { bouton.remove(); lancer(); }, { once: true });
-        else lancer();
-    });
+async function init() {
+    const imgs = [...document.querySelectorAll('img[data-vehicule-img]:not([data-pret])')];
+    for (const img of imgs) {
+        img.dataset.pret = '1';
+        try { img.src = await photographier(img.dataset.couleur || '#FB7212', img.dataset.modele || ''); }
+        catch (e) { img.src = '/images/logo-icone.svg'; }
+    }
 }
 init();
 document.addEventListener('livewire:navigated', init);

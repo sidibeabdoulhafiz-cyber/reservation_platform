@@ -385,3 +385,29 @@ legend .num { width: 28px; height: 28px; border-radius: 50%; background: var(--b
     body { background: #fff; padding: 0; }
     .wrap { padding: 0; }
 }
+
+/* iPhone (Safari) : une grille ou un flex ne doit jamais s'élargir selon son contenu le plus long. */
+main, main section, main article, main aside, main form, main fieldset, .panel, .card { min-width: 0; max-width: 100%; }
+.chips { max-width: 100%; -webkit-overflow-scrolling: touch; }
+.chip { flex: 0 0 auto; }
+main h1, main h2, main h3, main p, main b, main small, main span, main li { overflow-wrap: anywhere; }
+img, svg, video, canvas, iframe { max-width: 100%; }
+.evt-hero, .legs-list, .recap-lines, .reassure, .mr-sec, .trip, .pax-list, .lu-grid, .wave-steps, .wave-qr-txt { grid-template-columns: minmax(0, 1fr); }
+.legs-list li > div, .route li, .route label { min-width: 0; }
+/* Barre de menu ordinateur : une seule ligne, menu du compte regroupé */
+.nav-main a, .nav-btn { white-space: nowrap; }
+.pastille { display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 4px; border-radius: 99px; background: var(--accent); color: #fff; font: 700 11px/18px var(--body); text-align: center; vertical-align: 2px; }
+.menu-user { position: relative; }
+.menu-user summary { list-style: none; }
+.menu-user summary::-webkit-details-marker { display: none; }
+.menu-pop { position: absolute; right: 0; top: calc(100% + 8px); min-width: 240px; background: #fff; color: var(--fg); border-radius: 14px; box-shadow: 0 12px 32px rgba(14, 42, 71, .22); padding: 6px; display: grid; z-index: 60; }
+.menu-pop a, .menu-pop button { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 10px; color: var(--fg); text-decoration: none; font: 500 15px var(--body); background: none; border: 0; width: 100%; cursor: pointer; text-align: left; }
+.menu-pop a:hover, .menu-pop button:hover { background: var(--bg, #f3f6fa); }
+.menu-pop form { margin: 0; border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+@media (min-width: 861px) and (max-width: 1100px) { .nav { gap: 10px; } .nav-main a { padding: 10px 10px; font-size: 15px; } }
+
+/* Affiches : toujours entières (portrait, carré ou paysage), sur un fond flouté de la même image */
+.cover-flou { position: absolute; inset: -20px; background-size: cover; background-position: center; filter: blur(18px) brightness(.75); transform: scale(1.1); }
+.cover img { position: relative; object-fit: contain; }
+.evt-cover { aspect-ratio: 4 / 5; max-height: 72vh; }
+@media (min-width: 900px) { .evt-cover { aspect-ratio: 4 / 5; } }

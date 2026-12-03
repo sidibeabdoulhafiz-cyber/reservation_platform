@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Livewire\Trajet;
+
+use App\Enums\ReservationStatus;
+use App\Models\Reservation;
+use App\Models\Setting;
+use App\Support\Repere;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
+use Livewire\Component;
+
+/**
+ * Onglet « Mon trajet » : le passager suit son car (carte, distance, approche), voit le véhicule
+ * (couleur, plaque, chauffeur) et ouvre Google Maps pour rejoindre son arrêt ou le car.
+ * Sa propre position reste dans son téléphone.
+ */
+#[Layout('components.layouts.site')]
+#[Title('Mon trajet')]
+class MonTrajet extends Component
+{
+    #[Url(as: 'r')]
+    public string $ref = '';
+
+    /** Réservations payées dont le voyage n'est pas terminé. */
+    #[Computed]
+    public function trajets(): Collection
+    {
+        return Auth::user()->reservations()
+            ->with(['depart.evenement', 'depart.vehicule', 'depart.conducteur', 'depart.tarifs.zone', 'zone'])
+            ->where('statut', ReservationStatus::Payee->value)
+            ->whereNotNull('depart_id')
+            ->whereHas('depart', fn ($q) => $q->where('statut', '!=', 'annule')
+                ->where(fn ($q) => $q->where('retour_at', '>', now())
+                    ->orWhere(fn ($q) => $q->whereNull('retour_at')->where('depart_at', '>', now()->subHours(12)))))
+            ->get()
+            ->sortBy(fn (Reservation $r) => $r->depart->depart_at)
+            ->values();
+    }
+
+    #[Computed]
+    public function actuel(): ?Reservation
+    {
+        return $this->trajets->firstWhere('ref', $this->ref) ?? $this->trajets->first();
+    }
+
+    /** Ce que voit la carte. Aucune donnée sur les autres passagers. */
+    public function donnees(?Reservation $r): ?array
+    {
+        if (! $r) {
+            return null;
+        }
+        $d = $r->depart;
+        $arret = $d->tarifs->firstWhere('zone_id', $r->zone_id);
+        $car = $d->positionRecente();
+        $v = $d->vehicule;
+        $telVisible = (string) Setting::get('afficher_tel_chauffeur', '0') === '1';
+
+        return [
+            'ref' => $r->ref,
+            'etat' => match (true) {
+                (bool) $d->arrive_at => 'arrive',
+                $d->enRoute() => 'en_route',
+                default => 'a_venir',
+            },
+            'departIso' => $d->depart_at->toIso8601String(),
+            'heureArret' => $arret?->heure() ?? $d->depart_at->format('H\hi'),
+            'arret' => [
+                'nom' => $r->zone?->nom ?? 'Votre arrêt',
+                'repere' => $arret?->point_rdv,
+                'lat' => $arret?->lat !== null ? (float) $arret->lat : null,
+                'lng' => $arret?->lng !== null ? (float) $arret->lng : null,
+            ],
+            'car' => $car,
+            'carPres' => $car ? Repere::pres($car['lat'], $car['lng']) : null,
+            'vehicule' => [
+                'nom' => $v?->nom ?? 'Car CotaTrans',
+                'couleur' => $v?->couleurSure() ?? '#FB7212',
+                'plaque' => $v?->immatriculation,
+                'chauffeur' => $d->conducteur?->name ?? $v?->chauffeur_nom,
+                'tel' => $telVisible ? ($v?->chauffeur_tel ?: $d->conducteur?->tel) : null,
+            ],
+        ];
+    }
+
+    public function render()
+    {
+        $data = $this->donnees($this->actuel);
+        if ($data) {
+            $this->dispatch('trajet-maj', data: $data);
+        }
+
+        return view('livewire.trajet.mon-trajet', ['data' => $data, 'r' => $this->actuel]);
+    }
+}

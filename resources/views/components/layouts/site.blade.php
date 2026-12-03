@@ -114,46 +114,57 @@
             </a>
 
             <div class="nav-main">
-                <a href="{{ route('home') }}#evenements" @class(['on' => request()->routeIs('evenements.*')])>Événements</a>
-                <a href="{{ route('home') }}#comment-ca-marche">Comment ça marche ?</a>
+                <a href="{{ route('home') }}#evenements" @class(['on' => request()->routeIs('evenements.*', 'home')])>Événements</a>
                 @auth
                     @php $nbEnCoursH = $user->reservations()->whereIn('statut', ['a_payer', 'en_verification'])->count(); @endphp
-                    <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')])>Mes réservations
+                    <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')])>Réservations
                         @if ($nbEnCoursH > 0)
-                            <span style="background:#FB7212;color:#fff;border-radius:99px;padding:0 6px;font-size:12px">{{ $nbEnCoursH }}</span>
+                            <span class="pastille">{{ $nbEnCoursH }}</span>
                         @endif
                     </a>
-                    @if ($user->peutScanner())
-                        <a href="{{ route('controle.scanner') }}" @class(['on' => request()->routeIs('controle.*')])>Contrôle</a>
-                    @endif
-                    @if ($user->estConducteur())
-                        <a href="{{ route('conducteur.index') }}" @class(['on' => request()->routeIs('conducteur.*')])>Mes trajets</a>
-                    @endif
-                    @if ($user->estAdmin())
-                        <a href="{{ url('/admin') }}">Administration</a>
-                    @endif
+                    <a href="{{ route('trajet') }}" @class(['on' => request()->routeIs('trajet')])>Mon trajet</a>
+                @else
+                    <a href="{{ route('home') }}#comment-ca-marche">Comment ça marche ?</a>
                 @endauth
             </div>
 
             <div class="nav-user">
-                <a href="{{ route('organisateurs') }}" class="nav-btn outline desk" style="white-space:nowrap" data-devis-cta><x-ico name="chat" size="18" /> Demander un devis</a>
+                @guest
+                    <a href="{{ route('organisateurs') }}" class="nav-btn outline desk" data-devis-cta><x-ico name="chat" size="18" /> Devis</a>
+                @endguest
                 @auth
                     @php $nbAlertes = \App\Models\Alerte::where('user_id', $user->id)->whereNull('lu_at')->count(); @endphp
-                    <a href="{{ route('alertes') }}" class="nav-btn outline" title="Alertes" aria-label="Alertes"><x-ico name="bell" size="18" />@if ($nbAlertes > 0)<span class="badge-alertes" style="background:#FB7212;color:#fff;border-radius:99px;padding:0 6px;font-size:12px;margin-left:4px">{{ $nbAlertes }}</span>@endif</a>
-                    <a href="{{ route('profile.edit') }}" class="nav-btn desk" title="Mon profil">
-                        <span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
-                        {{ \Illuminate\Support\Str::of($user->name)->before(' ') }}
-                    </a>
-                    <form method="POST" action="{{ route('logout') }}" class="desk">
-                        @csrf
-                        <button type="submit" class="nav-btn outline">Déconnexion</button>
-                    </form>
-                    @if ($user->estConducteur())
-                        <a href="{{ route('conducteur.index') }}" class="nav-btn outline mobile-only"><x-ico name="ticket" size="18" /> Mes trajets</a>
-                    @endif
+                    <a href="{{ route('alertes') }}" class="nav-btn outline" title="Alertes" aria-label="Alertes"><x-ico name="bell" size="18" />@if ($nbAlertes > 0)<span class="pastille">{{ $nbAlertes }}</span>@endif</a>
                     @if ($user->peutScanner())
                         <a href="{{ route('controle.scanner') }}" class="nav-btn outline mobile-only"><x-ico name="scan" size="18" /> Contrôle</a>
                     @endif
+                    @if ($user->estConducteur())
+                        <a href="{{ route('conducteur.index') }}" class="nav-btn outline mobile-only"><x-ico name="ticket" size="18" /> Mes trajets</a>
+                    @endif
+                    <details class="menu-user desk">
+                        <summary class="nav-btn" aria-label="Mon compte">
+                            <span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($user->name, 0, 1)) }}</span>
+                            {{ \Illuminate\Support\Str::of($user->name)->before(' ') }}
+                            <x-ico name="chevron-down" size="16" />
+                        </summary>
+                        <div class="menu-pop">
+                            <a href="{{ route('profile.edit') }}"><x-ico name="user" size="18" /> Mon profil</a>
+                            @if ($user->estConducteur())
+                                <a href="{{ route('conducteur.index') }}"><x-ico name="bus" size="18" /> Mes trajets (conducteur)</a>
+                            @endif
+                            @if ($user->peutScanner())
+                                <a href="{{ route('controle.scanner') }}"><x-ico name="scan" size="18" /> Contrôle des billets</a>
+                            @endif
+                            @if ($user->estAdmin())
+                                <a href="{{ url('/admin') }}"><x-ico name="settings" size="18" /> Administration</a>
+                            @endif
+                            <a href="{{ route('organisateurs') }}"><x-ico name="chat" size="18" /> Devis organisateur</a>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button type="submit"><x-ico name="logout" size="18" /> Déconnexion</button>
+                            </form>
+                        </div>
+                    </details>
                 @else
                     <a href="{{ route('login') }}" class="nav-btn desk">Connexion</a>
                     <a href="{{ route('register') }}" class="nav-btn fill">Créer un compte</a>
@@ -314,14 +325,19 @@
     {{-- Barre d'onglets mobile --}}
     <nav class="tabbar" aria-label="Navigation mobile">
         <a href="{{ route('home') }}" @class(['on' => $estAccueil])><x-ico name="home" size="22" />Accueil</a>
+        @guest
         <a href="{{ route('home') }}#evenements" @class(['on' => request()->routeIs('evenements.*')])><x-ico name="search" size="22" />Événements</a>
-        <a href="{{ route('organisateurs') }}" @class(['on' => request()->routeIs('organisateurs')])><x-ico name="chat" size="22" />Devis</a>
+        @endguest
+        @guest
+            <a href="{{ route('organisateurs') }}" @class(['on' => request()->routeIs('organisateurs')])><x-ico name="chat" size="22" />Devis</a>
+        @endguest
         @auth
             @php $nbEnCours = auth()->check() ? auth()->user()->reservations()->whereIn('statut', ['a_payer', 'en_verification'])->count() : 0; @endphp
             <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')]) style="position:relative"><x-ico name="ticket" size="22" />Réservations
                 @if ($nbEnCours > 0)<span aria-label="{{ $nbEnCours }} en cours" style="position:absolute;top:2px;left:calc(50% + 6px);background:#FB7212;color:#fff;border-radius:99px;min-width:18px;height:18px;font-size:11px;line-height:18px;text-align:center;padding:0 4px">{{ $nbEnCours }}</span>
                 @endif
             </a>
+            <a href="{{ route('trajet') }}" @class(['on' => request()->routeIs('trajet')])><x-ico name="route" size="22" />Mon trajet</a>
             <a href="{{ route('profile.edit') }}" @class(['on' => request()->routeIs('profile.*')])><x-ico name="user" size="22" />Compte</a>
         @else
             <a href="{{ route('login') }}" @class(['on' => request()->routeIs('login', 'register')])><x-ico name="user" size="22" />Connexion</a>

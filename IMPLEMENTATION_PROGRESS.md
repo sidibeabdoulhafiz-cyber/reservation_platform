@@ -209,3 +209,15 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 - L'anti-doublon ne joue plus que pendant 20 secondes (double clic, rechargement) : le client peut ensuite refaire volontairement la même réservation.
 - Réservations en cours visibles partout : liste sur l'accueil (3 premières + lien), pastille avec le nombre sur l'onglet « Réservations » (mobile et ordinateur), rappel « Vous avez N autre(s) réservation(s) en cours » sur chaque réservation, bouton « Réserver d'autres places » après paiement. La page « Mes réservations » les liste déjà en « À faire maintenant ».
 - Tests ajoutés dans `Lot2AuthentificationEtDoublonsTest` ; suite Pest : 172 verts. Aucune migration.
+
+## Lot 17 — Mobile corrigé, menu allégé, « Mon trajet » façon Yango, import PDF/affiche, enregistrement toujours visible
+
+- **Mobile (iPhone et Android)** : la page de réservation débordait à droite (bloc de 478 px dans un écran de 390 px). Cause : la grille s'élargissait d'après la rangée des départs. Corrigé (colonnes `minmax(0, 1fr)`, largeur minimale nulle) et vérifié sur le vrai site dans un navigateur à 390 px : 0 élément qui déborde.
+- **Barre de menu ordinateur** : une seule ligne (Événements · Réservations · Mon trajet) ; profil, contrôle, administration, devis et déconnexion regroupés dans le menu du compte.
+- **Barre mobile du client** : « Devis » remplacé par **Mon trajet** (Devis reste visible pour les visiteurs non connectés).
+- **Mon trajet** : carte, temps estimé, barre d'approche du car, lieu proche (OpenStreetMap/Nominatim, mis en cache), image du car à sa couleur, plaque, nom du chauffeur, « Aller à mon arrêt » et « Rejoindre le car » (Google Maps à pied), « Ma distance » calculée dans le téléphone, aide « Comment retrouver mon car ? ». Bouton « Appeler » seulement si l'admin l'active (Réglages).
+- **Véhicule** : image 3D fixe (plus de rotation, le défilement n'est plus bloqué), sans catégorie ; couleur + plaque + chauffeur.
+- **Import** : Événements → « Importer depuis un PDF / une affiche » et, sur un événement, « Importer zones et arrêts ». PDF lu automatiquement (pdftotext si présent), texte collé toujours accepté, images lues par l'IA Claude si `ANTHROPIC_API_KEY` est renseignée. Une commune = un départ fermé, arrêts dans l'ordre, heures et prix par défaut ; relancer l'import ne crée pas de doublon ; le document n'est pas conservé ; import journalisé.
+- **Affiches** : gardées entières (plus de recadrage forcé 16:9), fond flouté autour.
+- **Formulaires admin** : bouton Enregistrer collé en bas de l'écran (pages et fenêtres), réglages compris.
+- Tests : `Lot17ImportEtTrajetTest` + Lot 15 mis à jour ; suite Pest : 179 verts. Aucune migration. Aucune nouvelle bibliothèque Composer.

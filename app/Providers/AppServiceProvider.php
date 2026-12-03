@@ -29,6 +29,12 @@ class AppServiceProvider extends ServiceProvider
             }
         }
 
+        // Formulaires de l'administration : le bouton « Enregistrer » reste toujours visible en bas de l'écran.
+        \Filament\Pages\BasePage::stickyFormActions();
+        foreach ([\Filament\Actions\CreateAction::class, \Filament\Actions\EditAction::class] as $classe) {
+            $classe::configureUsing(fn ($action) => $action->stickyModalFooter()->stickyModalHeader());
+        }
+
         // Mot de passe : 8 caractères minimum, avec au moins une lettre et un chiffre.
         Password::defaults(fn () => Password::min(8)->letters()->numbers());
 

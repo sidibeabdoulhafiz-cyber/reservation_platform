@@ -101,7 +101,7 @@
                                             wire:click="choisirDepart({{ $d->id }})" x-on:click="$el.parentElement.querySelectorAll('.chip').forEach(e => e.classList.remove('on')); $el.classList.add('on')" @disabled($reste === 0)>
                                         <span>
                                             <b>{{ $d->nom }}</b>
-                                            <small>{{ $d->depart_at->locale('fr')->translatedFormat('D j M · H\hi') }}@if ($d->vehicule) · {{ $d->vehicule->categorieLibelle() }}@endif</small>
+                                            <small>{{ $d->depart_at->locale('fr')->translatedFormat('D j M · H\hi') }}</small>
                                             <small @class(['low' => $reste <= 3])>{{ $reste === 0 ? 'Complet' : $reste.' place'.($reste > 1 ? 's' : '').' restante'.($reste > 1 ? 's' : '') }}</small>
                                         </span>
                                     </button>
@@ -316,7 +316,7 @@
     <style>
         .evt-hero { display: grid; gap: 20px; margin-bottom: 26px; }
         .evt-cover { border-radius: var(--r-lg); box-shadow: var(--shadow); }
-        @media (min-width: 900px) { .evt-hero { grid-template-columns: 1.05fr 1fr; align-items: center; gap: 36px; } }
+        @media (min-width: 900px) { .evt-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: 36px; } }
         .evt-info h1 { color: var(--fg); }
         .lead { color: var(--muted); font-size: 1.08rem; margin: 0 0 14px; }
         .facts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -325,8 +325,9 @@
         .desc { margin-top: 14px; }
         .desc summary { cursor: pointer; font-weight: 600; color: var(--brand); min-height: 32px; }
         .desc p { color: var(--muted); }
-        .booking { display: grid; gap: 20px; align-items: start; }
-        @media (min-width: 960px) { .booking { grid-template-columns: 1.5fr 1fr; } .side { position: sticky; top: 92px; } .side .bar { position: static; background: none; padding: 14px 0 0; } }
+        .booking { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+        .booking > * { min-width: 0; max-width: 100%; }
+        @media (min-width: 960px) { .booking { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } .side { position: sticky; top: 92px; } .side .bar { position: static; background: none; padding: 14px 0 0; } }
         .seg { display: inline-flex; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 4px; margin-bottom: 14px; gap: 4px; }
         .seg button { border: 0; background: none; padding: 9px 14px; border-radius: 9px; font: 500 15px var(--body); cursor: pointer; color: var(--muted); min-height: 42px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
         .seg button.on { background: #fff; color: var(--brand); font-weight: 600; box-shadow: var(--shadow-sm); }

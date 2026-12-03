@@ -58,7 +58,7 @@ class EvenementResource extends Resource
                 ->collapsible()
                 ->columnSpanFull(),
             Section::make('Affiche')
-                ->description('Image affichée sur la carte et en tête de la page de réservation. Recadrée automatiquement au format paysage 16:9. JPG, PNG ou WebP, 4 Mo max.')
+                ->description('L’affiche de l’événement, gardée entière (portrait, carré ou paysage). Vous pouvez la recadrer avec le crayon. JPG, PNG ou WebP, 8 Mo max.')
                 ->schema([
                     FileUpload::make('image_path')
                         ->hiddenLabel()
@@ -66,12 +66,14 @@ class EvenementResource extends Resource
                         ->disk('public')
                         ->directory('evenements')
                         ->visibility('public')
-                        ->maxSize(4096)
-                        // Recadrage 16:9 et redimensionnement automatiques, sans fenêtre d'édition.
-                        ->imageCropAspectRatio('16:9')
-                        ->imageResizeMode('cover')
-                        ->imageResizeTargetWidth('1600')
-                        ->imageResizeTargetHeight('900')
+                        ->maxSize(8192)
+                        // Affiche gardée entière, réduite à 1400 px de large au plus ; recadrage facultatif.
+                        ->imageEditor()
+                        ->imageEditorAspectRatioOptions([null, '16:9', '4:5', '1:1'])
+                        ->imageResizeMode('contain')
+                        ->imageResizeTargetWidth('1400')
+                        ->imageResizeTargetHeight('1750')
+                        ->imageResizeUpscale(false)
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp']),
                 ])
                 ->columnSpanFull(),

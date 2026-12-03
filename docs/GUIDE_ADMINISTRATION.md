@@ -79,3 +79,15 @@ Sur votre ordinateur : `vendor/bin/pest`. Pest ne sert qu'à tester : il n'est *
 
 ## Nombre de réservations par client
 Un client peut faire autant de réservations payées qu'il veut. Réglages → **Réservations non payées en même temps** limite celles qui attendent un paiement (10 par défaut), pour éviter qu'une personne bloque des places sans payer.
+
+## Importer événements, départs et arrêts depuis un PDF ou une affiche
+1. Événements → **Importer depuis un PDF / une affiche** (ou, dans un événement : **Importer zones et arrêts**).
+2. Ajoutez le PDF, ou collez son texte (ouvrir le PDF → Ctrl+A → Ctrl+C → coller).
+3. Indiquez le prix par arrêt, les places, l'heure de départ (minutes avant le début) et l'écart entre deux arrêts.
+4. Chaque commune devient un départ **fermé**. Vérifiez prix et heures, puis passez chaque départ à « Ouvert ».
+5. Relancer l'import ne crée pas de doublon.
+
+**Lire les affiches (images)** : ajoutez dans le `.env` du serveur `ANTHROPIC_API_KEY=...` (clé créée sur console.anthropic.com, payante à l'usage, quelques centimes par document) puis `php artisan config:clear`. Sans clé, les PDF et le texte collé fonctionnent.
+
+## Mon trajet (côté client)
+Les clients suivent leur car dans l'onglet **Mon trajet** : carte, temps estimé, car à sa couleur avec plaque et chauffeur, boutons Google Maps. Pour que la carte marche : coordonnées des arrêts renseignées et chauffeur qui partage sa position. Réglages → « Appeler le chauffeur » pour afficher son numéro aux passagers (désactivé par défaut).

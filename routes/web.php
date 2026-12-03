@@ -31,6 +31,7 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'Disallow: /controle',
     'Disallow: /conducteur',
     'Disallow: /alertes',
+    'Disallow: /mon-trajet',
     'Disallow: /reservations/',
     'Disallow: /mes-reservations',
     'Disallow: /profile',
@@ -88,6 +89,7 @@ Route::middleware(['auth', 'code'])->group(function () {
 
         return redirect()->route('reservations.show', $reservation);
     })->name('paiement.retour');
+    Route::get('/mon-trajet', \App\Livewire\Trajet\MonTrajet::class)->name('trajet');
     Route::get('/alertes', \App\Livewire\Alertes\Liste::class)->name('alertes');
     Route::post('/push/abonner', [\App\Http\Controllers\PushController::class, 'abonner'])->middleware('throttle:20,1')->name('push.abonner');
     Route::post('/push/desabonner', [\App\Http\Controllers\PushController::class, 'desabonner'])->middleware('throttle:20,1')->name('push.desabonner');

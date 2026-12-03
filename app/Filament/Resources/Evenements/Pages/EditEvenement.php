@@ -20,6 +20,7 @@ class EditEvenement extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            \App\Filament\Support\ImportDocument::action($this->getRecord())->after(fn () => $this->dispatch('refresh-departs')),
             Action::make('voir')->label('Voir la page publique')->icon('heroicon-o-arrow-top-right-on-square')->color('gray')
                 ->url(fn (Evenement $record) => route('evenements.show', $record), shouldOpenInNewTab: true)
                 ->visible(fn (Evenement $record) => $record->statut === 'publie'),

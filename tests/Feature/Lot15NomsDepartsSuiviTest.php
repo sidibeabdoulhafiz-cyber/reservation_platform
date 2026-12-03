@@ -1,7 +1,9 @@
 <?php
 
 use App\Livewire\Conducteur\Trajet;
-use App\Livewire\Reservations\SuiviCar;
+use App\Livewire\Trajet\MonTrajet;
+use App\Models\Setting;
+use Illuminate\Support\Facades\Http;
 use App\Models\Depart;
 use App\Models\DepartZone;
 use App\Models\Evenement;
@@ -58,27 +60,39 @@ it('efface la position à l’arrivée', function () {
     expect($d->fresh()->pos_lat)->toBeNull()->and($d->fresh()->arrive_at)->not->toBeNull();
 });
 
-it('réserve le suivi au passager payé de la réservation', function () {
-    ['r' => $r, 'client' => $client, 'd' => $d] = monde15();
+it('affiche Mon trajet au passager payé seulement, avec véhicule, plaque et chauffeur', function () {
+    Http::fake(['nominatim.openstreetmap.org/*' => Http::response(['name' => 'Carrefour Siporex', 'address' => ['suburb' => 'Yopougon']])]);
+    ['r' => $r, 'client' => $client, 'd' => $d, 'v' => $v, 'conducteur' => $c] = monde15(['immatriculation' => '1234 AB 01', 'couleur' => '#FFFFFF', 'chauffeur_tel' => '0700000001']);
     $d->update(['parti_at' => now()]);
     $d->forceFill(['pos_lat' => 5.36, 'pos_lng' => -4.01, 'pos_at' => now()])->saveQuietly();
 
-    $this->actingAs(User::factory()->create());
-    Livewire::test(SuiviCar::class, ['reservationId' => $r->id])->assertForbidden();
+    // Un autre client ne voit pas ce trajet
+    $this->actingAs(User::factory()->create())->get(route('trajet'))->assertOk()->assertSee('Aucun trajet à venir')->assertDontSee('1234 AB 01');
 
     $this->actingAs($client);
-    Livewire::test(SuiviCar::class, ['reservationId' => $r->id])
-        ->assertSee('Où est mon car')
-        ->assertDispatched('suivi-car-maj', fn ($nom, $p) => $p['data']['car']['lat'] === 5.36 && $p['data']['arret']['nom'] === 'Yopougon · Siporex');
+    Livewire::test(MonTrajet::class)
+        ->assertSee('1234 AB 01')->assertSee($c->name)->assertSee('blanc')->assertSee('Aller à mon arrêt')
+        ->assertDontSee('0700000001')   // téléphone masqué par défaut
+        ->assertDispatched('trajet-maj', fn ($n, $p) => $p['data']['car']['lat'] === 5.36 && $p['data']['etat'] === 'en_route' && $p['data']['carPres'] === 'Carrefour Siporex, Yopougon');
+
+    Setting::set('afficher_tel_chauffeur', '1');
+    Livewire::test(MonTrajet::class)->assertSee('tel:0700000001', false);
 });
 
-it('affiche la vue 3D et le nom du départ sur la page du billet', function () {
-    ['r' => $r, 'client' => $client] = monde15(['categorie' => 'vip', 'couleur' => '#112233']);
+it('remplace Devis par Mon trajet dans la barre mobile du client', function () {
+    ['client' => $client] = monde15();
+    $this->actingAs($client)->get(route('home'))->assertOk()->assertSee('Mon trajet')->assertDontSee('>Devis</a>', false);
+    auth()->logout();
+    $this->get(route('home'))->assertOk()->assertSee('Devis');
+});
+
+it('affiche la carte véhicule fixe et le nom du départ sur la page du billet', function () {
+    ['r' => $r, 'client' => $client] = monde15(['couleur' => '#112233']);
     $this->actingAs($client)->get(route('reservations.show', $r))->assertOk()
-        ->assertSee('Voir le véhicule en 3D')->assertSee('data-categorie="vip"', false)->assertSee('Départ Yopougon');
+        ->assertSee('Suivre mon car en direct')->assertSee('Départ Yopougon');
 });
 
-it('n’accepte qu’une couleur valide dans la vue 3D', function () {
+it('n’accepte qu’une couleur valide', function () {
     $v = new Vehicule(['couleur' => 'red;background:url(x)']);
     expect($v->couleurSure())->toBe('#FB7212');
 });

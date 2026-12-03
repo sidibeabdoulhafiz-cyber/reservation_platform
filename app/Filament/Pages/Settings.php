@@ -91,6 +91,7 @@ class Settings extends Page
             'wave_amount' => Wave::montantActif(),
             'delai_paiement_min' => (int) Setting::get('delai_paiement_min', 30),
             'max_reservations_a_payer' => (int) Setting::get('max_reservations_a_payer', 10),
+            'afficher_tel_chauffeur' => (string) Setting::get('afficher_tel_chauffeur', '0') === '1',
             'message_global' => Setting::get('message_global', ''),
             'site_ouvert' => (string) Setting::get('site_ouvert', '1') === '1',
             'hero_image' => Setting::get('hero_image') ?: null,
@@ -139,6 +140,8 @@ class Settings extends Page
                     TextInput::make('max_reservations_a_payer')->label('Réservations non payées en même temps (par client)')
                         ->helperText('Les réservations payées sont illimitées. Cette limite évite qu’une personne bloque trop de places sans payer.')
                         ->numeric()->minValue(1)->maxValue(50)->default(10)->required(),
+                    Toggle::make('afficher_tel_chauffeur')->label('Bouton « Appeler le chauffeur » dans « Mon trajet »')
+                        ->helperText('Montre le numéro du chauffeur aux passagers qui ont payé ce départ, pour se retrouver. Désactivé par défaut (donnée personnelle du chauffeur).'),
                 ])->columnSpanFull(),
 
                 Section::make('Site')->schema([
@@ -232,6 +235,7 @@ class Settings extends Page
         Setting::set('wave_amount', $data['wave_amount'] ? '1' : '0');
         Setting::set('delai_paiement_min', (string) $data['delai_paiement_min']);
         Setting::set('max_reservations_a_payer', (string) $data['max_reservations_a_payer']);
+        Setting::set('afficher_tel_chauffeur', ! empty($data['afficher_tel_chauffeur']) ? '1' : '0');
         Setting::set('message_global', $data['message_global'] ?? '');
         Setting::set('site_ouvert', $data['site_ouvert'] ? '1' : '0');
         Setting::set('hero_image', $data['hero_image'] ?? '');
