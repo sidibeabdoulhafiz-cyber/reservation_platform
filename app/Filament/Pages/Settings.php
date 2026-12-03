@@ -90,6 +90,7 @@ class Settings extends Page
             'wave_link' => Setting::get('wave_link', '') ?: config('cotatrans.wave_link', ''),
             'wave_amount' => Wave::montantActif(),
             'delai_paiement_min' => (int) Setting::get('delai_paiement_min', 30),
+            'max_reservations_a_payer' => (int) Setting::get('max_reservations_a_payer', 10),
             'message_global' => Setting::get('message_global', ''),
             'site_ouvert' => (string) Setting::get('site_ouvert', '1') === '1',
             'hero_image' => Setting::get('hero_image') ?: null,
@@ -135,6 +136,9 @@ class Settings extends Page
                     Toggle::make('site_ouvert')->label('Réservations ouvertes'),
                     TextInput::make('delai_paiement_min')->label('Délai de paiement (minutes)')
                         ->numeric()->minValue(5)->maxValue(180)->required(),
+                    TextInput::make('max_reservations_a_payer')->label('Réservations non payées en même temps (par client)')
+                        ->helperText('Les réservations payées sont illimitées. Cette limite évite qu’une personne bloque trop de places sans payer.')
+                        ->numeric()->minValue(1)->maxValue(50)->default(10)->required(),
                 ])->columnSpanFull(),
 
                 Section::make('Site')->schema([
@@ -227,6 +231,7 @@ class Settings extends Page
         Setting::set('wave_link', $lien);
         Setting::set('wave_amount', $data['wave_amount'] ? '1' : '0');
         Setting::set('delai_paiement_min', (string) $data['delai_paiement_min']);
+        Setting::set('max_reservations_a_payer', (string) $data['max_reservations_a_payer']);
         Setting::set('message_global', $data['message_global'] ?? '');
         Setting::set('site_ouvert', $data['site_ouvert'] ? '1' : '0');
         Setting::set('hero_image', $data['hero_image'] ?? '');

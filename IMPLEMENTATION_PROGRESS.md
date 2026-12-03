@@ -202,3 +202,10 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 - Migration additive `2026_12_03_100000` (retour : `migrate:rollback --step=1`).
 
 **Limites honnêtes** : la vue 3D par défaut est un modèle simplifié (pour la vraie apparence, envoyer un `.glb`) ; le temps estimé est approximatif (vitesse moyenne, pas d'info trafic) ; le partage de position exige que le conducteur garde la page ouverte (limite des navigateurs) ; les tuiles de carte n'ont pas pu être chargées dans mon environnement de test (réseau fermé), elles fonctionnent en ligne.
+
+## Lot 16 — Plusieurs réservations et réservations en cours visibles
+
+- Réservations payées : illimitées. Réservations non payées en même temps : 10 par défaut (avant : 2), réglable dans Réglages (elles bloquent des places, d'où une limite).
+- L'anti-doublon ne joue plus que pendant 20 secondes (double clic, rechargement) : le client peut ensuite refaire volontairement la même réservation.
+- Réservations en cours visibles partout : liste sur l'accueil (3 premières + lien), pastille avec le nombre sur l'onglet « Réservations » (mobile et ordinateur), rappel « Vous avez N autre(s) réservation(s) en cours » sur chaque réservation, bouton « Réserver d'autres places » après paiement. La page « Mes réservations » les liste déjà en « À faire maintenant ».
+- Tests ajoutés dans `Lot2AuthentificationEtDoublonsTest` ; suite Pest : 172 verts. Aucune migration.

@@ -88,17 +88,17 @@ class Catalogue extends Component
 
     /** Réservation en attente de paiement / vérification, pour proposer de la reprendre. */
     #[Computed]
-    public function enCours(): ?Reservation
+    public function enCours(): \Illuminate\Support\Collection
     {
         if (! Auth::check()) {
-            return null;
+            return collect();
         }
 
         return Auth::user()->reservations()
             ->with(['depart.evenement', 'typeBillet.evenement', 'zone'])
             ->whereIn('statut', [ReservationStatus::APayer->value, ReservationStatus::EnVerification->value])
             ->latest('id')
-            ->first();
+            ->get();
     }
 
     /** Photo de la bannière : réglée dans l'admin, sinon public/images/hero.jpg, sinon aucune. */

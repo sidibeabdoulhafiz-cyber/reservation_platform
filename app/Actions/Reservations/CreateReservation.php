@@ -18,7 +18,11 @@ use Illuminate\Validation\ValidationException;
 
 class CreateReservation
 {
-    private const MAX_A_PAYER = 2;
+    /** Nombre maximum de réservations NON PAYÉES en même temps (elles bloquent des places). Les réservations payées sont illimitées. */
+    public static function maxAPayer(): int
+    {
+        return max(1, (int) Setting::get('max_reservations_a_payer', 10));
+    }
 
     public function handle(User $user, array $choix): Reservation
     {
@@ -60,7 +64,8 @@ class CreateReservation
     private function creer(User $user, array $choix): Reservation
     {
         return DB::transaction(function () use ($user, $choix) {
-            // Un rechargement ou un second clic juste après ne crée pas de doublon : on renvoie la réservation identique.
+            // Un rechargement ou un double clic (quelques secondes) ne crée pas de doublon : on renvoie la réservation identique.
+            // Au-delà, le client peut volontairement refaire la même réservation (ex. pour d'autres personnes).
             $doublon = $user->reservations()
                 ->where('statut', ReservationStatus::APayer->value)
                 ->where('type', $choix['type'])
@@ -68,7 +73,7 @@ class CreateReservation
                 ->where('depart_id', $choix['type'] === ReservationType::Transport->value ? (int) $choix['depart_id'] : null)
                 ->where('zone_id', $choix['type'] === ReservationType::Transport->value ? (int) $choix['zone_id'] : null)
                 ->where('type_billet_id', $choix['type'] === ReservationType::Transport->value ? null : (int) $choix['type_billet_id'])
-                ->where('created_at', '>=', now()->subMinutes(2))
+                ->where('created_at', '>=', now()->subSeconds(20))
                 ->latest('id')
                 ->first();
 
@@ -81,9 +86,9 @@ class CreateReservation
                 ->lockForUpdate()
                 ->count();
 
-            if ($enCours >= self::MAX_A_PAYER) {
+            if ($enCours >= self::maxAPayer()) {
                 throw ValidationException::withMessages([
-                    'reservation' => 'Vous avez déjà '.self::MAX_A_PAYER.' réservations à payer. Réglez-les d\'abord.',
+                    'reservation' => 'Vous avez déjà '.$enCours.' réservations à payer. Payez-en ou annulez-en une (page « Mes réservations ») pour en faire une nouvelle.',
                 ]);
             }
 

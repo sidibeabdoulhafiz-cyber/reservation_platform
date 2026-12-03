@@ -8,6 +8,15 @@
     @endphp
 
     <a href="{{ route('reservations.index') }}" class="back noprint"><x-ico name="arrow-left" size="18" /> Mes réservations</a>
+    @php
+        $autresEnCours = auth()->user()->reservations()->where('id', '!=', $r->id)
+            ->whereIn('statut', [\App\Enums\ReservationStatus::APayer->value, \App\Enums\ReservationStatus::EnVerification->value])->count();
+    @endphp
+    @if ($autresEnCours > 0)
+        <a href="{{ route('reservations.index') }}" class="alert noprint" style="display:block;margin:8px 0">
+            <x-ico name="ticket" size="16" /> Vous avez {{ $autresEnCours }} autre{{ $autresEnCours > 1 ? 's' : '' }} réservation{{ $autresEnCours > 1 ? 's' : '' }} en cours : les voir
+        </a>
+    @endif
 
     @if ($etape !== 'close')
         <ol class="progress noprint" aria-label="Avancement">
@@ -204,6 +213,9 @@
                 <a class="btn btn-ghost" href="{{ route('reservations.agenda', $r) }}"><x-ico name="calendar-plus" size="18" /> Ajouter à mon agenda</a>
                 <a class="btn btn-ghost" target="_blank" rel="noopener"
                    href="https://www.google.com/maps/search/?api=1&query={{ rawurlencode(trim(($arretRdv?->point_rdv ?: $r->zone?->nom).', Abidjan')) }}"><x-ico name="navigation" size="18" /> Itinéraire vers l’arrêt</a>
+            @endif
+            @if ($evt)
+                <a class="btn btn-ghost" href="{{ route('evenements.show', $evt) }}"><x-ico name="plus" size="18" /> Réserver d’autres places</a>
             @endif
             @if ($evt?->lien_whatsapp)
                 <a class="btn btn-wa" href="{{ $evt->lien_whatsapp }}" target="_blank" rel="noopener"><x-ico name="chat" size="18" /> Rejoindre le groupe WhatsApp</a>

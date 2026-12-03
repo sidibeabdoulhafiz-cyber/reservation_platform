@@ -117,7 +117,12 @@
                 <a href="{{ route('home') }}#evenements" @class(['on' => request()->routeIs('evenements.*')])>Événements</a>
                 <a href="{{ route('home') }}#comment-ca-marche">Comment ça marche ?</a>
                 @auth
-                    <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')])>Mes réservations</a>
+                    @php $nbEnCoursH = $user->reservations()->whereIn('statut', ['a_payer', 'en_verification'])->count(); @endphp
+                    <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')])>Mes réservations
+                        @if ($nbEnCoursH > 0)
+                            <span style="background:#FB7212;color:#fff;border-radius:99px;padding:0 6px;font-size:12px">{{ $nbEnCoursH }}</span>
+                        @endif
+                    </a>
                     @if ($user->peutScanner())
                         <a href="{{ route('controle.scanner') }}" @class(['on' => request()->routeIs('controle.*')])>Contrôle</a>
                     @endif
@@ -312,7 +317,11 @@
         <a href="{{ route('home') }}#evenements" @class(['on' => request()->routeIs('evenements.*')])><x-ico name="search" size="22" />Événements</a>
         <a href="{{ route('organisateurs') }}" @class(['on' => request()->routeIs('organisateurs')])><x-ico name="chat" size="22" />Devis</a>
         @auth
-            <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')])><x-ico name="ticket" size="22" />Réservations</a>
+            @php $nbEnCours = auth()->check() ? auth()->user()->reservations()->whereIn('statut', ['a_payer', 'en_verification'])->count() : 0; @endphp
+            <a href="{{ route('reservations.index') }}" @class(['on' => request()->routeIs('reservations.*')]) style="position:relative"><x-ico name="ticket" size="22" />Réservations
+                @if ($nbEnCours > 0)<span aria-label="{{ $nbEnCours }} en cours" style="position:absolute;top:2px;left:calc(50% + 6px);background:#FB7212;color:#fff;border-radius:99px;min-width:18px;height:18px;font-size:11px;line-height:18px;text-align:center;padding:0 4px">{{ $nbEnCours }}</span>
+                @endif
+            </a>
             <a href="{{ route('profile.edit') }}" @class(['on' => request()->routeIs('profile.*')])><x-ico name="user" size="22" />Compte</a>
         @else
             <a href="{{ route('login') }}" @class(['on' => request()->routeIs('login', 'register')])><x-ico name="user" size="22" />Connexion</a>

@@ -98,6 +98,52 @@ class Lot2AuthentificationEtDoublonsTest extends TestCase
         $this->assertSame(2, Reservation::count());
     }
 
+    public function test_le_client_peut_refaire_la_meme_reservation_apres_quelques_secondes(): void
+    {
+        [$client, $depart, $zone] = $this->catalogue();
+        $choix = ['type' => 'transport', 'depart_id' => $depart->id, 'zone_id' => $zone->id, 'quantite' => 1];
+
+        app(CreateReservation::class)->handle($client, $choix);
+        $this->travel(30)->seconds();
+        app(CreateReservation::class)->handle($client, $choix);
+
+        $this->assertSame(2, Reservation::count());
+    }
+
+    public function test_plusieurs_reservations_non_payees_jusqu_a_la_limite_reglable(): void
+    {
+        [$client, $depart, $zone] = $this->catalogue();
+        Setting::set('max_reservations_a_payer', '3');
+
+        foreach ([1, 2, 3] as $q) {
+            app(CreateReservation::class)->handle($client, ['type' => 'transport', 'depart_id' => $depart->id, 'zone_id' => $zone->id, 'quantite' => $q]);
+        }
+        $this->assertSame(3, Reservation::count());
+
+        try {
+            app(CreateReservation::class)->handle($client, ['type' => 'transport', 'depart_id' => $depart->id, 'zone_id' => $zone->id, 'quantite' => 4]);
+            $this->fail('La limite aurait dû s’appliquer');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('3 réservations à payer', $e->getMessage());
+        }
+
+        // Les réservations payées ne comptent pas dans la limite.
+        Reservation::query()->update(['statut' => 'payee']);
+        app(CreateReservation::class)->handle($client, ['type' => 'transport', 'depart_id' => $depart->id, 'zone_id' => $zone->id, 'quantite' => 4]);
+        $this->assertSame(4, Reservation::count());
+    }
+
+    public function test_les_reservations_en_cours_sont_visibles_et_comptees(): void
+    {
+        [$client, $depart, $zone] = $this->catalogue();
+        $a = app(CreateReservation::class)->handle($client, ['type' => 'transport', 'depart_id' => $depart->id, 'zone_id' => $zone->id, 'quantite' => 1]);
+        app(CreateReservation::class)->handle($client, ['type' => 'transport', 'depart_id' => $depart->id, 'zone_id' => $zone->id, 'quantite' => 2]);
+
+        $this->actingAs($client)->get(route('reservations.index'))->assertOk()->assertSee('À faire maintenant')->assertSee('2 en cours', false);
+        $this->actingAs($client)->get(route('reservations.show', $a))->assertOk()->assertSee('1 autre réservation en cours');
+        $this->actingAs($client)->get(route('home'))->assertOk()->assertSee('Réservation à finaliser');
+    }
+
     private function catalogue(): array
     {
         Setting::set('site_ouvert', '1');

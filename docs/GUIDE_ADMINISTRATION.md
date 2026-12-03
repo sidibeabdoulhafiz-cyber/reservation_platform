@@ -76,3 +76,6 @@ Véhicules → **Catégorie** (car standard, mini-car, VIP), **Couleur**, **Desc
 
 ## Tests (Pest)
 Sur votre ordinateur : `vendor/bin/pest`. Pest ne sert qu'à tester : il n'est **pas** installé sur le serveur en ligne (`composer install --no-dev`), et c'est normal.
+
+## Nombre de réservations par client
+Un client peut faire autant de réservations payées qu'il veut. Réglages → **Réservations non payées en même temps** limite celles qui attendent un paiement (10 par défaut), pour éviter qu'une personne bloque des places sans payer.

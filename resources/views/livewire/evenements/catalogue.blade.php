@@ -49,15 +49,23 @@
         </div>
     </section>
 
-    @if ($enCours)
-        <a class="resume-card" href="{{ route('reservations.show', $enCours) }}">
-            <span class="rc-ico {{ $enCours->statut === \App\Enums\ReservationStatus::APayer ? 'warn' : '' }}"><x-ico name="{{ $enCours->statut === \App\Enums\ReservationStatus::APayer ? 'wallet' : 'clock' }}" size="22" /></span>
-            <span class="rc-txt">
-                <b>{{ $enCours->statut === \App\Enums\ReservationStatus::APayer ? 'Réservation à finaliser' : 'Paiement en vérification' }}</b>
-                <small>{{ $enCours->libelleOffre() }}@if ($enCours->statut === \App\Enums\ReservationStatus::APayer && $enCours->expire_at) · avant {{ $enCours->expire_at->format('H\hi') }}@endif</small>
-            </span>
-            <span class="rc-go">{{ $enCours->statut === \App\Enums\ReservationStatus::APayer ? 'Payer' : 'Suivre' }} <x-ico name="arrow-right" size="18" /></span>
-        </a>
+    @if ($enCours->isNotEmpty())
+        <div class="resume-list">
+            @foreach ($enCours->take(3) as $ec)
+                @php $aPayer = $ec->statut === \App\Enums\ReservationStatus::APayer; @endphp
+                <a class="resume-card" href="{{ route('reservations.show', $ec) }}" wire:key="ec-{{ $ec->id }}">
+                    <span class="rc-ico {{ $aPayer ? 'warn' : '' }}"><x-ico name="{{ $aPayer ? 'wallet' : 'clock' }}" size="22" /></span>
+                    <span class="rc-txt">
+                        <b>{{ $aPayer ? 'Réservation à finaliser' : 'Paiement en vérification' }}</b>
+                        <small>{{ $ec->libelleOffre() }}@if ($aPayer && $ec->expire_at) · avant {{ $ec->expire_at->format('H\hi') }}@endif</small>
+                    </span>
+                    <span class="rc-go">{{ $aPayer ? 'Payer' : 'Suivre' }} <x-ico name="arrow-right" size="18" /></span>
+                </a>
+            @endforeach
+            @if ($enCours->count() > 3)
+                <a class="resume-more" href="{{ route('reservations.index') }}">Voir mes {{ $enCours->count() }} réservations en cours</a>
+            @endif
+        </div>
     @endif
 
     {{-- 2 & 3. Découverte et événements disponibles --}}
@@ -343,6 +351,9 @@
         }
 
         /* Reprise de réservation */
+        .resume-list { display: grid; gap: 8px; max-width: 760px; margin: -28px auto 0; position: relative; z-index: 2; }
+        .resume-list .resume-card { margin: 0; }
+        .resume-more { text-align: center; font-weight: 600; padding: 6px; }
         .resume-card { display: flex; align-items: center; gap: 14px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; margin: -28px auto 0; position: relative; z-index: 2; box-shadow: var(--shadow-lg); text-decoration: none; max-width: 760px; }
         .rc-ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--brand-soft); color: var(--brand); flex: none; }
         .rc-ico.warn { background: var(--warn-soft); color: var(--warn); }
