@@ -93,8 +93,13 @@
                 @if ($transport)
                     @if ($this->departs->count() > 1)
                         <fieldset>
-                            <legend><span class="num">{{ $n++ }}</span> Choisissez votre départ</legend>
-                            <div class="chips" role="radiogroup" aria-label="Départ">
+                            @php $nbDeparts = $this->departs->count(); @endphp
+                            <legend><span class="num">{{ $n++ }}</span> Choisissez votre départ <span class="nb-departs">{{ $nbDeparts }} départs</span></legend>
+                            <div class="defile" x-data="{ debut: true, fin: {{ $nbDeparts > 2 ? 'false' : 'true' }},
+                                    maj() { const c = $refs.c; this.debut = c.scrollLeft < 8; this.fin = c.scrollLeft + c.clientWidth >= c.scrollWidth - 8; },
+                                    suivant(s) { $refs.c.scrollBy({ left: s * $refs.c.clientWidth * 0.8, behavior: 'smooth' }); } }"
+                                 x-init="$nextTick(() => maj())" :class="{ 'a-gauche': !debut, 'a-droite': !fin }">
+                            <div class="chips departs {{ $nbDeparts <= 2 ? 'deux' : '' }}" role="radiogroup" aria-label="Départ" x-ref="c" x-on:scroll.passive="maj()">
                                 @foreach ($this->departs as $d)
                                     @php $reste = $d->placesRestantes(); $choisi = (int) $depart_id === $d->id; @endphp
                                     <button type="button" class="chip {{ $choisi ? 'on' : '' }}" wire:key="dep-{{ $d->id }}" role="radio" aria-checked="{{ $choisi ? 'true' : 'false' }}"
@@ -107,6 +112,12 @@
                                     </button>
                                 @endforeach
                             </div>
+                                <button type="button" class="defile-btn droite" x-show="!fin" x-on:click="suivant(1)" aria-label="Voir les autres départs"><x-ico name="arrow-right" size="18" /></button>
+                                <button type="button" class="defile-btn gauche" x-show="!debut" x-cloak x-on:click="suivant(-1)" aria-label="Départs précédents"><x-ico name="arrow-left" size="18" /></button>
+                            </div>
+                            @if ($nbDeparts > 2)
+                                <p class="defile-aide" x-show="!fin">Faites glisser pour voir les {{ $nbDeparts }} départs →</p>
+                            @endif
                         </fieldset>
                     @endif
 

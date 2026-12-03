@@ -408,3 +408,26 @@ img, svg, video, canvas, iframe { max-width: 100%; }
 @media (min-width: 861px) and (max-width: 1100px) { .nav { gap: 10px; } .nav-main a { padding: 10px 10px; font-size: 15px; } }
 
 
+
+/* Choix du départ : on voit toujours qu'il y a d'autres communes (carte suivante qui dépasse, dégradé, flèche) */
+.nb-departs { white-space: nowrap; margin-left: 6px; font: 600 12px var(--body); color: var(--brand); background: var(--brand-soft, #eef2f8); border-radius: 99px; padding: 2px 9px; vertical-align: 2px; }
+.defile { position: relative; }
+.chips.departs { scroll-snap-type: x mandatory; scroll-padding-left: 2px; }
+.chips.departs .chip { scroll-snap-align: start; flex: 0 0 calc((100% - 16px) / 2.35); }
+.chips.departs.deux .chip { flex-basis: calc((100% - 8px) / 2); }
+.chips.departs .chip span { min-width: 0; height: 100%; }
+.defile::before, .defile::after { content: ''; position: absolute; top: 0; bottom: 6px; width: 44px; pointer-events: none; opacity: 0; transition: opacity .2s; z-index: 1; }
+.defile::after { right: 0; background: linear-gradient(to left, #fff 15%, rgba(255,255,255,0)); }
+.defile::before { left: 0; background: linear-gradient(to right, #fff 15%, rgba(255,255,255,0)); }
+.defile.a-droite::after, .defile.a-gauche::before { opacity: 1; }
+.defile-btn { position: absolute; top: 50%; transform: translateY(calc(-50% - 3px)); z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--brand); display: grid; place-items: center; box-shadow: 0 2px 8px rgba(14,42,71,.18); cursor: pointer; }
+.defile-btn.droite { right: 2px; }
+.defile-btn.gauche { left: 2px; }
+.defile-aide { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+@media (min-width: 700px) {
+    .chips.departs .chip { flex-basis: calc((100% - 24px) / 3.3); }
+    .chips.departs.deux .chip { flex-basis: calc((100% - 8px) / 2); }
+}
+@media (min-width: 1100px) {
+    .chips.departs .chip { flex-basis: calc((100% - 24px) / 3.3); }
+}
