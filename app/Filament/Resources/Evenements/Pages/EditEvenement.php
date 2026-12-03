@@ -10,6 +10,11 @@ use Filament\Resources\Pages\EditRecord;
 
 class EditEvenement extends EditRecord
 {
+    use \Livewire\WithFileUploads;
+
+    /** Affiche choisie dans « Importer » (lue dans le navigateur, envoyée seulement pour devenir l'image de l'événement). */
+    public $affiche = null;
+
     protected static string $resource = EvenementResource::class;
 
     public function getTitle(): string
@@ -20,7 +25,7 @@ class EditEvenement extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            \App\Filament\Support\ImportDocument::action($this->getRecord())->after(fn () => $this->dispatch('refresh-departs')),
+            \App\Filament\Support\ImportDocument::action($this->getRecord()),
             Action::make('voir')->label('Voir la page publique')->icon('heroicon-o-arrow-top-right-on-square')->color('gray')
                 ->url(fn (Evenement $record) => route('evenements.show', $record), shouldOpenInNewTab: true)
                 ->visible(fn (Evenement $record) => $record->statut === 'publie'),

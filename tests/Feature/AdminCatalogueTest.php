@@ -37,7 +37,7 @@ class AdminCatalogueTest extends TestCase
                 'accroche' => 'Le festival de l’année',
                 'lieu' => 'Stade',
                 'ville' => 'Abidjan',
-                'debut_at' => now()->addWeek()->format('Y-m-d H:i'),
+                'debut_at_jour' => now()->addWeek()->format('Y-m-d'), 'debut_at_heure' => now()->addWeek()->format('H:i'),
                 'statut' => 'publie',
                 'lien_whatsapp' => 'https://chat.whatsapp.com/abc',
             ])

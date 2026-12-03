@@ -66,7 +66,7 @@ class RappelsEtAdminTest extends TestCase
         Livewire::test(CreateEvenement::class)
             ->fillForm([
                 'titre' => 'Match test', 'slug' => 'match-test', 'lieu' => 'Stade', 'ville' => 'Abidjan',
-                'debut_at' => now()->addWeek()->format('Y-m-d H:i'), 'statut' => 'brouillon',
+                'debut_at_jour' => now()->addWeek()->format('Y-m-d'), 'debut_at_heure' => now()->addWeek()->format('H:i'), 'statut' => 'brouillon',
             ])
             ->call('create')
             ->assertHasNoFormErrors()
@@ -76,8 +76,8 @@ class RappelsEtAdminTest extends TestCase
 
         Livewire::test(DepartsRelationManager::class, ['ownerRecord' => $evt, 'pageClass' => EditEvenement::class])
             ->callTableAction('create', data: [
-                'depart_at' => now()->addWeek()->subHours(2)->format('Y-m-d H:i'),
-                'retour_at' => now()->addWeek()->addHours(3)->format('Y-m-d H:i'),
+                'depart_at_jour' => now()->addWeek()->subHours(2)->format('Y-m-d'), 'depart_at_heure' => now()->addWeek()->subHours(2)->format('H:i'),
+                'retour_at_jour' => now()->addWeek()->addHours(3)->format('Y-m-d'), 'retour_at_heure' => now()->addWeek()->addHours(3)->format('H:i'),
                 'places_total' => 30, 'max_par_commande' => 6, 'statut' => 'ouvert',
                 'tarifs' => [['zone_id' => $zone->id, 'prix' => 1500, 'heure_ramassage' => '16:00', 'principal' => true, 'actif' => true]],
             ])

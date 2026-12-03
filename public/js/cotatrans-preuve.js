@@ -5,7 +5,9 @@
  * est exactement celui de la réservation ; l'équipe contrôle toujours la capture.
  */
 (function () {
-    const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
+    // Tesseract.js 7 hébergé sur le site (public/vendor/tesseract), plus aucun service extérieur.
+    const TESSERACT_URL = '/vendor/tesseract/tesseract.min.js';
+    const OPTIONS_OCR = { workerPath: '/vendor/tesseract/worker.min.js', corePath: '/vendor/tesseract/core', langPath: '/vendor/tesseract/lang', gzip: true };
     const DELAI_MAX_MS = 60000;
 
     let chargement = null;
@@ -139,6 +141,7 @@
                 try {
                     const T = await avecDelai(chargerTesseract(), 20000);
                     worker = await avecDelai(T.createWorker('fra', 1, {
+                        ...OPTIONS_OCR,
                         logger: (m) => { if (m.status === 'recognizing text') this.lecturePct = Math.round(m.progress * 100); },
                     }), 30000);
                     const res = await avecDelai(worker.recognize(this.fichier), DELAI_MAX_MS);

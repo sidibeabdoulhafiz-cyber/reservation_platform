@@ -47,10 +47,41 @@ class DepartResource extends Resource
      *
      * @return array<int, mixed>
      */
+    /** L'événement du formulaire : celui de la page (onglet Départs d'un événement) ou celui choisi dans la liste. */
+    public static function evenementDuFormulaire($livewire, ?Get $get = null): ?\App\Models\Evenement
+    {
+        if ($livewire && method_exists($livewire, 'getOwnerRecord') && $livewire->getOwnerRecord() instanceof \App\Models\Evenement) {
+            return $livewire->getOwnerRecord();
+        }
+        $id = $get ? $get('evenement_id') : null;
+
+        return $id ? \App\Models\Evenement::find($id) : null;
+    }
+
     public static function champs(bool $avecEvenement = true): array
     {
         return [
-            ...($avecEvenement ? [Select::make('evenement_id')->label('Événement')->relationship('evenement', 'titre')->required()->searchable()->preload()] : []),
+            ...($avecEvenement ? [Select::make('evenement_id')->label('Événement')->relationship('evenement', 'titre')->required()->searchable()->preload()
+                ->live()
+                ->afterStateUpdated(function ($state, Get $get, Set $set) {
+                    // Le choix de l'événement pré-remplit la date du départ et du retour.
+                    $e = \App\Models\Evenement::find($state);
+                    if (! $e?->debut_at) {
+                        return;
+                    }
+                    if (! $get('depart_at_jour')) {
+                        $set('depart_at_jour', $e->debut_at->format('Y-m-d'));
+                        $set('depart_at_heure', $e->debut_at->copy()->subHours(2)->format('H:i'));
+                    }
+                    if (! $get('retour_at_jour')) {
+                        $set('retour_at_jour', ($e->fin_at ?? $e->debut_at)->format('Y-m-d'));
+                    }
+                    foreach (['depart_at', 'retour_at'] as $c) {
+                        $j = $get($c.'_jour');
+                        $h = $get($c.'_heure');
+                        $set($c, $j && $h ? substr((string) $j, 0, 10).' '.substr((string) $h, 0, 5).':00' : null);
+                    }
+                })] : []),
             TextInput::make('commune_depart')->label('Nom du départ (commune de départ)')->maxLength(80)
                 ->datalist(fn () => Zone::query()->where('actif', true)->orderBy('nom')->pluck('nom')->all())
                 ->placeholder('ex. Yopougon')
@@ -65,10 +96,16 @@ class DepartResource extends Resource
                 }),
             Select::make('conducteur_id')->label('Conducteur')->relationship('conducteur', 'name', fn ($query) => $query->where('role', 'conducteur')->where('actif', true))->searchable()->preload()
                 ->helperText('Le conducteur voit ce départ dans son espace (sans aucun montant).'),
-            DateTimePicker::make('depart_at')->label('Départ (aller)')->seconds(false)->required()
-                ->helperText('Heure de départ du premier arrêt.'),
-            DateTimePicker::make('retour_at')->label('Retour')->seconds(false)->after('depart_at')
-                ->helperText('Heure de départ du lieu de l’événement.'),
+            Select::make('controleur_id')->label('Contrôleur à bord')->relationship('controleur', 'name', fn ($query) => $query->where('role', 'controleur')->where('actif', true))->searchable()->preload()
+                ->helperText('Son téléphone s’affiche aux passagers de ce départ (bouton « Appeler »). Sans contrôleur : celui du chauffeur.'),
+            ...\App\Filament\Support\Dates::jourEtHeure('depart_at', 'Départ (aller)',
+                jourParDefaut: fn ($livewire, Get $get) => self::evenementDuFormulaire($livewire, $get)?->debut_at?->format('Y-m-d'),
+                heureParDefaut: fn ($livewire, Get $get) => self::evenementDuFormulaire($livewire, $get)?->debut_at?->copy()->subHours(2)->format('H:i'),
+                aide: 'Date de l’événement pré-remplie. Heure = passage au premier arrêt.'),
+            ...\App\Filament\Support\Dates::jourEtHeure('retour_at', 'Retour',
+                jourParDefaut: fn ($livewire, Get $get) => (($e = self::evenementDuFormulaire($livewire, $get)) ? ($e->fin_at ?? $e->debut_at)?->format('Y-m-d') : null),
+                obligatoire: false,
+                aide: 'Heure de départ du lieu de l’événement (facultatif).'),
             TextInput::make('places_total')->label('Places totales')->numeric()->minValue(1)->required()
                 ->rules([
                     fn (Get $get) => function (string $attribute, $value, $fail) use ($get) {
@@ -123,7 +160,16 @@ class DepartResource extends Resource
                         ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
                     TextInput::make('prix')->numeric()->minValue(0)->suffix('FCFA')->required(),
                     TextInput::make('point_rdv')->label('Point de rendez-vous'),
-                    TimePicker::make('heure_ramassage')->label('Heure de passage estimée')->seconds(false),
+                    TimePicker::make('heure_ramassage')->label('Heure de passage estimée')->seconds(false)
+                        // Nouvel arrêt : 10 minutes après le dernier arrêt, ou l'heure du départ pour le premier.
+                        ->default(function (Get $get) {
+                            $heures = collect($get('../../tarifs') ?? [])->pluck('heure_ramassage')->filter()->map(fn ($h) => substr((string) $h, 0, 5))->sort()->values();
+                            if ($heures->isNotEmpty()) {
+                                return \Illuminate\Support\Carbon::createFromFormat('H:i', $heures->last())->addMinutes(10)->format('H:i');
+                            }
+
+                            return $get('../../depart_at_heure') ?: null;
+                        }),
                     TextInput::make('lat')->label('Latitude du point')->numeric()->minValue(-90)->maxValue(90)
                         ->helperText('Facultatif, pour le suivi sur carte. Google Maps : clic droit sur le point → copier les coordonnées.'),
                     TextInput::make('lng')->label('Longitude du point')->numeric()->minValue(-180)->maxValue(180),

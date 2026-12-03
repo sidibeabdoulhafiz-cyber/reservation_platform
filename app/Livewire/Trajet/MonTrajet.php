@@ -4,7 +4,6 @@ namespace App\Livewire\Trajet;
 
 use App\Enums\ReservationStatus;
 use App\Models\Reservation;
-use App\Models\Setting;
 use App\Support\Repere;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -31,7 +30,7 @@ class MonTrajet extends Component
     public function trajets(): Collection
     {
         return Auth::user()->reservations()
-            ->with(['depart.evenement', 'depart.vehicule', 'depart.conducteur', 'depart.tarifs.zone', 'zone'])
+            ->with(['depart.evenement', 'depart.vehicule', 'depart.conducteur', 'depart.controleur', 'depart.tarifs.zone', 'zone'])
             ->where('statut', ReservationStatus::Payee->value)
             ->whereNotNull('depart_id')
             ->whereHas('depart', fn ($q) => $q->where('statut', '!=', 'annule')
@@ -58,7 +57,13 @@ class MonTrajet extends Component
         $arret = $d->tarifs->firstWhere('zone_id', $r->zone_id);
         $car = $d->positionRecente();
         $v = $d->vehicule;
-        $telVisible = (string) Setting::get('afficher_tel_chauffeur', '0') === '1';
+        // Numéro à appeler : le contrôleur de ce départ, sinon le chauffeur (seulement pour les passagers payés de ce départ).
+        [$telQui, $tel] = match (true) {
+            filled($d->controleur?->tel) => ['le contrôleur', $d->controleur->tel],
+            filled($d->conducteur?->tel) => ['le chauffeur', $d->conducteur->tel],
+            filled($v?->chauffeur_tel) => ['le chauffeur', $v->chauffeur_tel],
+            default => [null, null],
+        };
 
         return [
             'ref' => $r->ref,
@@ -82,7 +87,8 @@ class MonTrajet extends Component
                 'couleur' => $v?->couleurSure() ?? '#FB7212',
                 'plaque' => $v?->immatriculation,
                 'chauffeur' => $d->conducteur?->name ?? $v?->chauffeur_nom,
-                'tel' => $telVisible ? ($v?->chauffeur_tel ?: $d->conducteur?->tel) : null,
+                'tel' => $tel,
+                'telQui' => $telQui,
             ],
         ];
     }

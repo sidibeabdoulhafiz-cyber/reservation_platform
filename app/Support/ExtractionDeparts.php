@@ -3,8 +3,6 @@
 namespace App\Support;
 
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Symfony\Component\Process\Process;
@@ -16,7 +14,7 @@ use Symfony\Component\Process\Process;
  * Trois moyens, du plus simple au plus complet :
  *  1. texte collé par l'administrateur (toujours disponible) ;
  *  2. PDF lu par l'outil « pdftotext » s'il existe sur le serveur ;
- *  3. PDF ou image lus par l'IA Claude (API Anthropic) si ANTHROPIC_API_KEY est dans le .env (payant à l'usage).
+ *  Les images (affiches) sont lues dans le navigateur avec l'OCR Tesseract.js (public/js/cotatrans-ocr.js).
  */
 final class ExtractionDeparts
 {
@@ -26,25 +24,15 @@ final class ExtractionDeparts
         'Port-Bouët', 'Songon', 'Treichville', 'Yopougon', 'Grand-Bassam', 'Bassam', 'Dabou', 'Jacqueville', 'Bonoua', 'Assinie',
     ];
 
-    public static function iaDisponible(): bool
+    /** PDF lu sur le serveur (secours si le navigateur n'a pas pu le lire). */
+    public static function depuisPdf(string $chemin): array
     {
-        return filled(config('cotatrans.ia.cle'));
-    }
+        $texte = self::textePdf($chemin);
+        if ($texte === null) {
+            throw new RuntimeException('Ce serveur ne sait pas lire les PDF : utilisez le bouton de lecture (dans le navigateur) ou collez le texte.');
+        }
 
-    /** @return list<array{titre: ?string, date: ?string, lieu: ?string, zones: list<array{commune: string, arrets: list<string>}>}> */
-    public static function depuisFichier(string $chemin, string $mime): array
-    {
-        if (self::iaDisponible()) {
-            return self::parIa($chemin, $mime);
-        }
-        if ($mime === 'application/pdf') {
-            $texte = self::textePdf($chemin);
-            if ($texte !== null) {
-                return self::depuisTexte($texte);
-            }
-            throw new RuntimeException('Ce serveur ne sait pas lire les PDF. Ouvrez le PDF, sélectionnez tout le texte (Ctrl+A), copiez-le et collez-le dans le champ « Texte ».');
-        }
-        throw new RuntimeException('Lire une image demande l’IA : ajoutez ANTHROPIC_API_KEY dans le fichier .env (voir le guide). Sinon, collez le texte.');
+        return self::depuisTexte($texte);
     }
 
     public static function textePdf(string $chemin): ?string
@@ -117,10 +105,25 @@ final class ExtractionDeparts
             if (trim($l) === '' || preg_match('/^\s*ramassage\s*$/iu', $l) || trim($l) === 'CotaTrans') {
                 continue;
             }
-            // tolérance : une colonne peut commencer un ou deux caractères plus tôt
-            $g = rtrim(mb_substr($l, 0, max(0, $posZone - 2)));
-            $z = trim(mb_substr($l, max(0, $posZone - 2), $posArrets - $posZone));
-            $a = trim(mb_substr($l, max(0, $posArrets - 2)));
+            // Coupure au dernier espace avant chaque colonne (une colonne peut commencer un ou deux caractères plus tôt,
+            // et un texte de la colonne de gauche peut déborder légèrement : il reste entier).
+            $coupe = function (string $l, int $pos): int {
+                $pos = min($pos, mb_strlen($l));
+                for ($i = $pos; $i >= max(0, $pos - 3); $i--) {
+                    if ($i === 0 || mb_substr($l, $i - 1, 1) === ' ') {
+                        return $i;
+                    }
+                }
+                // pas d'espace juste avant : le mot déborde, on coupe après lui
+                $esp = mb_strpos($l, ' ', $pos);
+
+                return $esp === false ? mb_strlen($l) : $esp;
+            };
+            $cz = $coupe($l, $posZone);
+            $ca = max($cz, $coupe($l, $posArrets));
+            $g = rtrim(mb_substr($l, 0, $cz));
+            $z = trim(mb_substr($l, $cz, $ca - $cz));
+            $a = trim(mb_substr($l, $ca));
             if (trim($g) !== '') {
                 $gauches[] = trim($g);
             }
@@ -263,47 +266,5 @@ final class ExtractionDeparts
         } catch (\Throwable) {
             return null;
         }
-    }
-
-    /** Lecture par l'IA Claude (https://docs.claude.com — API Messages). La clé ne quitte jamais le serveur. */
-    private static function parIa(string $chemin, string $mime): array
-    {
-        $bloc = $mime === 'application/pdf'
-            ? ['type' => 'document', 'source' => ['type' => 'base64', 'media_type' => 'application/pdf', 'data' => base64_encode((string) file_get_contents($chemin))]]
-            : ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $mime, 'data' => base64_encode((string) file_get_contents($chemin))]];
-
-        $consigne = 'Tu lis un document de transport événementiel à Abidjan (affiche ou tableau). Réponds UNIQUEMENT par du JSON valide, sans texte autour, au format : '
-            .'{"evenements":[{"titre":string|null,"date":"AAAA-MM-JJ HH:MM"|null,"lieu":string|null,"description":string|null,'
-            .'"zones":[{"commune":string,"arrets":[string]}]}]}. '
-            .'« commune » = zone de ramassage (commune de départ du car). « arrets » = points de ramassage de cette commune, dans l’ordre. '
-            .'N’invente rien : si une information n’est pas écrite, mets null ou une liste vide. Pour une affiche sans zones, renvoie zones: [].';
-
-        $r = Http::withHeaders(['x-api-key' => (string) config('cotatrans.ia.cle'), 'anthropic-version' => '2023-06-01'])
-            ->timeout(90)
-            ->post('https://api.anthropic.com/v1/messages', [
-                'model' => config('cotatrans.ia.modele'),
-                'max_tokens' => 8000,
-                'messages' => [['role' => 'user', 'content' => [$bloc, ['type' => 'text', 'text' => $consigne]]]],
-            ]);
-
-        if (! $r->successful()) {
-            Log::warning('Lecture IA impossible', ['statut' => $r->status(), 'type' => $r->json('error.type')]);
-            throw new RuntimeException('La lecture automatique n’a pas répondu (code '.$r->status().'). Réessayez ou collez le texte.');
-        }
-        $texte = (string) collect($r->json('content', []))->firstWhere('type', 'text')['text'] ?? '';
-        $json = json_decode(trim(preg_replace('/^```(json)?|```$/m', '', $texte)), true);
-        if (! is_array($json['evenements'] ?? null)) {
-            throw new RuntimeException('Le document n’a pas pu être compris. Collez le texte à la place.');
-        }
-
-        return collect($json['evenements'])->map(fn ($e) => [
-            'titre' => is_string($e['titre'] ?? null) ? Str::limit($e['titre'], 150, '') : null,
-            'date' => is_string($e['date'] ?? null) && strtotime($e['date']) ? date('Y-m-d H:i', strtotime($e['date'])) : null,
-            'lieu' => is_string($e['lieu'] ?? null) ? Str::limit($e['lieu'], 150, '') : null,
-            'description' => is_string($e['description'] ?? null) ? Str::limit($e['description'], 1000, '') : null,
-            'zones' => collect($e['zones'] ?? [])->filter(fn ($z) => is_string($z['commune'] ?? null))
-                ->map(fn ($z) => ['commune' => Str::limit($z['commune'], 80, ''), 'arrets' => collect($z['arrets'] ?? [])->filter('is_string')->map(fn ($a) => Str::limit(trim($a), 120, ''))->values()->all()])
-                ->values()->all(),
-        ])->values()->all();
     }
 }

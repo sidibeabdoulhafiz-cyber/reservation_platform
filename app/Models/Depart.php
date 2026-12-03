@@ -11,7 +11,7 @@ class Depart extends Model
 {
     protected $fillable = [
         'evenement_id', 'vehicule_id', 'depart_at', 'retour_at',
-        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at', 'commune_depart',
+        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at', 'commune_depart', 'controleur_id',
     ];
 
     protected static function booted(): void
@@ -85,6 +85,11 @@ class Depart extends Model
     public function vehicule(): BelongsTo
     {
         return $this->belongsTo(Vehicule::class);
+    }
+
+    public function controleur(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'controleur_id');
     }
 
     public function conducteur(): BelongsTo

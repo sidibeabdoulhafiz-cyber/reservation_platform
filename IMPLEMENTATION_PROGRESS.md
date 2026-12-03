@@ -221,3 +221,13 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 - **Affiches** : gardées entières (plus de recadrage forcé 16:9), fond flouté autour.
 - **Formulaires admin** : bouton Enregistrer collé en bas de l'écran (pages et fenêtres), réglages compris.
 - Tests : `Lot17ImportEtTrajetTest` + Lot 15 mis à jour ; suite Pest : 179 verts. Aucune migration. Aucune nouvelle bibliothèque Composer.
+
+## Lot 18 — Lecture OCR dans le navigateur, date + heure séparées, recadrage, contrôleur à appeler
+
+- **Lecture des affiches et PDF sans IA payante** : OCR **Tesseract.js 7.0** et **pdf.js 5** hébergés sur le site (`public/vendor/tesseract`, `public/vendor/pdfjs`, module `public/js/cotatrans-ocr.js`). Lecture faite dans le navigateur de l'admin ; aucun service extérieur. Plusieurs passages (image d'origine + versions contrastées) et liste des grandes salles d'Abidjan pour corriger les lieux. Résultat sur l'affiche Fally Ipupa : date, lieu et « IPUPA » remplis ; un titre dessiné en logo reste à taper. La lecture des reçus Wave utilise désormais la même version hébergée (plus de CDN).
+- **Import** : fenêtre « Importer… » avec lecteur de fichier ; les champs Titre / Date / Heure / Lieu / Zones se remplissent, l'admin corrige puis valide. Événement créé en brouillon, départs fermés, fiche ouverte directement pour modifier. L'affiche lue devient l'image de l'événement (ré-encodée, sans données cachées). Clé IA retirée.
+- **Date et heure séparées** (événement, départ, retour) : date pré-remplie depuis l'événement, sélecteur d'heure avec suggestions toutes les 30 min ; départ = 2 h avant le début ; nouvel arrêt = 10 min après le précédent.
+- **Images** : recadrage (crayon) sur l'affiche et la bannière ; aperçus réduits ; affiche à côté des informations sur ordinateur.
+- **Appeler** dans « Mon trajet » : numéro du **contrôleur** affecté au départ (nouveau champ « Contrôleur à bord »), sinon celui du chauffeur ; appel direct. Réglage d'affichage retiré. Migration additive `2026_12_03_120000`.
+- Filament : déjà en v5 (dernière version majeure) ; mise à jour des correctifs 5.x à faire depuis votre ordinateur (Packagist inaccessible ici).
+- Tests : 182 verts (Pest).

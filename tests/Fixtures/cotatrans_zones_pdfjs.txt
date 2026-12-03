@@ -1,0 +1,79 @@
+                                                   CotaTrans
+         Événement + date         Zone de         Arrêts
+                                  ramassage
+         Kiff No Beat             Koumassi        Gare communale Yaya Fofana, Grand Carrefour de Koumassi
+         sam. 28 nov. 2026, 16h00
+                                  Marcory         CAP SUD, Gare Marcory INJS
+         Beynaud
+                                  Port-Bouët      Rond-point d'Anani, Gonzague Terre Rouge, Gonzague (Casier,
+         sam. 5 déc. 2026, 20h00
+                                                  Adjoufou), Gonzague Premier Arrêt, 33e Arrondissement
+         Ariel Sheney             Treichville     Marche Treichville, Treichvile Gare de Bassam
+         sam. 12 déc. 2026, 10h00
+                                  Abobo           Abobo Gendarmerie, Terminus PK18 Agripac, Samaké, Azur Mobil
+         Tiakola
+                                  Adjamé          Adjamé Texaco
+         dim. 20 déc. 2026, 15h00
+                                  Bingerville     Nouvelle Gare, Rond Point FEH KESSE, Playce Palmeraie, Ancien
+                                                  Marché, Station Corlay
+                                  Cocody          Nouveau Chu d'Angré, Supermaché SOCOCE (Sur le Boulevard
+                                                  Latrille), Rond Point Palmeraie, Riviera 2, Carrefour la vie (Au niveau
+                                                  de l'ecole d'architecture), Angré Pétro Ivoire, 9 Kilo
+                                  Plateau         Cash Center Plateau, INSP, CCIA
+                                  Yopougon        Carrefour Lubafrique, Saint André (À coté de la Cathédrale),
+                                                  Yopougon Palais, Siporex
+                                  Anyama          Terminus Seminaire, Mairie d'Anyama, Gare d'Anyama
+                                  Grand-Bassam    Hôpital Général de Grand-bassam, Mosquée Sylla, Lycée Moderne 1
+                                                  et 2, Saint Esprit (En face de Souna CI), Carrefour MockeyVille (City
+                                                  Dia), Carrefour Rosier 1, Panneau Orange (Rosier 2 et 3), Carrefour
+                                                  Rosier 4 et 5, Modeste Nouveau Goudron
+         Événement + date         Zone de         Arrêts
+                                  ramassage
+         Fally Ipupa              Adjamé          Adjamé Texaco
+         jeu. 24 et ven. 25 déc.
+                                  Koumassi        Gare communale Yaya Fofana, Grand Carrefour de Koumassi
+         2026, 13h00
+                                  Marcory         CAP SUD, Gare Marcory INJS
+                                  Port-Bouët      Rond-point d'Anani, Gonzague Terre Rouge, Gonzague (Casier,
+                                                  Adjoufou), Gonzague Premier Arrêt, 33e Arrondissement
+                                  Treichville     Marche Treichville, Treichvile Gare de Bassam
+                                  Abobo           Abobo Gendarmerie, Terminus PK18 Agripac, Samaké, Azur Mobil
+                                  Bingerville     Nouvelle Gare, Rond Point FEH KESSE, Playce Palmeraie, Ancien
+                                                  Marché, Station Corlay
+                                  Cocody          Nouveau Chu d'Angré, Supermaché SOCOCE (Sur le Boulevard
+                                                  Latrille), Rond Point Palmeraie, Riviera 2, Carrefour la vie (Au niveau
+                                                  de l'ecole d'architecture), Angré Pétro Ivoire, 9 Kilo
+                                  Yopougon        Carrefour Lubafrique, Saint André (À coté de la Cathédrale),
+                                                  Yopougon Palais, Siporex
+                                  Anyama          Terminus Seminaire, Mairie d'Anyama, Gare d'Anyama
+                                  Grand-Bassam    Hôpital Général de Grand-bassam, Mosquée Sylla, Lycée Moderne 1
+                                                  et 2, Saint Esprit (En face de Souna CI), Carrefour MockeyVille (City
+                                                  Dia), Carrefour Rosier 1, Panneau Orange (Rosier 2 et 3), Carrefour
+                                                  Rosier 4 et 5, Modeste Nouveau Goudron
+         Événement + date         Zone de         Arrêts
+                                  ramassage
+         Himra                    Abobo           Abobo Gendarmerie, Terminus PK18 Agripac, Samaké, Azur Mobil
+         sam. 26 déc. 2026, 14h00
+                                  Adjamé          Adjamé Texaco
+                                  Cocody          Nouveau Chu d'Angré, Supermaché SOCOCE (Sur le Boulevard
+                                                  Latrille), Rond Point Palmeraie, Riviera 2, Carrefour la vie (Au niveau
+                                                  de l'ecole d'architecture), Angré Pétro Ivoire, 9 Kilo
+                                  Plateau         Cash Center Plateau, INSP, CCIA
+                                  Treichville     Marche Treichville, Treichvile Gare de Bassam
+                                  Yopougon        Carrefour Lubafrique, Saint André (À coté de la Cathédrale),
+                                                  Yopougon Palais, Siporex
+                                  Bingerville     Nouvelle Gare, Rond Point FEH KESSE, Playce Palmeraie, Ancien
+                                                  Marché, Station Corlay
+                                  Koumassi        Gare communale Yaya Fofana, Grand Carrefour de Koumassi
+                                  Marcory         CAP SUD, Gare Marcory INJS
+                                  Port-Bouët      Rond-point d'Anani, Gonzague Terre Rouge, Gonzague (Casier,
+                                                  Adjoufou), Gonzague Premier Arrêt, 33e Arrondissement
+                                  Grand-Bassam    Hôpital Général de Grand-bassam, Mosquée Sylla, Lycée Moderne 1
+                                                  et 2, Saint Esprit (En face de Souna CI), Carrefour MockeyVille (City
+                                                  Dia), Carrefour Rosier 1, Panneau Orange (Rosier 2 et 3), Carrefour
+                                                  Rosier 4 et 5, Modeste Nouveau Goudron
+         Événement + date         Zone de         Arrêts
+                                  ramassage
+         Mother Africa Festival   —               —
+         dim. 27 et lun. 28 déc.
+         2026, 20h00

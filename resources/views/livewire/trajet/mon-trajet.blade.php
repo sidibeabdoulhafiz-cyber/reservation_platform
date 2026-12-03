@@ -62,7 +62,7 @@
                 <a class="btn mt-btn" :href="lienArret" target="_blank" rel="noopener"><x-ico name="navigation" size="18" /> Aller à mon arrêt</a>
                 <a class="btn btn-ghost mt-btn" x-show="data.car" :href="lienCar" target="_blank" rel="noopener"><x-ico name="bus" size="18" /> Rejoindre le car</a>
                 @if ($data['vehicule']['tel'])
-                    <a class="btn btn-ghost mt-btn" href="tel:{{ preg_replace('/[^0-9+]/', '', $data['vehicule']['tel']) }}"><x-ico name="phone" size="18" /> Appeler</a>
+                    <a class="btn btn-ghost mt-btn mt-appel" href="tel:{{ preg_replace('/[^0-9+]/', '', $data['vehicule']['tel']) }}"><x-ico name="phone" size="18" /> Appeler {{ $data['vehicule']['telQui'] }}</a>
                 @endif
                 <button type="button" class="btn btn-ghost mt-btn" x-show="!suitMoi && data.arret.lat !== null" x-on:click="meLocaliser()"><x-ico name="pin" size="18" /> Ma distance</button>
             </div>

@@ -82,12 +82,17 @@ Un client peut faire autant de réservations payées qu'il veut. Réglages → *
 
 ## Importer événements, départs et arrêts depuis un PDF ou une affiche
 1. Événements → **Importer depuis un PDF / une affiche** (ou, dans un événement : **Importer zones et arrêts**).
-2. Ajoutez le PDF, ou collez son texte (ouvrir le PDF → Ctrl+A → Ctrl+C → coller).
-3. Indiquez le prix par arrêt, les places, l'heure de départ (minutes avant le début) et l'écart entre deux arrêts.
-4. Chaque commune devient un départ **fermé**. Vérifiez prix et heures, puis passez chaque départ à « Ouvert ».
-5. Relancer l'import ne crée pas de doublon.
+2. Cliquez sur **Choisir un PDF ou une affiche**. La lecture se fait dans votre navigateur (10 à 40 secondes pour une image).
+3. Vérifiez les champs remplis (titre, date, heure, lieu, zones). Un titre dessiné comme un logo doit souvent être tapé.
+4. Indiquez le prix par arrêt, les places, l'heure de départ (minutes avant le début) et l'écart entre deux arrêts, puis **Lire et préparer**.
+5. La fiche de l'événement s'ouvre : tout est en brouillon (événement) et fermé (départs). Modifiez ce qu'il faut, puis publiez l'événement et ouvrez les départs.
+6. Relancer l'import ne crée pas de doublon.
 
-**Lire les affiches (images)** : ajoutez dans le `.env` du serveur `ANTHROPIC_API_KEY=...` (clé créée sur console.anthropic.com, payante à l'usage, quelques centimes par document) puis `php artisan config:clear`. Sans clé, les PDF et le texte collé fonctionnent.
+## Dates et heures
+Chaque date se saisit en deux champs : **date** (calendrier) et **heure**. Dans un départ, la date de l'événement est déjà remplie, l'heure proposée est 2 h avant le début, et chaque nouvel arrêt est proposé 10 min après le précédent.
+
+## Contrôleur à bord
+Départs → **Contrôleur à bord** : son numéro s'affiche aux passagers de ce départ (bouton « Appeler le contrôleur » dans « Mon trajet »). Sans contrôleur, c'est le numéro du chauffeur. Renseignez le téléphone dans la fiche Utilisateur.
 
 ## Mon trajet (côté client)
-Les clients suivent leur car dans l'onglet **Mon trajet** : carte, temps estimé, car à sa couleur avec plaque et chauffeur, boutons Google Maps. Pour que la carte marche : coordonnées des arrêts renseignées et chauffeur qui partage sa position. Réglages → « Appeler le chauffeur » pour afficher son numéro aux passagers (désactivé par défaut).
+Les clients suivent leur car dans l'onglet **Mon trajet** : carte, temps estimé, car à sa couleur avec plaque et chauffeur, boutons Google Maps. Pour que la carte marche : coordonnées des arrêts renseignées et chauffeur qui partage sa position. Le bouton « Appeler » compose le numéro du contrôleur du départ (ou du chauffeur).

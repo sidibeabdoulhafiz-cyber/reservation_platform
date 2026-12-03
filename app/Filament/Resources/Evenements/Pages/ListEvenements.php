@@ -8,6 +8,11 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListEvenements extends ListRecords
 {
+    use \Livewire\WithFileUploads;
+
+    /** Affiche choisie dans « Importer » (lue dans le navigateur, envoyée seulement pour devenir l'image de l'événement). */
+    public $affiche = null;
+
     protected static string $resource = EvenementResource::class;
 
     protected function getHeaderActions(): array

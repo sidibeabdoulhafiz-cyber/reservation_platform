@@ -9,7 +9,7 @@ use App\Models\User;
 use App\Support\ExtractionDeparts;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -64,27 +64,65 @@ it('le bouton d’import de l’admin crée l’événement en brouillon depuis 
     expect($e)->not->toBeNull()->and($e->statut)->toBe('brouillon')->and($e->departs()->count())->toBe(3);
 });
 
-it('lit une affiche avec l’IA quand la clé est configurée (réponse simulée, aucun appel réel)', function () {
-    config(['cotatrans.ia.cle' => 'cle-de-test']);
-    Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => json_encode(['evenements' => [[
-        'titre' => 'FALLY IPUPA', 'date' => '2026-12-24 13:00', 'lieu' => 'Stade Félix Houphouët-Boigny', 'zones' => [],
-    ]]])]]])]);
+it('crée un événement brouillon depuis une affiche lue dans le navigateur (champs pré-remplis + image)', function () {
+    Storage::fake('public');
     $this->actingAs(User::factory()->create(['role' => 'admin', 'actif' => true]));
 
-    $affiche = UploadedFile::fake()->image('affiche.jpg', 600, 800);
     Livewire::test(ListEvenements::class)
-        ->callAction('importer', ['fichier' => $affiche, 'prix' => 3000, 'places' => 30, 'avance_min' => 120, 'intervalle_min' => 10]);
+        ->set('affiche', UploadedFile::fake()->image('affiche.jpg', 600, 800))
+        ->callAction('importer', ['titre' => 'FALLY IPUPA', 'jour' => '2026-12-24', 'heure' => '13:00', 'lieu' => 'Stade Félix Houphouët-Boigny',
+            'prix' => 3000, 'places' => 30, 'avance_min' => 120, 'intervalle_min' => 10])
+        ->assertHasNoActionErrors()
+        ->assertRedirect();
 
     $e = Evenement::where('titre', 'FALLY IPUPA')->first();
-    expect($e)->not->toBeNull()->and($e->lieu)->toBe('Stade Félix Houphouët-Boigny')->and($e->image_path)->not->toBeNull();
-    Http::assertSent(fn ($req) => $req->hasHeader('x-api-key', 'cle-de-test') && $req['messages'][0]['content'][0]['type'] === 'image');
+    expect($e)->not->toBeNull()
+        ->and($e->statut)->toBe('brouillon')
+        ->and($e->debut_at->format('Y-m-d H:i'))->toBe('2026-12-24 13:00')
+        ->and($e->lieu)->toBe('Stade Félix Houphouët-Boigny')
+        ->and($e->image_path)->not->toBeNull();
+    Storage::disk('public')->assertExists($e->image_path);
 });
 
-it('sans clé IA, une image donne un message clair et ne crée rien', function () {
-    config(['cotatrans.ia.cle' => null]);
+it('sans titre ni zones, rien n’est créé et un message explique quoi faire', function () {
     $this->actingAs(User::factory()->create(['role' => 'admin', 'actif' => true]));
     Livewire::test(ListEvenements::class)
-        ->callAction('importer', ['fichier' => UploadedFile::fake()->image('a.png'), 'prix' => 3000, 'places' => 30, 'avance_min' => 120, 'intervalle_min' => 10])
-        ->assertNotified('Lecture impossible');
+        ->callAction('importer', ['texte' => 'bonjour', 'prix' => 3000, 'places' => 30, 'avance_min' => 120, 'intervalle_min' => 10])
+        ->assertNotified('Rien à importer');
     expect(Evenement::count())->toBe(0);
+});
+
+it('pré-remplit la date de l’événement dans le formulaire d’un nouveau départ', function () {
+    $this->actingAs(User::factory()->create(['role' => 'admin', 'actif' => true]));
+    $e = Evenement::create(['titre' => 'Himra', 'slug' => 'himra', 'lieu' => 'Stade', 'ville' => 'Abidjan', 'debut_at' => '2026-12-26 14:00', 'statut' => 'publie']);
+
+    Livewire::test(\App\Filament\Resources\Evenements\RelationManagers\DepartsRelationManager::class, ['ownerRecord' => $e, 'pageClass' => EditEvenement::class])
+        ->mountTableAction('create')
+        ->assertTableActionDataSet(['depart_at_jour' => '2026-12-26', 'depart_at_heure' => '12:00', 'retour_at_jour' => '2026-12-26']);
+});
+
+it('comprend aussi le texte produit par la lecture du PDF dans le navigateur (pdf.js)', function () {
+    $r = ExtractionDeparts::depuisTexte(file_get_contents(base_path('tests/Fixtures/cotatrans_zones_pdfjs.txt')));
+    $himra = collect($r)->firstWhere('titre', 'Himra');
+    expect($himra['date'])->toBe('2026-12-26 14:00')
+        ->and(collect($himra['zones'])->firstWhere('commune', 'Abobo')['arrets'])->toBe(['Abobo Gendarmerie', 'Terminus PK18 Agripac', 'Samaké', 'Azur Mobil'])
+        ->and(collect($r)->sum(fn ($e) => 0) === 0)->toBeTrue();
+});
+
+it('affiche la date et l’heure enregistrées d’un départ quand on le modifie', function () {
+    $this->actingAs(User::factory()->create(['role' => 'admin', 'actif' => true]));
+    $e = Evenement::create(['titre' => 'Himra', 'slug' => 'himra', 'lieu' => 'Stade', 'ville' => 'Abidjan', 'debut_at' => '2026-12-26 14:00', 'statut' => 'publie']);
+    $d = Depart::create(['evenement_id' => $e->id, 'commune_depart' => 'Abobo', 'depart_at' => '2026-12-26 11:45', 'retour_at' => '2026-12-26 23:30', 'places_total' => 30, 'max_par_commande' => 8, 'statut' => 'ferme']);
+    $z = \App\Models\Zone::create(['nom' => 'Abobo Gendarmerie', 'actif' => true]);
+    \App\Models\DepartZone::create(['depart_id' => $d->id, 'zone_id' => $z->id, 'prix' => 3500, 'heure_ramassage' => '11:45', 'ordre' => 0, 'actif' => true]);
+
+    Livewire::test(\App\Filament\Resources\Evenements\RelationManagers\DepartsRelationManager::class, ['ownerRecord' => $e, 'pageClass' => EditEvenement::class])
+        ->mountTableAction('edit', $d)
+        ->assertTableActionDataSet(['depart_at_jour' => '2026-12-26', 'depart_at_heure' => '11:45', 'retour_at_heure' => '23:30'])
+        ->setTableActionData(['depart_at_heure' => '12:15'])
+        ->callMountedTableAction()
+        ->assertHasNoTableActionErrors();
+
+    expect($d->fresh()->depart_at->format('Y-m-d H:i'))->toBe('2026-12-26 12:15')
+        ->and($d->fresh()->retour_at->format('H:i'))->toBe('23:30');
 });

@@ -47,7 +47,7 @@ class EvenementResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
+        return $schema->columns(3)->components([
             Section::make('Configuration de l’événement')
                 ->description('Ce qu’il reste à faire pour ouvrir les réservations.')
                 ->schema([
@@ -58,7 +58,7 @@ class EvenementResource extends Resource
                 ->collapsible()
                 ->columnSpanFull(),
             Section::make('Affiche')
-                ->description('L’affiche de l’événement, gardée entière (portrait, carré ou paysage). Vous pouvez la recadrer avec le crayon. JPG, PNG ou WebP, 8 Mo max.')
+                ->description('Gardée entière. Le crayon permet de la recadrer. JPG, PNG, WebP, 8 Mo max.')->compact()
                 ->schema([
                     FileUpload::make('image_path')
                         ->hiddenLabel()
@@ -68,6 +68,7 @@ class EvenementResource extends Resource
                         ->visibility('public')
                         ->maxSize(8192)
                         // Affiche gardée entière, réduite à 1400 px de large au plus ; recadrage facultatif.
+                        ->imagePreviewHeight('180')
                         ->imageEditor()
                         ->imageEditorAspectRatioOptions([null, '16:9', '4:5', '1:1'])
                         ->imageResizeMode('contain')
@@ -76,7 +77,7 @@ class EvenementResource extends Resource
                         ->imageResizeUpscale(false)
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp']),
                 ])
-                ->columnSpanFull(),
+                ->columnSpan(['default' => 'full', 'lg' => 1]),
             Section::make('Informations')
                 ->columns(2)
                 ->schema([
@@ -99,10 +100,10 @@ class EvenementResource extends Resource
                     Textarea::make('description')->label('Description')->rows(4)->columnSpanFull(),
                     TextInput::make('lieu')->label('Lieu')->required(),
                     TextInput::make('ville')->label('Ville')->default('Abidjan')->required(),
-                    DateTimePicker::make('debut_at')->label('Début')->seconds(false)->required(),
-                    DateTimePicker::make('fin_at')->label('Fin')->seconds(false)->after('debut_at'),
+                    ...\App\Filament\Support\Dates::jourEtHeure('debut_at', 'Début', aide: 'Cette date pré-remplit les départs de l’événement.'),
+                    ...\App\Filament\Support\Dates::jourEtHeure('fin_at', 'Fin', obligatoire: false),
                 ])
-                ->columnSpanFull(),
+                ->columnSpan(['default' => 'full', 'lg' => 2]),
             Section::make('Publication & communauté')
                 ->columns(2)
                 ->schema([

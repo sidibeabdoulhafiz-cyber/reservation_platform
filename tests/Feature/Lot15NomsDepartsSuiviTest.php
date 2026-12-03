@@ -72,11 +72,16 @@ it('affiche Mon trajet au passager payé seulement, avec véhicule, plaque et ch
     $this->actingAs($client);
     Livewire::test(MonTrajet::class)
         ->assertSee('1234 AB 01')->assertSee($c->name)->assertSee('blanc')->assertSee('Aller à mon arrêt')
-        ->assertDontSee('0700000001')   // téléphone masqué par défaut
         ->assertDispatched('trajet-maj', fn ($n, $p) => $p['data']['car']['lat'] === 5.36 && $p['data']['etat'] === 'en_route' && $p['data']['carPres'] === 'Carrefour Siporex, Yopougon');
 
-    Setting::set('afficher_tel_chauffeur', '1');
-    Livewire::test(MonTrajet::class)->assertSee('tel:0700000001', false);
+        ;
+    // Sans contrôleur : numéro du chauffeur, appel direct
+    $c->update(['tel' => '0700000002']);
+    Livewire::test(MonTrajet::class)->assertSee('tel:0700000002', false)->assertSee('Appeler le chauffeur');
+    // Avec un contrôleur sur ce départ : c'est son numéro qui s'affiche
+    $ctrl = User::factory()->create(['role' => 'controleur', 'actif' => true, 'tel' => '0500000009']);
+    $d->update(['controleur_id' => $ctrl->id]);
+    Livewire::test(MonTrajet::class)->assertSee('tel:0500000009', false)->assertSee('Appeler le contrôleur')->assertDontSee('tel:0700000002', false);
 });
 
 it('remplace Devis par Mon trajet dans la barre mobile du client', function () {

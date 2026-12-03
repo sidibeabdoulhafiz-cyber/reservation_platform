@@ -28,8 +28,6 @@ return [
         'pays' => env('SASPAY_PAYS', 'CI'),
     ],
 
-    // Lecture automatique des affiches et PDF par l'IA Claude (facultatif, payant à l'usage). Clé UNIQUEMENT dans le .env.
-    'ia' => ['cle' => env('ANTHROPIC_API_KEY'), 'modele' => env('ANTHROPIC_MODEL', 'claude-sonnet-5-5')],
     'reperes_osm' => (bool) env('REPERES_OSM', true),
 
     // Web Push : clés VAPID uniquement dans le .env (jamais dans le code ni sur Git).
