@@ -71,17 +71,17 @@ it('affiche Mon trajet au passager payé seulement, avec véhicule, plaque et ch
 
     $this->actingAs($client);
     Livewire::test(MonTrajet::class)
-        ->assertSee('1234 AB 01')->assertSee($c->name)->assertSee('blanc')->assertSee('Aller à mon arrêt')
+        ->assertSee('1234 AB 01')->assertSee($c->name)->assertSee('Blanc')->assertSee('Votre chauffeur')->assertSee('Aller à mon arrêt')
         ->assertDispatched('trajet-maj', fn ($n, $p) => $p['data']['car']['lat'] === 5.36 && $p['data']['etat'] === 'en_route' && $p['data']['carPres'] === 'Carrefour Siporex, Yopougon');
 
         ;
     // Sans contrôleur : numéro du chauffeur, appel direct
     $c->update(['tel' => '0700000002']);
-    Livewire::test(MonTrajet::class)->assertSee('tel:0700000002', false)->assertSee('Appeler le chauffeur');
+    Livewire::test(MonTrajet::class)->assertSee('tel:0700000002', false)->assertSee('Appeler le chauffeur', false);
     // Avec un contrôleur sur ce départ : c'est son numéro qui s'affiche
     $ctrl = User::factory()->create(['role' => 'controleur', 'actif' => true, 'tel' => '0500000009']);
     $d->update(['controleur_id' => $ctrl->id]);
-    Livewire::test(MonTrajet::class)->assertSee('tel:0500000009', false)->assertSee('Appeler le contrôleur')->assertDontSee('tel:0700000002', false);
+    Livewire::test(MonTrajet::class)->assertSee('tel:0500000009', false)->assertSee('Appeler le contrôleur', false)->assertDontSee('tel:0700000002', false);
 });
 
 it('remplace Devis par Mon trajet dans la barre mobile du client', function () {

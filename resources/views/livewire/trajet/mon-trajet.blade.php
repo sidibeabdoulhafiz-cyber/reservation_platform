@@ -1,4 +1,4 @@
-<div class="mt" @if ($data) wire:poll.{{ $data['etat'] === 'en_route' ? '15s' : '60s' }} x-data="monTrajet(@js($data))" x-on:trajet-maj.window="maj($event.detail.data)" @endif>
+<div class="mt" @if ($data) wire:poll.{{ $data['etat'] === 'en_route' || ($data['etat'] === 'a_venir' && \Illuminate\Support\Carbon::parse($data['departIso'])->lt(now()->addHours(3))) ? '15s' : '60s' }} x-data="monTrajet(@js($data))" x-on:trajet-maj.window="maj($event.detail.data)" @endif>
     @if (! $r)
         <section class="mt-vide">
             <span class="mt-vide-ico"><x-ico name="route" size="34" /></span>
@@ -28,6 +28,7 @@
         <section class="mt-sheet" aria-live="polite">
             <p class="mt-titre" x-text="titre">{{ $data['etat'] === 'arrive' ? 'Votre car est arrivé' : 'Départ à '.$data['heureArret'] }}</p>
             <p class="mt-sous" x-text="sousTitre"></p>
+            <p class="mt-maj">Mis à jour à {{ $data['majA'] }} · <button type="button" wire:click="$refresh" wire:loading.attr="disabled"><span wire:loading.remove wire:target="$refresh">Actualiser</span><span wire:loading wire:target="$refresh">…</span></button></p>
 
             <div class="mt-suivi" role="img" :aria-label="'Progression : ' + Math.round(progres * 100) + ' %'">
                 <div class="mt-rail"><div class="mt-plein" :style="'width:' + (progres * 100) + '%'"></div>
@@ -36,24 +37,39 @@
                 <div class="mt-etapes"><span>Départ</span><span>Votre arrêt</span></div>
             </div>
 
-            <div class="mt-vehicule">
-                <img data-vehicule-img data-couleur="{{ $data['vehicule']['couleur'] }}" alt="Car {{ $r->depart->vehicule?->couleurNom() }}" width="132" height="82">
-                <div class="mt-v-txt">
-                    <span class="mt-v-nom">{{ $data['vehicule']['nom'] }} · <span class="mt-pastille" style="background: {{ $data['vehicule']['couleur'] }}"></span> {{ $r->depart->vehicule?->couleurNom() ?? 'orange' }}</span>
-                    @if ($data['vehicule']['plaque'])
-                        <span class="mt-plaque">{{ $data['vehicule']['plaque'] }}</span>
+            {{-- Véhicule et chauffeur, comme dans les applications de VTC --}}
+            @if ($data['vehicule']['existe'])
+                <div class="mt-vehicule">
+                    <div class="mt-v-txt">
+                        @if ($data['vehicule']['plaque'])
+                            <span class="mt-plaque">{{ $data['vehicule']['plaque'] }}</span>
+                        @else
+                            <span class="mt-plaque mt-plaque-vide">Plaque bientôt connue</span>
+                        @endif
+                        <span class="mt-v-nom"><span class="mt-pastille" style="background: {{ $data['vehicule']['couleur'] }}"></span> {{ $data['vehicule']['couleurNom'] }} · {{ $data['vehicule']['marque'] ?: $data['vehicule']['nom'] }}</span>
+                    </div>
+                    <img data-vehicule-img data-couleur="{{ $data['vehicule']['couleur'] }}" wire:key="veh-{{ $data['vehicule']['couleur'] }}" alt="Car {{ $data['vehicule']['couleurNom'] }}" width="132" height="82">
+                </div>
+            @else
+                <div class="mt-vehicule mt-vehicule-vide"><x-ico name="bus" size="22" /> Le véhicule sera bientôt attribué. Revenez avant le départ.</div>
+            @endif
+
+            @if ($data['vehicule']['chauffeur'] || $data['vehicule']['tel'])
+                <div class="mt-chauffeur-ligne">
+                    @if ($data['vehicule']['photo'])
+                        <img src="{{ $data['vehicule']['photo'] }}" alt="" class="mt-photo">
+                    @else
+                        <span class="mt-photo mt-initiale">{{ mb_strtoupper(mb_substr($data['vehicule']['chauffeur'] ?? 'C', 0, 1)) }}</span>
                     @endif
-                    @if ($data['vehicule']['marque'])
-                        <small class="mt-chauffeur">{{ $data['vehicule']['marque'] }}</small>
-                    @endif
-                    @if ($data['vehicule']['chauffeur'])
-                        <span class="mt-chauffeur">
-                            @if ($data['vehicule']['photo'])<img src="{{ $data['vehicule']['photo'] }}" alt="" class="mt-photo">@else<x-ico name="user" size="15" />@endif
-                            {{ $data['vehicule']['chauffeur'] }}
-                        </span>
+                    <div>
+                        <small>Votre chauffeur</small>
+                        <b>{{ $data['vehicule']['chauffeur'] ?? 'Chauffeur CotaTrans' }}</b>
+                    </div>
+                    @if ($data['vehicule']['tel'])
+                        <a class="mt-appel-rond" href="tel:{{ preg_replace('/[^0-9+]/', '', $data['vehicule']['tel']) }}" aria-label="Appeler {{ $data['vehicule']['telQui'] }}" title="Appeler {{ $data['vehicule']['telQui'] }}"><x-ico name="phone" size="20" /></a>
                     @endif
                 </div>
-            </div>
+            @endif
 
             <div class="mt-arret">
                 <x-ico name="pin" size="20" />
@@ -67,9 +83,6 @@
             <div class="mt-actions">
                 <a class="btn mt-btn" :href="lienArret" target="_blank" rel="noopener"><x-ico name="navigation" size="18" /> Aller à mon arrêt</a>
                 <a class="btn btn-ghost mt-btn" x-show="data.car" :href="lienCar" target="_blank" rel="noopener"><x-ico name="bus" size="18" /> Rejoindre le car</a>
-                @if ($data['vehicule']['tel'])
-                    <a class="btn btn-ghost mt-btn mt-appel" href="tel:{{ preg_replace('/[^0-9+]/', '', $data['vehicule']['tel']) }}"><x-ico name="phone" size="18" /> Appeler {{ $data['vehicule']['telQui'] }}</a>
-                @endif
                 <button type="button" class="btn btn-ghost mt-btn" x-show="!suitMoi && data.arret.lat !== null" x-on:click="meLocaliser()"><x-ico name="pin" size="18" /> Ma distance</button>
             </div>
 
@@ -110,14 +123,24 @@
         .mt-plein { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--accent); transition: width 1s ease; }
         .mt-bus { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; border: 3px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,.25); transition: left 1s ease; }
         .mt-etapes { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 10px; }
-        .mt-vehicule { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: #f5f7fa; }
+        .mt-vehicule { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: #f5f7fa; }
         .mt-vehicule img { width: 132px; height: 82px; object-fit: contain; flex: none; }
+        .mt-vehicule-vide { justify-content: flex-start; color: var(--muted); }
+        .mt-plaque { font-size: 18px !important; }
+        .mt-plaque-vide { font: 600 13px var(--body) !important; letter-spacing: 0 !important; border-style: dashed !important; color: var(--muted); }
+        .mt-chauffeur-ligne { display: flex; align-items: center; gap: 12px; }
+        .mt-chauffeur-ligne div { flex: 1; display: grid; min-width: 0; }
+        .mt-chauffeur-ligne small { color: var(--muted); font-size: 13px; }
+        .mt-photo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; flex: none; }
+        .mt-initiale { display: grid; place-items: center; background: var(--brand); color: #fff; font: 700 18px var(--body); }
+        .mt-appel-rond { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: #1a8f3c; color: #fff; flex: none; box-shadow: 0 3px 10px rgba(26,143,60,.35); }
+        .mt-maj { margin: -10px 0 0; font-size: 13px; color: var(--muted); }
+        .mt-maj button { border: 0; background: none; padding: 0; color: var(--brand); font: 600 13px var(--body); text-decoration: underline; cursor: pointer; }
         .mt-v-txt { display: grid; gap: 4px; min-width: 0; }
         .mt-v-nom { font-weight: 600; }
         .mt-pastille { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.2); vertical-align: -1px; }
         .mt-plaque { justify-self: start; font: 700 15px ui-monospace, monospace; letter-spacing: .08em; padding: 3px 10px; border: 2px solid #111; border-radius: 6px; background: #fff; }
         .mt-chauffeur { color: var(--muted); display: flex; align-items: center; gap: 5px; }
-        .mt-photo { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
         .mt-arret { display: flex; gap: 10px; align-items: flex-start; color: var(--brand); }
         .mt-arret div { display: grid; color: var(--fg); min-width: 0; }
         .mt-arret small { color: var(--muted); }
