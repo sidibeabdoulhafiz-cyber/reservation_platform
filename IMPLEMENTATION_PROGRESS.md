@@ -306,3 +306,10 @@ Demande : réutiliser un départ (ex. Bobo devant le zoo → Carrefour Azur → 
 - Sécurité (`App\Actions\Zones\SupprimerZones`) : une zone **déjà vendue n'est jamais supprimée** (bouton grisé, listée à part en masse : la désactiver). Sinon elle est retirée des départs (ordre et point principal recalculés) et des itinéraires : itinéraire vide supprimé, itinéraire devenu identique à un autre fusionné (ses départs rattachés), nom mis à jour. Chaque suppression est notée dans le Journal d'audit.
 - Tests : 200 verts (4 nouveaux dans `Lot25SuppressionZonesTest`). Vérifié dans un navigateur.
 
+## Lot 26 — Suppression des départs corrigée (5 décembre 2026)
+
+- Problème : « Erreur lors du chargement de la page » en supprimant un départ. Le bouton n'apparaissait que si aucune place n'était réservée, mais des **réservations expirées ou annulées** (paniers abandonnés, ex. essais de paiement) pointaient encore vers le départ : la base refusait la suppression.
+- Correction (`App\Actions\Departs\SupprimerDepart`) : les paniers abandonnés (expirés/annulés, **sans aucun paiement ni billet**) sont effacés avec le départ. Un départ avec une réservation payée ou en cours, un paiement (même refusé) ou un billet n'est **jamais** supprimé : message clair, mettre le statut « Annulé ». Les arrêts partent avec le départ, l'itinéraire reste dans la bibliothèque. Noté au Journal d'audit.
+- Bouton « Supprimer » (confirmation qui dit pourquoi c'est impossible le cas échéant) et **« Supprimer la sélection »** dans l'onglet Départs d'un événement et sur la page Départs.
+- Tests : 204 verts (4 nouveaux dans `Lot26SuppressionDepartsTest`).
+

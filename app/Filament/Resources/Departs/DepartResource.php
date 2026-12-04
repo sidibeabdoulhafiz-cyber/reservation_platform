@@ -271,7 +271,9 @@ class DepartResource extends Resource
                 \Filament\Actions\Action::make('liste')->label('Liste des passagers')->icon('heroicon-o-printer')->color('gray')
                     ->url(fn ($record) => route('departs.liste', $record), shouldOpenInNewTab: true),
                 EditAction::make()->modalWidth('7xl')->after(fn (Depart $record) => self::apresEnregistrement($record)),
-            ]);
+                \App\Filament\Support\SuppressionDeparts::action(),
+            ])
+            ->toolbarActions([\App\Filament\Support\SuppressionDeparts::enMasse()]);
     }
 
     public static function getPages(): array

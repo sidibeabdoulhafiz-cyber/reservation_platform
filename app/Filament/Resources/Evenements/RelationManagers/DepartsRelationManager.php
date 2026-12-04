@@ -54,7 +54,8 @@ class DepartsRelationManager extends RelationManager
             ])
             ->recordActions([
                 EditAction::make()->modalWidth('7xl')->after(fn (Depart $record) => DepartResource::apresEnregistrement($record)),
-                DeleteAction::make()->visible(fn (Depart $record) => $record->places_reservees === 0),
-            ]);
+                \App\Filament\Support\SuppressionDeparts::action(),
+            ])
+            ->toolbarActions([\App\Filament\Support\SuppressionDeparts::enMasse()]);
     }
 }
