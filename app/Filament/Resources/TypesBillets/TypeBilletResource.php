@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\TypesBillets;
 
+use App\Filament\Support\AideFrais;
 use App\Filament\Resources\TypesBillets\Pages\ManageTypesBillets;
 use App\Models\TypeBillet;
 use BackedEnum;
@@ -45,7 +46,7 @@ class TypeBilletResource extends Resource
             ...($avecEvenement ? [Select::make('evenement_id')->label('Événement')->relationship('evenement', 'titre')->required()->searchable()->preload()] : []),
             TextInput::make('nom')->label('Catégorie')->placeholder('Ex. Grand public, VIP')->required(),
             Textarea::make('description')->rows(2),
-            TextInput::make('prix')->numeric()->minValue(0)->suffix('FCFA')->required(),
+            AideFrais::sur(TextInput::make('prix')->numeric()->minValue(0)->suffix('FCFA')->required()),
             TextInput::make('quota')->numeric()->minValue(1)->required(),
             TextInput::make('max_par_commande')->label('Maximum par commande')->numeric()->minValue(1)->maxValue(2)->default(2)->required(),
             DateTimePicker::make('vente_debut_at')->label('Début de vente'),

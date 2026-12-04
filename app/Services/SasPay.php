@@ -94,6 +94,7 @@ class SasPay
             'customer_phone' => $u?->tel,
             'return_url' => route('paiement.retour', $r),
             'metadata' => ['reference' => $r->ref, 'reservation_id' => $r->id],
+            'fee_charge_mode' => in_array($m = strtoupper((string) config('cotatrans.saspay.mode_frais')), ['DEDUCTED', 'ADD_ON'], true) ? $m : null,
         ], fn ($v) => $v !== null && $v !== '');
 
         $rep = $this->http()->post('/checkout-sessions/', $corps);

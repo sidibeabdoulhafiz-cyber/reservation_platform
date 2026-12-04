@@ -56,7 +56,7 @@ class Lot14SasPayTest extends TestCase
         $url = app(SasPay::class)->creerSession($r);
 
         $this->assertSame('https://pay.saspay.test/cs_1', $url);
-        Http::assertSent(fn ($req) => $req->method() === 'POST' && $req['amount'] === 6000 && $req['currency'] === 'XOF' && $req->hasHeader('Authorization'));
+        Http::assertSent(fn ($req) => $req->method() === 'POST' && $req['amount'] === 6000 && $req['currency'] === 'XOF' && $req['fee_charge_mode'] === 'DEDUCTED' && $req->hasHeader('Authorization'));
         $this->assertSame('cs_1', $r->fresh()->saspay_session_id);
     }
 

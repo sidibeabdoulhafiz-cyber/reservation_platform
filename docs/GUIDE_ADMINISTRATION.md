@@ -61,7 +61,15 @@ Quand vous modifiez l'heure d'un départ ou le point/heure de ramassage d'un arr
 2. Dans le `.env` du serveur (jamais ailleurs) : `SASPAY_SECRET_KEY=sk_test_...` (commencez par la clé de test), `SASPAY_WEBHOOK_SECRET=...`, puis `php artisan config:clear`.
 3. Faites un essai complet avec la clé de test, puis remplacez-la par la clé `sk_live_...`.
 4. **En cas de problème avec SasPay** : Réglages → Mode de paiement → **Wave manuel**. Les clients reviennent au lien Wave + reçu, immédiatement.
-5. Un paiement reçu mais non délivré (payé trop tard, montant différent) apparaît dans le Journal d'audit (« paiement.en_ligne_a_verifier ») : vérifiez-le dans SasPay et remboursez si besoin.
+5. Frais : `SASPAY_MODE_FRAIS=DEDUCTED` (par défaut) = le client paie exactement le prix affiché, les frais sont retirés de votre part. SasPay n'en tient compte que si l'option « ALLOW_CLIENT_OVERRIDE » est active sur votre compte : sinon, choisissez « frais déduits » directement dans le tableau de bord SasPay.
+6. Un paiement reçu mais non délivré (payé trop tard, montant différent) apparaît dans le Journal d'audit (« paiement.en_ligne_a_verifier ») : vérifiez-le dans SasPay et remboursez si besoin.
+
+## Aide aux prix (frais Mobile Money)
+Sous chaque champ de prix (arrêts d'un départ, prix par défaut des zones, types de billets), un encadré se met à jour pendant la saisie :
+- ce qu'il vous reste sur un billet après les frais d'encaissement (3,9 %, min. 8 F) et de retrait vers Wave (3,2 %) ; les 50 F fixes du retrait sont payés une seule fois par retrait groupé ;
+- une alerte sous 1 500 F : retirez plutôt en une fois, après plusieurs paiements ;
+- des prix ronds pour toucher le montant saisi en net, avec un bouton « Utiliser … F » qui remplace le prix.
+Ce sont des estimations : aucun paiement n'en dépend. Si vos taux changent, ajustez `FRAIS_ENCAISSEMENT_TAUX`, `FRAIS_ENCAISSEMENT_MIN`, `FRAIS_RETRAIT_TAUX`, `FRAIS_RETRAIT_FIXE` dans le `.env`.
 
 ## Nom des départs
 Départs → **Nom du départ (commune de départ)** : la commune où le véhicule fait son premier ramassage (ex. Yopougon). C'est ce nom que voient les clients. Laissé vide, le site prend le nom du premier arrêt.

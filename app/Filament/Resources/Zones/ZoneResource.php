@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Zones;
 
+use App\Filament\Support\AideFrais;
 use App\Filament\Resources\Zones\Pages\ManageZones;
 use App\Models\Zone;
 use BackedEnum;
@@ -34,8 +35,8 @@ class ZoneResource extends Resource
     {
         return $schema->components([
             TextInput::make('nom')->label('Nom')->required()->maxLength(100)->unique(ignoreRecord: true),
-            TextInput::make('prix_defaut')->label('Prix par défaut')->numeric()->minValue(0)->suffix('FCFA')
-                ->helperText('Prérempli ensuite sur chaque départ.'),
+            AideFrais::sur(TextInput::make('prix_defaut')->label('Prix par défaut')->numeric()->minValue(0)->suffix('FCFA')
+                ->helperText('Prérempli ensuite sur chaque départ.')),
             TextInput::make('ordre')->numeric()->default(0),
             Toggle::make('actif')->label('Zone active')->default(true),
         ]);

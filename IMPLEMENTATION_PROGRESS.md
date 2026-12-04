@@ -246,3 +246,22 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 - **Fiche trajet (chauffeur)** : état, 3 chiffres (heure, passagers, arrêts), itinéraire en ligne avec passagers par arrêt et boutons Google Maps / Waze (coordonnées si connues), un seul gros bouton en bas : « Je pars maintenant » (prévient les passagers ET lance le partage GPS) puis « Je suis arrivé » (arrête le partage). Le partage reprend tout seul si la page est rouverte pendant le trajet.
 - Erreur 500 chez le chauffeur : non reproduite en local ; cause probable côté serveur = migrations non lancées (`php artisan migrate --force`).
 - Tests : 187 verts.
+
+## Lot 21 — SasPay vérifié, frais déduits, aide aux prix (5 décembre 2026)
+
+- **Vérification de l'existant** : SasPay (lot 14) est déjà intégré et conforme à la documentation SasPay actuelle (page de paiement hébergée, adresse bac à sable, statut toujours redemandé à SasPay, notification signée HMAC sur 5 minutes). Wave manuel reste en place et se rebascule dans Réglages → Mode de paiement. Rien n'a été remplacé.
+- **Frais déduits** (décision du propriétaire) : la page de paiement SasPay est créée avec `fee_charge_mode = DEDUCTED` (réglable : `SASPAY_MODE_FRAIS`). Le client paie le prix affiché, la marge est déjà dans le prix.
+- **`.env.example`** : lignes SasPay ajoutées (clé, secret des notifications, pays, mode de frais). Ce qui manquait pour configurer le serveur.
+- **Aide aux prix** sous les champs de prix (arrêts des départs, zones, types de billets) : net estimé, alerte petit montant, prix ronds avec bouton « Utiliser ». Calcul dans `App\Support\FraisPaiement`, taux dans `config/cotatrans.php → frais` (3,9 % min. 8 F ; 3,2 % + 50 F par retrait). Estimations seulement.
+- Vérifié dans un navigateur (ordinateur clair, téléphone sombre) : panneau lisible, bouton qui remplace le prix, y compris dans une ligne d'arrêt.
+- Tests : 174 tests au format classe verts (8 nouveaux). Les 3 fichiers Pest (lots 15, 17, 19) n'ont pas pu tourner ici (Pest absent de mon environnement), non modifiés.
+
+**Limites honnêtes**
+- `fee_charge_mode` n'est appliqué par SasPay que si l'option « ALLOW_CLIENT_OVERRIDE » est active sur votre compte ; sinon c'est le réglage de votre tableau de bord SasPay qui compte.
+- Les taux de frais affichés viennent de votre fiche « Comprendre les frais » ; vérifiez-les avec votre contrat SasPay.
+
+**À faire de votre côté**
+1. Dans le `.env` du serveur : `SASPAY_SECRET_KEY`, `SASPAY_WEBHOOK_SECRET`, puis `php artisan config:clear`.
+2. Tableau de bord SasPay : adresse de notification `https://cotatrans.com/webhooks/saspay` ; mode de frais « déduits ».
+3. Un essai avec une clé `sk_test_…` (numéro de test finissant par 0 = succès), puis la clé `sk_live_…`.
+

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Departs;
 
+use App\Filament\Support\AideFrais;
 use App\Filament\Resources\Departs\Pages\ManageDeparts;
 use App\Models\Depart;
 use App\Models\Vehicule;
@@ -158,7 +159,7 @@ class DepartResource extends Resource
                         })
                         ->distinct()
                         ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
-                    TextInput::make('prix')->numeric()->minValue(0)->suffix('FCFA')->required(),
+                    AideFrais::sur(TextInput::make('prix')->numeric()->minValue(0)->suffix('FCFA')->required()),
                     TextInput::make('point_rdv')->label('Point de rendez-vous'),
                     TimePicker::make('heure_ramassage')->label('Heure de passage estimée')->seconds(false)
                         // Nouvel arrêt : 10 minutes après le dernier arrêt, ou l'heure du départ pour le premier.

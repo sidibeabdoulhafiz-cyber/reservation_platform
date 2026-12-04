@@ -26,6 +26,19 @@ return [
         'cle' => env('SASPAY_SECRET_KEY'),
         'secret_webhook' => env('SASPAY_WEBHOOK_SECRET'),
         'pays' => env('SASPAY_PAYS', 'CI'),
+        // DEDUCTED : le client paie le prix affiché, les frais sont retirés de ce que CotaTrans reçoit (marge déjà dans le prix).
+        // ADD_ON : les frais s'ajoutent au prix payé par le client. Pris en compte par SasPay seulement si l'option
+        // « ALLOW_CLIENT_OVERRIDE » est active sur le compte ; sinon c'est le réglage du tableau de bord SasPay qui s'applique.
+        'mode_frais' => env('SASPAY_MODE_FRAIS', 'DEDUCTED'),
+    ],
+
+    // Frais estimés des opérateurs, affichés à l'administrateur sous les champs de prix (aide au calcul, aucun effet sur les paiements).
+    // À ajuster si vos taux réels changent.
+    'frais' => [
+        'encaissement_taux' => (float) env('FRAIS_ENCAISSEMENT_TAUX', 3.9),   // % sur chaque paiement client
+        'encaissement_min' => (int) env('FRAIS_ENCAISSEMENT_MIN', 8),         // F CFA minimum, à partir de 200 F
+        'retrait_taux' => (float) env('FRAIS_RETRAIT_TAUX', 3.2),             // % au virement vers Wave / Mobile Money
+        'retrait_fixe' => (int) env('FRAIS_RETRAIT_FIXE', 50),                // F CFA, une seule fois par retrait groupé
     ],
 
     'reperes_osm' => (bool) env('REPERES_OSM', true),
