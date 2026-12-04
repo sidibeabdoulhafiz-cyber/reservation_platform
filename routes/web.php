@@ -83,9 +83,12 @@ Route::middleware(['auth', 'code'])->group(function () {
     Route::get('/reservations/{reservation}/retour-paiement', function (\App\Models\Reservation $reservation, \App\Services\SasPay $saspay) {
         abort_unless(auth()->user()?->can('view', $reservation), 404);
         $statut = $saspay->verifier($reservation);
-        session()->flash($statut === 'PAID' ? 'succes' : 'info', $statut === 'PAID'
-            ? 'Paiement reçu, merci ! Vos billets sont prêts.'
-            : 'Nous attendons encore la confirmation de votre paiement. Cette page se met à jour toute seule.');
+        [$type, $message] = match ($statut) {
+            'PAID' => ['succes', 'Paiement reçu, merci ! Vos billets sont prêts.'],
+            'A_VERIFIER' => ['info', 'Nous avons bien reçu votre paiement, mais votre réservation n’était plus active. Notre équipe vous contacte pour le remboursement.'],
+            default => ['info', 'Nous attendons encore la confirmation de votre paiement. Cette page se met à jour toute seule.'],
+        };
+        session()->flash($type, $message);
 
         return redirect()->route('reservations.show', $reservation);
     })->name('paiement.retour');

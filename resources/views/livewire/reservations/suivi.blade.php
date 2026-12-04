@@ -93,10 +93,14 @@
         @endif
 
         @if (\App\Services\SasPay::actif())
-        <section class="panel paystep">
+        <section class="panel paystep" @if ($r->saspay_session_id) wire:poll.10s.visible="verifierPaiementEnLigne" @endif>
             <div class="ps-head"><span class="num">1</span><h3>Payez {{ number_format($r->montant, 0, ',', ' ') }} FCFA en ligne</h3></div>
             <p>Wave, Orange Money, MTN, Moov ou carte. Vos billets arrivent automatiquement dès le paiement confirmé.</p>
-            <button type="button" class="cta" wire:click="payerEnLigne" wire:loading.attr="disabled">Payer maintenant</button>
+            @if ($r->saspay_session_id)
+                <p class="hint">Paiement commencé. S’il a été refusé (solde insuffisant par exemple), rechargez votre compte puis reprenez-le. Si vous avez déjà payé, vos billets s’affichent ici tout seuls.</p>
+            @endif
+            <button type="button" class="cta" wire:click="payerEnLigne" wire:loading.attr="disabled">{{ $r->saspay_session_id ? 'Reprendre le paiement' : 'Payer maintenant' }}</button>
+            <p class="hint">Orange Money : composez d’abord <strong>#144*82#</strong> pour obtenir le code demandé au paiement.</p>
             @error('paiement_en_ligne') <p class="err" role="alert">{{ $message }}</p> @enderror
         </section>
         @else

@@ -25,6 +25,13 @@ class ExpireReservations extends Command
 
         $n = 0;
 
+        // Paiement SasPay en cours : on redemande d'abord le statut, pour ne pas libérer la place d'un client
+        // qui vient de payer à la dernière seconde (sa réservation passe alors « payée » et n'est pas expirée).
+        if (\App\Services\SasPay::estConfigure()) {
+            Reservation::whereIn('id', $ids)->whereNotNull('saspay_session_id')->get()
+                ->each(fn (Reservation $r) => rescue(fn () => app(\App\Services\SasPay::class)->verifier($r), report: false));
+        }
+
         foreach ($ids as $id) {
             DB::transaction(function () use ($id, $places, &$n) {
                 $reservation = Reservation::whereKey($id)->lockForUpdate()->first();

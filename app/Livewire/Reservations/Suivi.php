@@ -69,6 +69,22 @@ class Suivi extends Component
         return Wave::lien($this->reservation->montant);
     }
 
+    /**
+     * Paiement SasPay en cours : la page redemande le statut à SasPay toutes les 10 secondes (au plus une fois
+     * toutes les 10 secondes par réservation, même avec plusieurs onglets). Les billets s'affichent dès que c'est payé.
+     */
+    public function verifierPaiementEnLigne(\App\Services\SasPay $saspay): void
+    {
+        $r = $this->reservation;
+        $this->authorize('view', $r);
+        if ($r->statut !== \App\Enums\ReservationStatus::APayer || ! $r->saspay_session_id
+            || ! \Illuminate\Support\Facades\Cache::add('saspay-verif:'.$r->id, 1, 10)) {
+            return;
+        }
+        $saspay->verifier($r);
+        $this->reservation = $r->fresh();
+    }
+
     public function payerEnLigne(\App\Services\SasPay $saspay)
     {
         $reservation = $this->reservation;

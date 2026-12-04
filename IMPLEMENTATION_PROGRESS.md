@@ -272,3 +272,16 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 - Ouverte dans un navigateur, l'adresse affiche un état simple : clé SasPay présente/absente, secret des notifications présent/absent (jamais leur valeur).
 - Tests : SasPay 9/9 (2 réécrits/ajoutés).
 
+## Lot 23 — Audit du paiement SasPay (5 décembre 2026)
+
+Contexte : premiers paiements réels refusés (« Refusé par l'opérateur »). Cause côté opérateur : solde insuffisant (Wave et Moov refusent avant d'ouvrir l'application). Rien à corriger dans CotaTrans pour ce refus. L'audit a en revanche trouvé 4 vrais défauts, corrigés :
+
+1. **Grave — second essai jamais vu.** Après un essai refusé (solde insuffisant), CotaTrans oubliait la page SasPay. Or SasPay laisse le client réessayer sur la même page : s'il rechargeait son compte et payait, l'argent arrivait mais **aucun billet n'était délivré** et rien ne le signalait. Désormais la page n'est oubliée que si elle est expirée ou annulée, et « Reprendre le paiement » rouvre la même page.
+2. **Paiement après expiration non signalé.** La page SasPay restait payable après la libération des places, et un tel paiement n'était jamais détecté. Désormais la page SasPay se ferme avec la réservation (`expires_at`, au moins 15 minutes, réservation prolongée d'autant), le filet de sécurité surveille aussi les réservations expirées/annulées, et un paiement tardif passe en **Remboursement à faire** (une seule alerte dans le Journal d'audit, plus de répétition toutes les 5 minutes).
+3. **Dernière seconde.** Avant d'expirer une réservation, le statut est redemandé à SasPay : un client qui vient de payer n'est pas expiré.
+4. **La page « se met à jour toute seule » ne le faisait pas** pendant le paiement : elle vérifie maintenant toutes les 10 secondes (au plus une fois toutes les 10 s par réservation). Bouton « Reprendre le paiement », rappel Orange Money (#144*82#), message clair au retour si le paiement doit être remboursé.
+
+Aussi : devise contrôlée (XOF uniquement).
+Vérifié conforme à la documentation : adresses live/bac à sable, champs `status`/`transaction_id`/`transaction_status` de la session, `status`/`requested_amount` de la transaction, signature des notifications.
+Tests : 183 verts (8 nouveaux dans `Lot23AuditSasPayTest`, dont 5 qui échouaient sur l'ancien code).
+

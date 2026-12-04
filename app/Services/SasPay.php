@@ -73,14 +73,23 @@ class SasPay
         }
 
         if ($r->checkout_url && $r->saspay_session_id) {
-            $statut = $this->verifier($r);
+            $this->verifier($r);
             $r->refresh();
             if ($r->statut !== ReservationStatus::APayer) {
                 throw new RuntimeException('Ce paiement est déjà confirmé.');
             }
-            if ($r->checkout_url && in_array($statut, ['PENDING', null], true)) {
+            // Même après un essai refusé (solde insuffisant…), la page SasPay reste payable (bouton « Réessayer ») :
+            // on la réutilise. Une nouvelle page n'est créée que si l'ancienne est expirée ou annulée (verifier() l'a alors oubliée).
+            if ($r->checkout_url && $r->saspay_session_id) {
                 return $r->checkout_url;
             }
+        }
+
+        // La page SasPay se ferme en même temps que la réservation : personne ne peut payer une place déjà libérée.
+        // Au moins 15 minutes pour payer ; la réservation est prolongée d'autant si besoin.
+        $fin = $r->expire_at && $r->expire_at->gt(now()->addMinutes(15)) ? $r->expire_at : now()->addMinutes(15);
+        if (! $r->expire_at || $r->expire_at->lt($fin)) {
+            $r->forceFill(['expire_at' => $fin])->save();
         }
 
         $u = $r->user;
@@ -94,6 +103,7 @@ class SasPay
             'customer_phone' => $u?->tel,
             'return_url' => route('paiement.retour', $r),
             'metadata' => ['reference' => $r->ref, 'reservation_id' => $r->id],
+            'expires_at' => $fin->copy()->utc()->toIso8601String(),
             'fee_charge_mode' => in_array($m = strtoupper((string) config('cotatrans.saspay.mode_frais')), ['DEDUCTED', 'ADD_ON'], true) ? $m : null,
         ], fn ($v) => $v !== null && $v !== '');
 
@@ -137,10 +147,17 @@ class SasPay
                 return 'PENDING';
             }
 
-            return $this->confirmer($r, $transaction, $infos) ? 'PAID' : 'PENDING';
+            if ($this->confirmer($r, $transaction, $infos)) {
+                return 'PAID';
+            }
+
+            return $r->fresh()->remboursement_a_faire ? 'A_VERIFIER' : 'PENDING';
         }
 
-        if (in_array($statut, ['EXPIRED', 'CANCELLED'], true) || strtoupper((string) ($d['transaction_status'] ?? '')) === 'FAILED') {
+        // Un essai refusé (transaction FAILED : solde insuffisant, refus de l'opérateur) ne ferme PAS la page : le client peut
+        // réessayer dessus. On ne l'oublie que si la page elle-même est expirée ou annulée, sinon un paiement réussi au
+        // second essai ne serait jamais vu (billets jamais délivrés).
+        if (in_array($statut, ['EXPIRED', 'CANCELLED'], true)) {
             $r->forceFill(['saspay_session_id' => null, 'checkout_url' => null])->save();
         }
 
@@ -159,15 +176,22 @@ class SasPay
                 return false;   // déjà traité : un seul paiement, jamais deux
             }
 
-            // Montant : si SasPay indique le montant demandé, il doit être EXACTEMENT celui de la réservation.
+            // Montant : si SasPay indique le montant demandé, il doit être EXACTEMENT celui de la réservation, en francs CFA.
             $demande = $infos['requested_amount'] ?? $infos['amount'] ?? null;
-            $ecart = $demande !== null && (int) round((float) $demande) !== (int) $r->montant;
+            $devise = strtoupper((string) ($infos['currency'] ?? 'XOF'));
+            $ecart = ($demande !== null && (int) round((float) $demande) !== (int) $r->montant) || $devise !== 'XOF';
 
             // Payé trop tard (réservation expirée/annulée) ou montant différent : on ne livre rien automatiquement,
             // l'équipe doit vérifier et rembourser si besoin (jamais de billet sans contrôle).
             if (! in_array($r->statut, [ReservationStatus::APayer, ReservationStatus::EnVerification], true) || $ecart) {
                 Log::critical('SasPay : paiement reçu à vérifier à la main', ['reservation' => $r->ref, 'ecart_montant' => $ecart, 'statut' => $r->statut->value]);
-                Audit::noter('paiement.en_ligne_a_verifier', 'Paiement SasPay reçu mais non délivré automatiquement : '.$r->ref, $r, ['ecart_montant' => $ecart, 'statut_reservation' => $r->statut->value]);
+                Audit::noter('paiement.en_ligne_a_verifier', 'Paiement SasPay reçu mais non délivré automatiquement : '.$r->ref, $r, [
+                    'ecart_montant' => $ecart, 'statut_reservation' => $r->statut->value, 'transaction' => $idTransaction,
+                    'montant_saspay' => $demande, 'devise' => $devise,
+                ]);
+                // Signalé une seule fois : la réservation passe dans « Remboursement à faire » (Réservations > filtre),
+                // et la page SasPay est oubliée pour ne pas répéter l'alerte toutes les 5 minutes.
+                $r->forceFill(['remboursement_a_faire' => true, 'saspay_session_id' => null, 'checkout_url' => null])->save();
 
                 return false;
             }
@@ -228,7 +252,9 @@ class SasPay
     public function verifierEnAttente(int $heures = 48): int
     {
         $n = 0;
-        Reservation::where('statut', ReservationStatus::APayer->value)->whereNotNull('saspay_session_id')
+        // Expirées ou annulées comprises : un client a pu payer sur une page encore ouverte (paiement à rembourser).
+        Reservation::whereIn('statut', [ReservationStatus::APayer->value, ReservationStatus::Expiree->value, ReservationStatus::Annulee->value])
+            ->whereNotNull('saspay_session_id')
             ->where('updated_at', '>=', now()->subHours($heures))->orderByDesc('id')->limit(100)->get()
             ->each(function (Reservation $r) use (&$n) {
                 if ($this->verifier($r) === 'PAID') {
