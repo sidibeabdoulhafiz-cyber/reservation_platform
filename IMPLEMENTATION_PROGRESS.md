@@ -299,3 +299,10 @@ Demande : réutiliser un départ (ex. Bobo devant le zoo → Carrefour Azur → 
 
 **Migration** : `2026_12_05_100000_create_itineraires` (ajouts seulement). Retour : `php artisan migrate:rollback --step=1`. Pour mettre les départs déjà créés dans la bibliothèque : `php artisan itineraires:remplir` (une fois ; sans doublon si relancée).
 
+## Lot 25 — Suppression des zones, une par une ou en masse (5 décembre 2026)
+
+- Page Zones : bouton **Supprimer** par ligne (la confirmation dit où la zone sert), **sélection multiple** → Supprimer / Désactiver / Activer.
+- Filtres pour retrouver le désordre d'un import : « Noms suspects » (longs, avec des prix, des guillemets, des parenthèses…), « Jamais utilisées », « Créées ces 7 derniers jours ». Colonnes « Utilisée dans » (départs), « Vendue », « Créée ».
+- Sécurité (`App\Actions\Zones\SupprimerZones`) : une zone **déjà vendue n'est jamais supprimée** (bouton grisé, listée à part en masse : la désactiver). Sinon elle est retirée des départs (ordre et point principal recalculés) et des itinéraires : itinéraire vide supprimé, itinéraire devenu identique à un autre fusionné (ses départs rattachés), nom mis à jour. Chaque suppression est notée dans le Journal d'audit.
+- Tests : 200 verts (4 nouveaux dans `Lot25SuppressionZonesTest`). Vérifié dans un navigateur.
+

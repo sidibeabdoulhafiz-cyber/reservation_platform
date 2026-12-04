@@ -109,6 +109,19 @@ class MemoriserItineraire
     }
 
     /** « Abobo : Zoo → Agripac », puis la fourchette de prix ou un numéro de variante si le nom existe déjà. */
+    /** Nom d'un itinéraire existant après modification de ses arrêts (son propre nom ne compte pas comme doublon). */
+    public function nomPour(?string $commune, Collection $arrets, int $ignorer): string
+    {
+        $this->ignorer = $ignorer;
+        try {
+            return $this->nom($commune, $arrets);
+        } finally {
+            $this->ignorer = null;
+        }
+    }
+
+    private ?int $ignorer = null;
+
     /** @param  Collection<int, array{nom: string, prix: int}>  $arrets */
     private function nom(?string $commune, Collection $arrets): string
     {
@@ -118,17 +131,17 @@ class MemoriserItineraire
         $base = filled($commune) && Str::lower(trim($commune)) !== Str::lower($premier) ? trim($commune).' : '.$trajet : $trajet;
         $base = Str::limit($base, 110, '…');
 
-        if (! Itineraire::where('nom', $base)->exists()) {
+        if (! Itineraire::where('nom', $base)->when($this->ignorer, fn ($q) => $q->whereKeyNot($this->ignorer))->exists()) {
             return $base;
         }
         $prix = $arrets->pluck('prix')->map(fn ($p) => (int) $p);
         $f = fn (int $v) => number_format($v, 0, ',', ' ');
         $avecPrix = $base.' · '.($prix->min() === $prix->max() ? $f($prix->min()) : $f($prix->min()).'–'.$f($prix->max())).' F';
-        if (! Itineraire::where('nom', $avecPrix)->exists()) {
+        if (! Itineraire::where('nom', $avecPrix)->when($this->ignorer, fn ($q) => $q->whereKeyNot($this->ignorer))->exists()) {
             return $avecPrix;
         }
         $n = 2;
-        while (Itineraire::where('nom', $base.' (variante '.$n.')')->exists()) {
+        while (Itineraire::where('nom', $base.' (variante '.$n.')')->when($this->ignorer, fn ($q) => $q->whereKeyNot($this->ignorer))->exists()) {
             $n++;
         }
 
