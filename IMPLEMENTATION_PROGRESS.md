@@ -313,3 +313,13 @@ Demande : réutiliser un départ (ex. Bobo devant le zoo → Carrefour Azur → 
 - Bouton « Supprimer » (confirmation qui dit pourquoi c'est impossible le cas échéant) et **« Supprimer la sélection »** dans l'onglet Départs d'un événement et sur la page Départs.
 - Tests : 204 verts (4 nouveaux dans `Lot26SuppressionDepartsTest`).
 
+## Lot 27 — Carrousel de l'accueil, événements « À la une », bouton d'installation (5 décembre 2026)
+
+- **Carrousel d'accueil** (Catalogue → Carrousel d'accueil, table `diapositives`) : diapositives **événement** (affiche montrée entière sur un fond flouté, date, lieu, prix « Aller-retour dès », bouton « Réserver mon transport » ; chaque texte remplaçable) ou **libres** (image, titre, texte, bouton, lien du site ou https seulement). Ordre par glisser, activation, période d'affichage. Une diapositive d'événement disparaît seule si l'événement est passé ou n'est plus publié. Boutons « Ajouter des événements » (plusieurs d'un coup) et, dans la liste des événements, « Ajouter au carrousel » / « Retirer du carrousel » (un ou en masse). Sans diapositive : la bannière de présentation reste seule.
+- Sur le site : glisser au doigt (défilement natif), points avec barre de progression, flèches, bouton pause, clavier. Défilement automatique en pause au survol, au toucher, onglet caché, et désactivé si l'appareil demande moins d'animations. Réglages → Site : garder la présentation CotaTrans en 1re diapositive (oui par défaut ; sinon un titre principal caché reste pour Google), secondes par diapositive.
+- **À la une** (`evenements.a_la_une`, `position_une`) : en haut de la liste du site avec un badge, dans l'ordre des positions (1 = premier). Les autres : **date de création** (le plus récent en haut, comme demandé) ou date de l'événement (Réglages → Site). Admin : étoile et position modifiables directement dans la liste, filtre, actions groupées « Mettre à la une » / « Retirer de la une », liste triée de la même façon.
+- **Bouton d'installation** déplacé sous la présentation du pied de page : vrai bouton (icône, « Installer l'application », « Gratuit · alertes de départ »), pleine largeur sur téléphone. Toujours affiché seulement quand l'appareil peut installer l'application.
+- Vérifié dans un navigateur (ordinateur et téléphone, défilement automatique, administration). Tests : 210 verts (6 nouveaux dans `Lot27CarrouselUneTest`).
+
+**Migration** : `2026_12_05_120000_carrousel_et_une` (ajouts seulement).
+

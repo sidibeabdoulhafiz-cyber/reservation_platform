@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\Evenements;
 
+use Filament\Tables\Columns\TextInputColumn;
+use Filament\Tables\Columns\ToggleColumn;
+use Filament\Forms\Components\Toggle;
 use App\Filament\Resources\Evenements\Pages\CreateEvenement;
 use App\Filament\Resources\Evenements\Pages\EditEvenement;
 use App\Filament\Resources\Evenements\Pages\ListEvenements;
@@ -104,6 +107,21 @@ class EvenementResource extends Resource
                     ...\App\Filament\Support\Dates::jourEtHeure('fin_at', 'Fin', obligatoire: false),
                 ])
                 ->columnSpan(['default' => 'full', 'lg' => 2]),
+            Section::make('Mise en avant')
+                ->description('« À la une » place l’événement en haut de la liste du site, avec un badge, quelle que soit sa date de création.')
+                ->columns(3)
+                ->schema([
+                    Toggle::make('a_la_une')->label('À la une')->inline(false)->live(),
+                    TextInput::make('position_une')->label('Position')->numeric()->minValue(1)->maxValue(99)
+                        ->placeholder('1 = tout en haut')
+                        ->visible(fn (Get $get) => (bool) $get('a_la_une'))
+                        ->helperText('Vide = après ceux qui ont une position.'),
+                    Placeholder::make('carrousel')->label('Carrousel de l’accueil')
+                        ->content(fn (?Evenement $record) => $record && $record->diapositives()->exists()
+                            ? 'Dans le carrousel. Gérer : Catalogue → Carrousel d’accueil.'
+                            : 'Pas dans le carrousel. Bouton « Ajouter au carrousel » dans la liste des événements.'),
+                ])
+                ->columnSpanFull(),
             Section::make('Publication & communauté')
                 ->columns(2)
                 ->schema([
@@ -125,12 +143,20 @@ class EvenementResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->defaultSort('debut_at', 'desc')
+            // À la une d'abord (par position), puis les plus récemment créés.
+            ->defaultSort(fn ($query) => $query->orderByDesc('a_la_une')
+                ->orderByRaw('CASE WHEN a_la_une = 1 AND position_une IS NOT NULL THEN position_une ELSE 65535 END')
+                ->orderByDesc('created_at'))
             ->columns([
                 ImageColumn::make('image_path')->label('')->disk('public')->imageHeight(48)->imageWidth(84)
                     ->extraImgAttributes(['style' => 'object-fit:cover;border-radius:8px']),
                 TextColumn::make('titre')->searchable()->sortable()
-                    ->description(fn (Evenement $record) => $record->lieu),
+                    ->description(fn (Evenement $record) => $record->lieu.($record->diapositives_count ? ' · dans le carrousel' : '')),
+                ToggleColumn::make('a_la_une')->label('À la une')->alignCenter()
+                    ->onIcon('heroicon-s-star')->offIcon('heroicon-o-star')->onColor('warning'),
+                TextInputColumn::make('position_une')->label('Position')->type('number')->rules(['nullable', 'integer', 'min:1', 'max:99'])
+                    ->placeholder('—')->extraInputAttributes(['style' => 'width:4.5rem'])
+                    ->disabled(fn (Evenement $record) => ! $record->a_la_une),
                 TextColumn::make('debut_at')->label('Date')->dateTime('d/m/Y H:i')->sortable(),
                 ...Dates::colonnes(),
                 TextColumn::make('categorie')->label('Catégorie')->badge()->color('gray')
@@ -150,13 +176,40 @@ class EvenementResource extends Resource
                         default => 'danger',
                     }),
             ])
-            ->filters([Dates::filtrePeriode()])
+            ->modifyQueryUsing(fn ($query) => $query->withCount('diapositives'))
+            ->filters([Dates::filtrePeriode(), \Filament\Tables\Filters\TernaryFilter::make('a_la_une')->label('À la une')])
             ->recordActions([
                 Action::make('voir')->label('Voir la page')->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('gray')
                     ->url(fn (Evenement $record) => route('evenements.show', $record), shouldOpenInNewTab: true)
                     ->visible(fn (Evenement $record) => $record->statut === 'publie'),
                 EditAction::make(),
+                \Filament\Actions\ActionGroup::make([
+                    Action::make('carrouselAjouter')->label('Ajouter au carrousel')->icon('heroicon-o-photo')
+                        ->visible(fn (Evenement $record) => $record->statut === 'publie' && ! $record->diapositives_count)
+                        ->action(function (Evenement $record) {
+                            \App\Filament\Resources\Diapositives\DiapositiveResource::ajouter([$record->id]);
+                            \Filament\Notifications\Notification::make()->success()->title('Ajouté au carrousel de l’accueil')->send();
+                        }),
+                    Action::make('carrouselRetirer')->label('Retirer du carrousel')->icon('heroicon-o-photo')->color('danger')
+                        ->visible(fn (Evenement $record) => (bool) $record->diapositives_count)
+                        ->action(fn (Evenement $record) => $record->diapositives()->delete()),
+                ])->icon('heroicon-m-ellipsis-vertical')->tooltip('Mise en avant'),
+            ])
+            ->toolbarActions([
+                \Filament\Actions\BulkAction::make('une')->label('Mettre à la une')->icon('heroicon-o-star')
+                    ->action(fn (\Illuminate\Database\Eloquent\Collection $records) => Evenement::whereIn('id', $records->modelKeys())->update(['a_la_une' => true]))
+                    ->deselectRecordsAfterCompletion(),
+                \Filament\Actions\BulkAction::make('pasUne')->label('Retirer de la une')->icon('heroicon-o-star')->color('gray')
+                    ->action(fn (\Illuminate\Database\Eloquent\Collection $records) => Evenement::whereIn('id', $records->modelKeys())->update(['a_la_une' => false, 'position_une' => null]))
+                    ->deselectRecordsAfterCompletion(),
+                \Filament\Actions\BulkAction::make('carrousel')->label('Ajouter au carrousel')->icon('heroicon-o-photo')->color('gray')
+                    ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
+                        $n = \App\Filament\Resources\Diapositives\DiapositiveResource::ajouter($records->where('statut', 'publie')->modelKeys());
+                        \Filament\Notifications\Notification::make()->success()->title($n.' ajouté(s) au carrousel')
+                            ->body($records->where('statut', '!=', 'publie')->isNotEmpty() ? 'Les brouillons ne sont pas ajoutés : publiez-les d’abord.' : null)->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
             ]);
     }
 

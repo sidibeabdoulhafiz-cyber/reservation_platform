@@ -71,6 +71,7 @@
     @endphp
     <script type="application/ld+json">{!! json_encode(array_merge(request()->routeIs('home') ? $ldBase : [], $jsonld ?? []), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
     <script>document.documentElement.classList.add('js');</script>
+    <script src="{{ asset('js/cotatrans-carrousel.js') }}?v={{ @filemtime(public_path('js/cotatrans-carrousel.js')) }}"></script>
     @livewireStyles
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -224,6 +225,11 @@
             <div class="foot-brand">
                 <img src="{{ asset('images/logo-horizontal-blanc.svg') }}" alt="CotaTrans" width="134" height="38" loading="lazy">
                 <p>Le transport aller-retour de vos événements et sorties à Abidjan : concerts, festivals, matchs. Ramassage près de chez vous, un billet QR par passager.</p>
+                {{-- Affiché seulement si l'appareil peut installer l'application (Android, ordinateur Chrome/Edge, iPhone avec Safari). --}}
+                <button type="button" class="app-btn installer" data-installer-app hidden>
+                    <span class="app-ico"><x-ico name="download" size="20" /></span>
+                    <span class="app-txt"><small>Gratuit · alertes de départ</small><b>Installer l’application</b></span>
+                </button>
                 @if ($liensReseaux->isNotEmpty())
                     <div class="socials" aria-label="CotaTrans sur les réseaux sociaux">
                         @foreach ($liensReseaux as $r)
@@ -242,7 +248,6 @@
                 @else
                     <a href="{{ route('register') }}">Créer un compte</a>
                 @endauth
-                <button type="button" class="linklike installer" data-installer-app hidden style="color:inherit;text-align:left"><x-ico name="download" size="16" /> Installer l’application</button>
             </div>
             <div class="foot-col">
                 <h4>Organisateurs</h4>

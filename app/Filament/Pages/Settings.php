@@ -94,6 +94,9 @@ class Settings extends Page
             'message_global' => Setting::get('message_global', ''),
             'site_ouvert' => (string) Setting::get('site_ouvert', '1') === '1',
             'hero_image' => Setting::get('hero_image') ?: null,
+            'tri_evenements' => Setting::get('tri_evenements', 'creation') === 'date' ? 'date' : 'creation',
+            'carrousel_presentation' => (string) Setting::get('carrousel_presentation', '1') === '1',
+            'carrousel_delai' => (int) Setting::get('carrousel_delai', 6),
             ...collect([...array_keys(self::RESEAUX), ...self::TEXTES])->mapWithKeys(fn ($k) => [$k => Setting::get($k, '')])->all(),
             'mode_paiement' => Setting::get('mode_paiement', 'saspay'),
             ...collect(self::MAILS_FACULTATIFS)->mapWithKeys(fn ($lib, $k) => [$k => (string) Setting::get($k, '1') === '1'])->all(),
@@ -157,6 +160,12 @@ class Settings extends Page
                         ->image()->disk('public')->directory('site')->visibility('public')
                         ->maxSize(5120)->imagePreviewHeight('140')->imageEditor()->imageEditorAspectRatioOptions(['16:9'])->imageCropAspectRatio('16:9')->imageResizeMode('cover')->imageResizeTargetWidth('1920')->imageResizeTargetHeight('1080')
                         ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp']),
+                    \Filament\Forms\Components\Radio::make('tri_evenements')->label('Ordre des événements sur le site')
+                        ->options(['creation' => 'Les plus récemment créés en haut', 'date' => 'Les plus proches dans le temps en haut'])
+                        ->helperText('Les événements « À la une » passent toujours avant, dans l’ordre de leur position.')->default('creation'),
+                    Toggle::make('carrousel_presentation')->label('Carrousel : garder la présentation CotaTrans en première diapositive')
+                        ->helperText('Recommandé : le visiteur comprend tout de suite ce que fait CotaTrans. Les diapositives se gèrent dans Catalogue → Carrousel d’accueil.'),
+                    TextInput::make('carrousel_delai')->label('Carrousel : secondes par diapositive')->numeric()->minValue(3)->maxValue(20)->default(6)->suffix('s'),
                 ])->columnSpanFull(),
 
                 Section::make('E-mails (Brevo) et contact')->columns(2)->schema([
@@ -235,6 +244,9 @@ class Settings extends Page
         Setting::set('message_global', $data['message_global'] ?? '');
         Setting::set('site_ouvert', $data['site_ouvert'] ? '1' : '0');
         Setting::set('hero_image', $data['hero_image'] ?? '');
+        Setting::set('tri_evenements', ($data['tri_evenements'] ?? 'creation') === 'date' ? 'date' : 'creation');
+        Setting::set('carrousel_presentation', ! empty($data['carrousel_presentation']) ? '1' : '0');
+        Setting::set('carrousel_delai', (string) max(3, min(20, (int) ($data['carrousel_delai'] ?? 6))));
         foreach ([...array_keys(self::RESEAUX), ...self::TEXTES] as $cle) {
             Setting::set($cle, trim((string) ($data[$cle] ?? '')));
         }

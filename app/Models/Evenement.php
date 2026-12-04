@@ -11,7 +11,7 @@ class Evenement extends Model
 {
     protected $fillable = [
         'titre', 'accroche', 'categorie', 'slug', 'description', 'lieu', 'ville',
-        'debut_at', 'fin_at', 'image_path', 'lien_whatsapp', 'statut',
+        'debut_at', 'fin_at', 'image_path', 'lien_whatsapp', 'statut', 'a_la_une', 'position_une',
     ];
 
     protected function casts(): array
@@ -19,7 +19,28 @@ class Evenement extends Model
         return [
             'debut_at' => 'datetime',
             'fin_at' => 'datetime',
+            'a_la_une' => 'boolean',
+            'position_une' => 'integer',
         ];
+    }
+
+    /**
+     * Ordre du site : d'abord les événements « À la une » (position 1, 2, 3…, puis les plus récents), ensuite les autres
+     * selon le réglage « Tri des événements » : date de création (par défaut, le plus récent en haut) ou date de l'événement.
+     */
+    public function scopeOrdreSite(Builder $query): Builder
+    {
+        $query->orderByDesc('a_la_une')
+            ->orderByRaw('CASE WHEN a_la_une = 1 AND position_une IS NOT NULL THEN position_une ELSE 65535 END');
+
+        return Setting::get('tri_evenements', 'creation') === 'date'
+            ? $query->orderBy('debut_at')->orderByDesc('id')
+            : $query->orderByDesc('created_at')->orderByDesc('id');
+    }
+
+    public function diapositives(): HasMany
+    {
+        return $this->hasMany(Diapositive::class);
     }
 
     /** Catégories proposées dans le filtre du site (clé => libellé). */

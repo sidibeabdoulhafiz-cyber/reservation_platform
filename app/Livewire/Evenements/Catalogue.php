@@ -67,8 +67,19 @@ class Catalogue extends Component
                 'departs' => fn ($d) => $d->ouverts()->with(['tarifs' => fn ($t) => $t->where('actif', true)]),
                 'typesBillets' => fn ($t) => $t->where('actif', true),
             ])
-            ->orderBy('debut_at')
+            ->ordreSite()
             ->get();
+    }
+
+    /** Diapositives du carrousel de l'accueil (vide = bannière de présentation seule). */
+    #[Computed]
+    public function diapositives(): Collection
+    {
+        return \App\Models\Diapositive::visibles()
+            ->with(['evenement' => fn ($e) => $e->with(['departs' => fn ($d) => $d->ouverts()->with(['tarifs' => fn ($t) => $t->where('actif', true)])])])
+            ->limit(8)->get()
+            ->filter(fn ($d) => $d->type === 'libre' ? filled($d->titre) || $d->image_path : $d->evenement)
+            ->values();
     }
 
     /** Nombre d'événements à venir par catégorie (pour n'afficher que les filtres utiles). */

@@ -5,7 +5,13 @@
         $nb = $this->evenements->count();
     @endphp
 
-    {{-- 1. Bannière principale --}}
+    {{-- 1. Bannière principale : carrousel (diapositives réglées dans l'administration) ou présentation seule --}}
+    @php
+        $diapos = $this->diapositives;
+        $avecPresentation = (string) \App\Models\Setting::get('carrousel_presentation', '1') === '1';
+        $delai = max(3, min(20, (int) \App\Models\Setting::get('carrousel_delai', 6)));
+    @endphp
+    @if ($diapos->isEmpty())
     <section class="bleed hero-home {{ $hero ? 'has-photo' : '' }}" @if ($hero) style="--hero: url('{{ $hero }}')" @endif>
         @unless ($hero)
             <svg class="hero-illu" viewBox="0 0 600 420" aria-hidden="true">
@@ -48,6 +54,121 @@
             </div>
         </div>
     </section>
+    @else
+    @php $total = $diapos->count() + ($avecPresentation ? 1 : 0); @endphp
+    <section class="bleed hc" wire:ignore aria-roledescription="carrousel" aria-label="À l’affiche sur CotaTrans"
+             x-data="ctCarrousel({{ $total }}, {{ $delai }})" x-on:mouseenter="survol = true" x-on:mouseleave="survol = false"
+             x-on:focusin="survol = true" x-on:focusout="survol = false" x-on:keydown.left.prevent="aller(i - 1)" x-on:keydown.right.prevent="aller(i + 1)">
+        @unless ($avecPresentation)
+            <h1 class="sr">CotaTrans : votre transport aller-retour pour les événements et sorties à Abidjan</h1>
+        @endunless
+        <div class="hc-piste" x-ref="piste" x-on:scroll.debounce.80ms="suivre()" x-on:touchstart.passive="toucher()" x-on:pointerdown="toucher()">
+            @if ($avecPresentation)
+                <div class="hc-diapo hero-home {{ $hero ? 'has-photo' : '' }}" @if ($hero) style="--hero: url('{{ $hero }}')" @endif role="group" aria-roledescription="diapositive" aria-label="1 sur {{ $total }}">
+        @unless ($hero)
+            <svg class="hero-illu" viewBox="0 0 600 420" aria-hidden="true">
+                <path d="M-20 360 C 120 300, 200 380, 320 300 S 520 200, 640 230" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="46" stroke-linecap="round"/>
+                <path d="M-20 360 C 120 300, 200 380, 320 300 S 520 200, 640 230" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3" stroke-dasharray="14 16"/>
+                <g transform="translate(250 170)">
+                    <rect x="0" y="0" width="220" height="104" rx="22" fill="#FB7212"/>
+                    <rect x="16" y="16" width="44" height="34" rx="6" fill="#fff" opacity=".92"/>
+                    <rect x="68" y="16" width="44" height="34" rx="6" fill="#fff" opacity=".92"/>
+                    <rect x="120" y="16" width="44" height="34" rx="6" fill="#fff" opacity=".92"/>
+                    <rect x="172" y="16" width="34" height="56" rx="6" fill="#fff" opacity=".92"/>
+                    <rect x="0" y="62" width="220" height="8" fill="#e0600a"/>
+                    <circle cx="52" cy="106" r="18" fill="#08305a"/><circle cx="52" cy="106" r="7" fill="#c3d2e4"/>
+                    <circle cx="170" cy="106" r="18" fill="#08305a"/><circle cx="170" cy="106" r="7" fill="#c3d2e4"/>
+                </g>
+                <g fill="#fff" opacity=".9">
+                    <path d="M512 92s-26-23-26-43a26 26 0 0 1 52 0c0 20-26 43-26 43z"/>
+                </g>
+                <circle cx="512" cy="50" r="9" fill="#0C4173"/>
+            </svg>
+        @endunless
+
+        <div class="in hc-in">
+            <div class="hero-text">
+                <p class="hero-kicker">Transport événementiel à Abidjan</p>
+                <h1>Zéro stress, zéro retard.<span class="h1-sub">Votre aller-retour en car pour vos événements et sorties.</span></h1>
+                <p class="hero-long">Concert, festival ou match : réservez votre place dans un car qui passe près de chez vous et vous ramène après l’événement. Un billet QR par passager.</p>
+
+                <div class="hero-cta">
+                    <a href="#evenements" class="btn btn-lg">Voir les événements <x-ico name="arrow-right" size="18" /></a>
+                    <a href="#comment-ca-marche" class="btn btn-lg btn-ghost-light">Comment ça marche</a>
+                    <a href="{{ route('organisateurs') }}" class="btn btn-lg btn-ghost-light" data-devis-cta>Demander un devis <small style="font-weight:500;opacity:.85">(organisateurs)</small></a>
+                </div>
+
+                <ul class="hero-points">
+                    <li><x-ico name="check-circle" size="18" /> Aller et retour inclus</li>
+                    <li><x-ico name="check-circle" size="18" /> Paiement Mobile Money</li>
+                    <li><x-ico name="check-circle" size="18" /> Billet QR par passager</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+            @endif
+            @foreach ($diapos as $k => $d)
+                @php
+                    $rang = $k + ($avecPresentation ? 2 : 1);
+                    $img = $d->imageUrl();
+                    $evt = $d->estEvenement() ? $d->evenement : null;
+                    $prix = $evt?->prixMin();
+                @endphp
+                <div class="hc-diapo {{ $evt ? 'hc-evt' : 'hc-libre' }} {{ $img ? 'a-image' : '' }}" @if ($img) style="--fond: url('{{ $img }}')" @endif
+                     role="group" aria-roledescription="diapositive" aria-label="{{ $rang }} sur {{ $total }} : {{ $d->titreAffiche() }}" wire:key="diapo-{{ $d->id }}">
+                    <div class="hc-fond" aria-hidden="true"></div>
+                    <div class="in hc-in hc-grille">
+                        <div class="hc-texte">
+                            @if ($evt)
+                                <p class="hero-kicker">À l’affiche · {{ $evt->debut_at->locale('fr')->translatedFormat('D j M') }} · {{ $evt->debut_at->format('H\hi') }}</p>
+                            @endif
+                            <h2 class="hc-titre">{{ $d->titreAffiche() }}</h2>
+                            @if ($d->sous_titre || $evt)
+                                <p class="hc-sous">{{ $d->sous_titre ?: ($evt->accroche ?: $evt->lieu.', '.$evt->ville) }}</p>
+                            @endif
+                            @if ($evt)
+                                <ul class="hc-infos">
+                                    <li><x-ico name="pin" size="17" /> {{ $evt->lieu }}</li>
+                                    @if ($prix)
+                                        <li><x-ico name="bus" size="17" /> Aller-retour dès <b>{{ number_format($prix, 0, ',', ' ') }} FCFA</b></li>
+                                    @endif
+                                </ul>
+                            @endif
+                            @if ($lien = $d->lien())
+                                <div class="hero-cta">
+                                    <a href="{{ $lien }}" class="btn btn-lg" @if (str_starts_with($lien, 'https://') && ! str_starts_with($lien, url('/'))) target="_blank" rel="noopener" @endif>{{ $d->texteBouton() }} <x-ico name="arrow-right" size="18" /></a>
+                                    @if ($evt)
+                                        <a href="#evenements" class="btn btn-lg btn-ghost-light">Tous les événements</a>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                        @if ($evt && $img)
+                            <a class="hc-affiche" href="{{ route('evenements.show', $evt) }}" tabindex="-1" aria-hidden="true">
+                                <img src="{{ $img }}" alt="" loading="{{ $rang <= 2 ? 'eager' : 'lazy' }}" decoding="async">
+                            </a>
+                        @endif
+                    </div>
+                </div>
+            @endforeach
+        </div>
+        @if ($total > 1)
+            <div class="hc-commandes">
+                <div class="hc-points" role="tablist" aria-label="Choisir une diapositive">
+                    @for ($n = 0; $n < $total; $n++)
+                        <button type="button" role="tab" :aria-selected="i === {{ $n }}" :class="{ on: i === {{ $n }} }" x-on:click="aller({{ $n }})" aria-label="Diapositive {{ $n + 1 }}"><i :style="i === {{ $n }} && enMarche ? 'animation-duration: {{ $delai }}s' : ''"></i></button>
+                    @endfor
+                </div>
+                <button type="button" class="hc-btn" x-on:click="pause = !pause" :aria-label="pause ? 'Reprendre le défilement' : 'Mettre en pause'" :title="pause ? 'Reprendre' : 'Pause'">
+                    <svg x-show="!pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+                    <svg x-show="pause" x-cloak width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>
+                </button>
+                <button type="button" class="hc-btn hc-fleche" x-on:click="aller(i - 1)" aria-label="Diapositive précédente"><x-ico name="arrow-right" size="18" style="transform:rotate(180deg)" /></button>
+                <button type="button" class="hc-btn hc-fleche" x-on:click="aller(i + 1)" aria-label="Diapositive suivante"><x-ico name="arrow-right" size="18" /></button>
+            </div>
+        @endif
+    </section>
+    @endif
 
     @if ($enCours->isNotEmpty())
         <div class="resume-list">
@@ -143,6 +264,9 @@
                         <a class="card evt-card enter" style="--i: {{ min($loop->index, 8) }}" href="{{ route('evenements.show', $evt) }}" wire:key="evt-{{ $evt->id }}">
                             <div class="cover-wrap">
                                 <x-evenement-cover :evenement="$evt" :badge="true" :eager="$loop->first" />
+                                @if ($evt->a_la_une)
+                                    <span class="une"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg> À la une</span>
+                                @endif
                                 @if ($complet)
                                     <span class="flag flag-off">Complet</span>
                                 @elseif ($evt->departs->isNotEmpty() && $places <= 10)
@@ -256,6 +380,52 @@
 
     <style>
         /* Recherche dans la section événements */
+        /* Carrousel de l'accueil */
+        .hc { position: relative; background: var(--brand-dark); color: #fff; overflow: hidden; }
+        .hc-piste { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
+        .hc-piste::-webkit-scrollbar { display: none; }
+        .hc-diapo { position: relative; flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; min-height: clamp(520px, 74vh, 640px); display: flex; align-items: center; overflow: hidden; }
+        .hc-diapo .hc-in { position: relative; z-index: 1; width: 100%; max-width: 1200px; margin: 0 auto; padding: 72px 20px 96px; }
+        .hc-fond { position: absolute; inset: 0; background: radial-gradient(circle at 82% 30%, rgba(251,114,18,.35), transparent 42%), radial-gradient(circle at 70% 85%, rgba(255,255,255,.08), transparent 35%), linear-gradient(120deg, var(--brand-dark), var(--brand)); }
+        .hc-libre.a-image .hc-fond { background: linear-gradient(90deg, rgba(8,48,90,.95) 0%, rgba(12,65,115,.82) 40%, rgba(12,65,115,.25) 75%, rgba(12,65,115,0) 100%), var(--fond) center / cover no-repeat; }
+        .hc-evt.a-image .hc-fond { background: var(--fond) center / cover no-repeat; filter: blur(28px) saturate(1.2); transform: scale(1.2); }
+        .hc-evt.a-image .hc-fond::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,48,90,.92), rgba(8,48,90,.7) 55%, rgba(8,48,90,.45)); }
+        .hc-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: center; }
+        @media (min-width: 900px) { .hc-evt .hc-grille { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); gap: 56px; } }
+        .hc-texte { max-width: 620px; }
+        .hc-titre { font: 800 clamp(2.1rem, 5.6vw, 3.6rem)/1.05 var(--display); letter-spacing: -.025em; margin: 0 0 14px; color: #fff; }
+        .hc-sous { font-size: clamp(1.02rem, 2vw, 1.2rem); line-height: 1.55; color: #e3ebf5; margin: 0 0 18px; max-width: 54ch; }
+        .hc-infos { list-style: none; padding: 0; margin: 0 0 24px; display: flex; flex-wrap: wrap; gap: 8px 22px; color: #e3ebf5; font-weight: 500; }
+        .hc-infos li { display: inline-flex; align-items: center; gap: 8px; }
+        .hc-infos .ico { color: var(--accent); }
+        .hc-infos b { color: #fff; }
+        .hc-affiche { display: block; justify-self: center; width: 100%; max-width: 340px; aspect-ratio: 4 / 5; border-radius: 22px; overflow: hidden; box-shadow: 0 30px 60px rgba(0,0,0,.4); transform: rotate(1.5deg); transition: transform .35s; }
+        .hc-affiche:hover { transform: rotate(0) scale(1.02); }
+        .hc-affiche img { width: 100%; height: 100%; object-fit: cover; }
+        .hc-commandes { position: absolute; left: 0; right: 0; bottom: 22px; z-index: 3; max-width: 1200px; margin: 0 auto; padding: 0 20px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
+        .hc-commandes > * { pointer-events: auto; }
+        .hc-points { display: flex; gap: 6px; margin-right: auto; }
+        .hc-points button { width: 34px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+        .hc-points button::before { content: ''; grid-area: 1 / 1; width: 100%; height: 4px; border-radius: 4px; background: rgba(255,255,255,.35); }
+        .hc-points i { grid-area: 1 / 1; justify-self: start; width: 0; height: 4px; border-radius: 4px; background: #fff; }
+        .hc-points .on i { width: 100%; }
+        .hc-points .on i[style*="animation"] { animation-name: hc-progres; animation-timing-function: linear; animation-fill-mode: both; }
+        @keyframes hc-progres { from { width: 0; } to { width: 100%; } }
+        .hc-btn { width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.4); background: rgba(8,48,90,.35); color: #fff; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(6px); }
+        .hc-btn:hover { background: rgba(255,255,255,.16); }
+        .hc .hero-home { background: var(--brand); }
+        .hc .hero-home.has-photo { background: linear-gradient(90deg, rgba(8,48,90,.96) 0%, rgba(12,65,115,.88) 38%, rgba(12,65,115,.35) 70%, rgba(12,65,115,.05) 100%), var(--hero) center / cover no-repeat; }
+        @media (max-width: 760px) {
+            .hc-diapo { min-height: 0; align-items: stretch; }
+            .hc-diapo .hc-in { padding: 30px 16px 84px; }
+            .hc-evt .hc-grille { grid-template-columns: 1fr; gap: 0; }
+            .hc-affiche { order: -1; justify-self: start; width: 118px; aspect-ratio: 4 / 5; border-radius: 14px; margin-bottom: 18px; transform: none; box-shadow: 0 14px 28px rgba(0,0,0,.35); }
+            .hc-fleche { display: none; }
+            .hc .hero-cta .btn-ghost-light { display: none; }
+            .hc-commandes { bottom: 18px; padding: 0 16px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .hc-piste { scroll-behavior: auto; } .hc-affiche { transition: none; } }
+
         .search { position: relative; display: flex; align-items: center; gap: 10px; background: #fff; border: 1.5px solid var(--line); border-radius: 14px; padding: 0 8px 0 16px; margin: 0 0 6px; min-height: 54px; transition: border-color .15s, box-shadow .15s; }
         .search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 4px rgba(12,65,115,.12); }
         .search .search-ico { color: var(--muted); flex: none; }
@@ -374,6 +544,8 @@
         .flag { position: absolute; top: 12px; right: 12px; font: 600 12.5px var(--body); padding: 5px 10px; border-radius: 99px; }
         .flag-hot { background: var(--accent); color: #fff; }
         .flag-off { background: rgba(15,27,45,.8); color: #fff; }
+        .une { position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 5px; font: 700 12.5px var(--body); padding: 5px 11px; border-radius: 99px; background: #fff; color: var(--brand); box-shadow: 0 4px 12px rgba(15,27,45,.18); }
+        .une svg { color: var(--accent); }
         .evt-card .content { padding: 20px 22px 22px; display: flex; flex-direction: column; flex: 1; }
         .evt-card h3 { font: 600 1.3rem/1.25 var(--display); margin: 0 0 12px; color: var(--fg); }
         .evt-meta { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; color: var(--muted); font-size: 15px; }

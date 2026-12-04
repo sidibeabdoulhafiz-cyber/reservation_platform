@@ -118,3 +118,10 @@ Les clients suivent leur car dans l'onglet **Mon trajet** : carte, temps estimé
 
 ## Profil et véhicule du chauffeur
 Le chauffeur remplit lui-même, depuis son espace (« Mon profil et mon véhicule ») : son nom, son téléphone, sa photo, et son véhicule (nom, marque, couleur, immatriculation, places, confort). Les passagers voient ces informations dans « Mon trajet ». Vous pouvez aussi désigner le « Chauffeur attitré » d'un véhicule dans Véhicules. Toute modification est visible dans le Journal d'audit.
+
+## Carrousel de l'accueil et événements « À la une »
+- **Catalogue → Carrousel d'accueil** : « Ajouter des événements » (cochez-en plusieurs) ou « Nouvelle diapositive » (événement ou diapositive libre : image, titre, texte, bouton). Glissez les lignes pour l'ordre. Une période (du… au…) permet de programmer une promo. Les diapositives d'événements passés disparaissent seules.
+- Depuis la liste des événements : menu ⋮ → « Ajouter au carrousel », ou cochez plusieurs événements → « Ajouter au carrousel ».
+- **À la une** : cliquez l'étoile dans la liste des événements (ou fiche → Mise en avant) et donnez une position (1 = tout en haut). Les autres événements suivent, les plus récemment créés en premier (modifiable : Réglages → Site → « Ordre des événements »).
+- Réglages → Site : présentation CotaTrans en 1re diapositive (recommandé), secondes par diapositive.
+
