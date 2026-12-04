@@ -2,6 +2,7 @@
 
 namespace App\Actions\Evenements;
 
+use App\Actions\Itineraires\MemoriserItineraire;
 use App\Models\Depart;
 use App\Models\DepartZone;
 use App\Models\Evenement;
@@ -29,9 +30,12 @@ class ImporterDeparts
         return DB::transaction(function () use ($doc, $evenement, $reglages) {
             $evenement ??= $this->trouverOuCreer($doc);
             $debut = $evenement->debut_at ?? ($doc['date'] ? Carbon::parse($doc['date']) : now()->addWeek()->setTime(18, 0));
-            $vehicule = $reglages['vehicule_id'] ? Vehicule::find($reglages['vehicule_id']) : null;
+            $vehicule = ! empty($reglages['vehicule_id']) ? Vehicule::find($reglages['vehicule_id']) : null;
+            $prixDefaut = filled($reglages['prix'] ?? null) ? (int) $reglages['prix'] : null;
+            $intervalle = max(0, (int) ($reglages['intervalle_min'] ?? 10));
             $crees = 0;
             $ignores = 0;
+            $memoriser = app(MemoriserItineraire::class);
 
             foreach ($doc['zones'] as $zone) {
                 $commune = Str::limit(trim($zone['commune']), 80, '');
@@ -44,34 +48,48 @@ class ImporterDeparts
                     continue;
                 }
 
-                $departAt = $debut->copy()->subMinutes(max(0, (int) $reglages['avance_min']));
+                // Arrêts lus dans le navigateur : {nom, prix, heure, rdv} ; texte simple : le nom seulement.
+                $arrets = array_map(fn ($a) => is_array($a) ? $a + ['prix' => null, 'heure' => null, 'rdv' => null] : ['nom' => (string) $a, 'prix' => null, 'heure' => null, 'rdv' => null], array_values($zone['arrets']));
+
+                // Heure du 1er arrêt lue dans le document, sinon « N minutes avant le début ».
+                $departAt = filled($arrets[0]['heure'])
+                    ? $debut->copy()->setTimeFromTimeString($arrets[0]['heure'])
+                    : $debut->copy()->subMinutes(max(0, (int) ($reglages['avance_min'] ?? 120)));
+                if ($departAt->gt($debut)) {
+                    $departAt->subDay();   // ramassage la veille (ex. 23h pour un événement à 1h)
+                }
+
                 $depart = Depart::create([
                     'evenement_id' => $evenement->id,
                     'commune_depart' => $commune,
                     'vehicule_id' => $vehicule?->id,
                     'depart_at' => $departAt,
-                    'retour_at' => $reglages['retour_apres_h'] ? $debut->copy()->addHours((int) $reglages['retour_apres_h']) : null,
-                    'places_total' => max(1, (int) ($vehicule?->capacite ?: $reglages['places'])),
+                    'retour_at' => ! empty($reglages['retour_apres_h']) ? $debut->copy()->addHours((int) $reglages['retour_apres_h']) : null,
+                    'places_total' => max(1, (int) ($vehicule?->capacite ?: ($reglages['places'] ?? 30))),
                     'places_reservees' => 0,
                     'max_par_commande' => 8,
                     'statut' => 'ferme',
                 ]);
 
-                foreach (array_values($zone['arrets']) as $i => $nom) {
-                    $nomArret = Str::limit($nom, 80, '');
-                    $z = Zone::query()->where('nom', $nomArret)->first()
-                        ?? Zone::create(['nom' => $nomArret, 'prix_defaut' => (int) $reglages['prix'], 'actif' => true]);
+                $vus = [];
+                foreach ($arrets as $i => $a) {
+                    $z = $this->zone($a['nom'], $a['prix'] ?? $prixDefaut);
+                    if (isset($vus[$z->id])) {
+                        continue;   // un même arrêt deux fois dans un trajet : gardé une fois
+                    }
+                    $vus[$z->id] = true;
                     DepartZone::create([
                         'depart_id' => $depart->id,
                         'zone_id' => $z->id,
-                        'ordre' => $i,
-                        'principal' => $i === 0,
-                        'prix' => (int) ($z->prix_defaut ?: $reglages['prix']),
-                        'point_rdv' => $nom !== $nomArret ? $nom : null,
-                        'heure_ramassage' => $departAt->copy()->addMinutes($i * max(0, (int) $reglages['intervalle_min']))->format('H:i'),
+                        'ordre' => count($vus) - 1,
+                        'principal' => count($vus) === 1,
+                        'prix' => (int) ($a['prix'] ?? ($z->prix_defaut ?: $prixDefaut) ?? 0),
+                        'point_rdv' => $a['rdv'] ?: (mb_strlen($a['nom']) > 80 ? $a['nom'] : null),
+                        'heure_ramassage' => $a['heure'] ?: $departAt->copy()->addMinutes($i * $intervalle)->format('H:i'),
                         'actif' => true,
                     ]);
                 }
+                $memoriser->depuisDepart($depart);
                 $crees++;
             }
 
@@ -79,6 +97,29 @@ class ImporterDeparts
 
             return ['evenement' => $evenement, 'crees' => $crees, 'ignores' => $ignores];
         });
+    }
+
+    /** Arrêt existant (même nom, sans tenir compte des accents, majuscules et espaces) ou nouvel arrêt avec son prix. */
+    public function zone(string $nom, ?int $prix): Zone
+    {
+        $nom = Str::limit(Str::squish($nom), 80, '');
+        $cle = self::cle($nom);
+        $this->index ??= Zone::query()->get(['id', 'nom'])->mapWithKeys(fn (Zone $z) => [self::cle($z->nom) => $z->id])->all();
+        if (isset($this->index[$cle]) && ($z = Zone::find($this->index[$cle]))) {
+            return $z;
+        }
+        $z = Zone::create(['nom' => $nom, 'prix_defaut' => (int) ($prix ?? 0), 'ordre' => (int) Zone::max('ordre') + 1, 'actif' => true]);
+        $this->index[$cle] = $z->id;
+
+        return $z;
+    }
+
+    /** @var array<string, int>|null */
+    private ?array $index = null;
+
+    public static function cle(string $nom): string
+    {
+        return Str::of($nom)->ascii()->lower()->replaceMatches('/[^a-z0-9]+/', ' ')->squish()->toString();
     }
 
     /** Événement existant (même jour, titre proche) ou nouveau brouillon. */

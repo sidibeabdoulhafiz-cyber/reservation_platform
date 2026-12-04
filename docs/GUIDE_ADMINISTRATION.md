@@ -72,6 +72,16 @@ Sous chaque champ de prix (arrêts d'un départ, prix par défaut des zones, typ
 - des prix ronds pour toucher le montant saisi en net, avec un bouton « Utiliser … F » qui remplace le prix.
 Ce sont des estimations : aucun paiement n'en dépend. Si vos taux changent, ajustez `FRAIS_ENCAISSEMENT_TAUX`, `FRAIS_ENCAISSEMENT_MIN`, `FRAIS_RETRAIT_TAUX`, `FRAIS_RETRAIT_FIXE` dans le `.env`.
 
+## Départs : bibliothèque d'itinéraires et import intelligent
+Dans un événement, onglet **Départs et itinéraires**, trois boutons :
+- **Depuis la bibliothèque** : cochez les trajets déjà enregistrés, donnez l'heure au 1er arrêt. Un départ est créé pour chacun avec ses arrêts, ses prix, ses points de rendez-vous et ses écarts d'horaire. Rien à ressaisir.
+- **Importer (image, PDF, texte)** : choisissez une ou plusieurs images (affiche, capture WhatsApp), un PDF, ou collez un texte. Le navigateur lit les départs, arrêts, prix, heures et points de rendez-vous (aucune clé, rien n'est envoyé ailleurs). Un **aperçu modifiable** s'affiche : corrigez un nom, un prix, l'ordre, ajoutez ou retirez un arrêt, puis « Créer les départs ». Les arrêts déjà connus sont reconnus même mal écrits (« Treichvile »), les nouveaux sont créés avec leur prix. Les départs importés sont **fermés** : vérifiez véhicule et places, puis ouvrez-les.
+- **Créer à la main** : en haut, « Partir d'un itinéraire enregistré » remplit tout ; les arrêts sont en tableau (une ligne par arrêt). Position GPS : collez « latitude, longitude » copiées dans Google Maps.
+
+La **bibliothèque** (menu Catalogue → Itinéraires) se remplit toute seule : chaque départ enregistré y ajoute son trajet. Même trajet et mêmes prix = même itinéraire (pas de doublon). Prix ou arrêts changés = **nouvelle variante**, l'ancienne reste disponible. Vous pouvez y renommer, masquer, supprimer un itinéraire, en importer directement depuis un document, ou en ajouter plusieurs d'un coup à un événement.
+
+Écriture comprise dans un texte : une commune seule sur une ligne (« ABOBO », « Yopougon : … ») ouvre un départ ; les arrêts sont séparés par des retours à la ligne, des virgules ou des flèches (→) ; « 2000 F », « 1.500 FCFA », « 15h30 » sont repris par arrêt ; « devant… », « en face de… », « à côté de… » deviennent le point de rendez-vous ; « Prix : 2000 F » s'applique aux arrêts sans prix ; « Destination… » est ignoré.
+
 ## Nom des départs
 Départs → **Nom du départ (commune de départ)** : la commune où le véhicule fait son premier ramassage (ex. Yopougon). C'est ce nom que voient les clients. Laissé vide, le site prend le nom du premier arrêt.
 

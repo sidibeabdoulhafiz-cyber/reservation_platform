@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Depart extends Model
 {
     protected $fillable = [
-        'evenement_id', 'vehicule_id', 'depart_at', 'retour_at',
+        'evenement_id', 'itineraire_id', 'vehicule_id', 'depart_at', 'retour_at',
         'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at', 'commune_depart', 'controleur_id',
     ];
 
@@ -75,6 +75,12 @@ class Depart extends Model
             'arrive_at' => 'datetime',
             'pos_at' => 'datetime',
         ];
+    }
+
+    /** Itinéraire de la bibliothèque dont ce départ vient (ou qu'il a créé). */
+    public function itineraire(): BelongsTo
+    {
+        return $this->belongsTo(Itineraire::class);
     }
 
     public function evenement(): BelongsTo

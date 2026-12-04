@@ -14,14 +14,18 @@ use Filament\Schemas\Components\Html;
  */
 final class AideFrais
 {
-    public static function sur(TextInput $champ): TextInput
+    public static function sur(TextInput $champ, bool $compact = false): TextInput
     {
         $nom = $champ->getName();
 
-        return $champ->live(debounce: 500)->belowContent(function (TextInput $component) use ($nom) {
+        return $champ->live(debounce: 500)->belowContent(function (TextInput $component) use ($nom, $compact) {
             $prix = (int) $component->getState();
             if ($prix <= 0) {
                 return null;
+            }
+            if ($compact) {
+                // Dans un tableau d'arrêts : une seule ligne discrète (le détail est sur la page Zones).
+                return [Html::make('<span style="font-size:.72rem;opacity:.7;white-space:nowrap">net ≈ '.e(FraisPaiement::f(FraisPaiement::net($prix))).'</span>')];
             }
             $suggestions = FraisPaiement::suggestions($prix);
 

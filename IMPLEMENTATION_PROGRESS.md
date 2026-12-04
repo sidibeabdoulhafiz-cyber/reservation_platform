@@ -285,3 +285,17 @@ Aussi : devise contrôlée (XOF uniquement).
 Vérifié conforme à la documentation : adresses live/bac à sable, champs `status`/`transaction_id`/`transaction_status` de la session, `status`/`requested_amount` de la transaction, signature des notifications.
 Tests : 183 verts (8 nouveaux dans `Lot23AuditSasPayTest`, dont 5 qui échouaient sur l'ancien code).
 
+## Lot 24 — Bibliothèque d'itinéraires et import intelligent des départs (5 décembre 2026)
+
+Demande : réutiliser un départ (ex. Bobo devant le zoo → Carrefour Azur → Mairie → Agripac) sur d'autres événements avec des prix qui peuvent changer, le modifié étant ré-enregistré ; ajouter les arrêts comme les zones (créés à la volée avec leur prix) ; un import d'images / PDF bien meilleur, en JavaScript, sans clé Anthropic ; un espace départs plus ergonomique.
+
+- **Bibliothèque d'itinéraires** (tables `itineraires`, `itineraire_arrets`, colonne `departs.itineraire_id`) : chaque départ enregistré (création, modification, import, bibliothèque) y ajoute son trajet. Empreinte = commune + arrêts dans l'ordre + prix + points de rendez-vous : identique → rattaché (pas de doublon) ; différent → **nouvelle variante**, l'ancienne intacte. Les écarts d'horaire sont gardés (« +10 min ») sans créer de variante.
+- **Onglet Départs** d'un événement : « Depuis la bibliothèque » (plusieurs itinéraires cochés → un départ chacun, heures recalculées, retour après minuit géré, itinéraires déjà présents grisés), « Importer (image, PDF, texte) », « Créer à la main ». État vide explicatif.
+- **Formulaire de départ** : « Partir d'un itinéraire enregistré » (création) remplit nom, arrêts, prix, rendez-vous, heures ; arrêts en **tableau** (une ligne par arrêt) ; nouvel arrêt créé avec son prix depuis la ligne ; « Position GPS » unique (coller latitude, longitude ou un lien Google Maps) ; aide aux frais réduite à « net ≈ … ».
+- **Page Itinéraires** (Catalogue) : liste, parcours, fourchette de prix, utilisations ; renommer, masquer, supprimer ; import direct ; ajout groupé à un événement.
+- **Import intelligent** : `public/js/cotatrans-departs.js` (analyse, testée par `node --test tests/js/cotatrans-departs.test.cjs`) et `public/js/cotatrans-import-departs.js` (aperçu modifiable). Même principe que les reçus Wave : l'OCR (Tesseract.js) et pdf.js lisent dans le navigateur, le lecteur extrait des champs précis, l'administrateur corrige, `App\Support\StructureImport` revérifie tout côté serveur. Reconnaît : tableaux de PDF (format CotaTrans, plusieurs événements), messages WhatsApp (emojis, gras), flèches, virgules, prix et heures par arrêt, prix commun, points de rendez-vous, surnoms (Bobo, Yop…), arrêts connus mal écrits, itinéraires déjà enregistrés (« Reprendre ses prix »). Les lectures en double de l'OCR sont fusionnées. Arrêt sans prix → refus clair tant qu'aucun prix n'est donné.
+- Vérifié dans un navigateur : onglet, aperçu (ordinateur et téléphone), formulaire en tableau, bibliothèque, lecture d'une affiche image (2 départs, 6 arrêts, prix, heures et rendez-vous justes).
+- Tests : 196 PHP verts (13 nouveaux dans `Lot24ItinerairesTest`), 7 tests du lecteur JS. Les tests Pest des lots 15, 17 et 19 ont été rejoués (convertis temporairement) : verts.
+
+**Migration** : `2026_12_05_100000_create_itineraires` (ajouts seulement). Retour : `php artisan migrate:rollback --step=1`. Pour mettre les départs déjà créés dans la bibliothèque : `php artisan itineraires:remplir` (une fois ; sans doublon si relancée).
+

@@ -12,6 +12,9 @@ class ManageDeparts extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Ajouter un départ')];
+        return [
+            CreateAction::make()->label('Ajouter un départ')->modalWidth('7xl')
+                ->after(fn (\App\Models\Depart $record) => DepartResource::apresEnregistrement($record)),
+        ];
     }
 }

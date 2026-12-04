@@ -11,6 +11,7 @@ use BackedEnum;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
@@ -40,7 +41,7 @@ class DepartResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components(static::champs());
+        return $schema->components(static::champs())->columns(3);
     }
 
     /**
@@ -83,6 +84,24 @@ class DepartResource extends Resource
                         $set($c, $j && $h ? substr((string) $j, 0, 10).' '.substr((string) $h, 0, 5).':00' : null);
                     }
                 })] : []),
+            Select::make('itineraire_source')->label('Partir d’un itinéraire enregistré')
+                ->placeholder('Choisir dans la bibliothèque (facultatif)')
+                ->options(fn () => \App\Models\Itineraire::actifs()->with('arrets')->orderByDesc('dernier_usage_at')->orderBy('nom')->get()
+                    ->mapWithKeys(fn (\App\Models\Itineraire $i) => [$i->id => $i->libelle()]))
+                ->searchable()
+                ->dehydrated(false)
+                ->visible(fn (string $operation) => $operation === 'create')
+                ->live()
+                ->afterStateUpdated(function ($state, Get $get, Set $set) {
+                    $i = \App\Models\Itineraire::find($state);
+                    if (! $i) {
+                        return;
+                    }
+                    $set('commune_depart', $i->commune_depart);
+                    $set('tarifs', \App\Actions\Itineraires\CreerDepartDepuisItineraire::lignesFormulaire($i, $get('depart_at_heure')));
+                })
+                ->helperText('Arrêts, prix et points de rendez-vous sont repris : modifiez ce qui change. Un trajet modifié est enregistré comme nouvel itinéraire, l’ancien reste disponible.')
+                ->columnSpanFull(),
             TextInput::make('commune_depart')->label('Nom du départ (commune de départ)')->maxLength(80)
                 ->datalist(fn () => Zone::query()->where('actif', true)->orderBy('nom')->pluck('nom')->all())
                 ->placeholder('ex. Yopougon')
@@ -126,42 +145,46 @@ class DepartResource extends Resource
             Repeater::make('tarifs')
                 ->relationship()
                 ->label('Itinéraire : arrêts dans l’ordre de passage')
-                ->helperText('Glissez les arrêts pour les ordonner. Cochez « Point principal » pour le rassemblement principal.')
+                ->helperText('Une ligne par arrêt, dans l’ordre de passage (flèches pour réordonner). Arrêt introuvable : « + » pour le créer avec son prix. ★ = point de rassemblement principal.')
                 ->orderColumn('ordre')
                 ->reorderableWithButtons()
-                ->collapsible()
-                ->itemLabel(fn (array $state): ?string => ($state['principal'] ?? false ? '★ ' : '')
-                    .(Zone::find($state['zone_id'] ?? null)?->nom ?? 'Nouvel arrêt')
-                    .(! empty($state['heure_ramassage']) ? ' · '.substr((string) $state['heure_ramassage'], 0, 5) : ''))
+                ->compact()
+                ->table([
+                    TableColumn::make('Arrêt / quartier')->markAsRequired()->width('24%'),
+                    TableColumn::make('Prix')->markAsRequired()->width('15%'),
+                    TableColumn::make('Heure')->width('11%'),
+                    TableColumn::make('Point de rendez-vous')->width('20%'),
+                    TableColumn::make('Position GPS')->width('17%'),
+                    TableColumn::make('★')->width('5%'),
+                    TableColumn::make('Actif')->width('5%'),
+                ])
                 ->addActionLabel('Ajouter un arrêt')
                 ->minItems(1)
                 ->schema([
-                    Select::make('zone_id')->label('Arrêt / quartier')->options(fn () => Zone::query()->where('actif', true)->orderBy('ordre')->orderBy('nom')->pluck('nom', 'id'))
+                    Select::make('zone_id')->hiddenLabel()->options(fn () => Zone::query()->where('actif', true)->orderBy('ordre')->orderBy('nom')->pluck('nom', 'id'))
                         ->searchable()
                         ->required()
                         ->createOptionForm([
                             TextInput::make('nom')->label('Nom du quartier / arrêt')->required()->maxLength(80),
-                            TextInput::make('prix_defaut')->label('Prix par défaut')->numeric()->minValue(0)->suffix('FCFA'),
+                            TextInput::make('prix_defaut')->label('Prix')->numeric()->minValue(0)->suffix('FCFA')
+                                ->helperText('Repris sur cette ligne et proposé ensuite pour cet arrêt.'),
                         ])
-                        ->createOptionUsing(fn (array $data): int => Zone::create([
-                            'nom' => $data['nom'],
-                            'prix_defaut' => (int) ($data['prix_defaut'] ?? 0),
-                            'ordre' => (int) Zone::max('ordre') + 1,
-                            'actif' => true,
-                        ])->getKey())
-                        ->helperText('Introuvable dans la liste ? Utilisez le bouton + pour créer le quartier.')
+                        ->createOptionModalHeading('Nouvel arrêt')
+                        ->createOptionUsing(fn (array $data): int => Zone::firstOrCreate(
+                            ['nom' => \Illuminate\Support\Str::squish($data['nom'])],
+                            ['prix_defaut' => (int) ($data['prix_defaut'] ?? 0), 'ordre' => (int) Zone::max('ordre') + 1, 'actif' => true],
+                        )->getKey())
                         ->live()
-                        ->afterStateUpdated(function ($state, Set $set) {
+                        ->afterStateUpdated(function ($state, Get $get, Set $set) {
                             $zone = Zone::find($state);
-                            if ($zone?->prix_defaut) {
+                            if ($zone?->prix_defaut && ! $get('prix')) {
                                 $set('prix', $zone->prix_defaut);
                             }
                         })
                         ->distinct()
                         ->disableOptionsWhenSelectedInSiblingRepeaterItems(),
-                    AideFrais::sur(TextInput::make('prix')->numeric()->minValue(0)->suffix('FCFA')->required()),
-                    TextInput::make('point_rdv')->label('Point de rendez-vous'),
-                    TimePicker::make('heure_ramassage')->label('Heure de passage estimée')->seconds(false)
+                    AideFrais::sur(TextInput::make('prix')->hiddenLabel()->numeric()->minValue(0)->suffix('F')->required(), compact: true),
+                    TimePicker::make('heure_ramassage')->hiddenLabel()->seconds(false)
                         // Nouvel arrêt : 10 minutes après le dernier arrêt, ou l'heure du départ pour le premier.
                         ->default(function (Get $get) {
                             $heures = collect($get('../../tarifs') ?? [])->pluck('heure_ramassage')->filter()->map(fn ($h) => substr((string) $h, 0, 5))->sort()->values();
@@ -171,15 +194,58 @@ class DepartResource extends Resource
 
                             return $get('../../depart_at_heure') ?: null;
                         }),
-                    TextInput::make('lat')->label('Latitude du point')->numeric()->minValue(-90)->maxValue(90)
-                        ->helperText('Facultatif, pour le suivi sur carte. Google Maps : clic droit sur le point → copier les coordonnées.'),
-                    TextInput::make('lng')->label('Longitude du point')->numeric()->minValue(-180)->maxValue(180),
-                    Toggle::make('principal')->label('Point principal'),
-                    Toggle::make('actif')->label('Actif')->default(true),
+                    TextInput::make('point_rdv')->hiddenLabel()->maxLength(120)->placeholder('ex. devant le zoo'),
+                    TextInput::make('gps')->hiddenLabel()->dehydrated(false)->placeholder('5.3456, -4.0123')
+                        ->extraInputAttributes(['title' => 'Google Maps : clic droit sur le point, puis cliquez sur les coordonnées pour les copier, et collez-les ici.'])
+                        ->afterStateHydrated(fn ($component, Get $get) => $component->state(
+                            $get('lat') !== null && $get('lat') !== '' && $get('lng') !== null && $get('lng') !== '' ? self::formatGps($get('lat'), $get('lng')) : null))
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function ($state, Set $set) {
+                            $p = self::lireGps($state);
+                            $set('lat', $p[0] ?? null);
+                            $set('lng', $p[1] ?? null);
+                        })
+                        ->rules([fn () => function (string $attribute, $value, $fail) {
+                            if (filled($value) && ! self::lireGps($value)) {
+                                $fail('Position non comprise : collez « latitude, longitude » (ex. 5.3456, -4.0123).');
+                            }
+                        }]),
+                    Toggle::make('principal')->hiddenLabel(),
+                    Toggle::make('actif')->hiddenLabel()->default(true),
+                    \Filament\Forms\Components\Hidden::make('lat'),
+                    \Filament\Forms\Components\Hidden::make('lng'),
                 ])
-                ->columns(2)
+                ->columnSpanFull()
                 ->required(),
         ];
+    }
+
+    /** « 5.3456, -4.0123 », un lien Google Maps (…@5.3456,-4.0123…) ou deux nombres : [lat, lng] ou null. */
+    public static function lireGps(?string $texte): ?array
+    {
+        if (blank($texte)) {
+            return null;
+        }
+        if (! preg_match('/(-?\d{1,2}(?:[.,]\d+)?)\s*[,; ]\s*(-?\d{1,3}(?:[.,]\d+)?)/', str_replace(['@', '°'], ' ', (string) $texte), $m)) {
+            return null;
+        }
+        $lat = (float) str_replace(',', '.', $m[1]);
+        $lng = (float) str_replace(',', '.', $m[2]);
+
+        return abs($lat) <= 90 && abs($lng) <= 180 ? [round($lat, 7), round($lng, 7)] : null;
+    }
+
+    public static function formatGps($lat, $lng): string
+    {
+        $f = fn ($v) => rtrim(rtrim(number_format((float) $v, 7, '.', ''), '0'), '.');
+
+        return $f($lat).', '.$f($lng);
+    }
+
+    /** Après chaque création ou modification d'un départ : son trajet rejoint la bibliothèque d'itinéraires. */
+    public static function apresEnregistrement(Depart $depart): void
+    {
+        app(\App\Actions\Itineraires\MemoriserItineraire::class)->depuisDepart($depart);
     }
 
     public static function table(Table $table): Table
@@ -204,7 +270,7 @@ class DepartResource extends Resource
             ->recordActions([
                 \Filament\Actions\Action::make('liste')->label('Liste des passagers')->icon('heroicon-o-printer')->color('gray')
                     ->url(fn ($record) => route('departs.liste', $record), shouldOpenInNewTab: true),
-                EditAction::make(),
+                EditAction::make()->modalWidth('7xl')->after(fn (Depart $record) => self::apresEnregistrement($record)),
             ]);
     }
 

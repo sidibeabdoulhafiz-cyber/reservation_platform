@@ -22,7 +22,7 @@ class DepartsRelationManager extends RelationManager
 
     public function form(Schema $schema): Schema
     {
-        return $schema->components(DepartResource::champs(avecEvenement: false))->columns(2);
+        return $schema->components(DepartResource::champs(avecEvenement: false))->columns(3);
     }
 
     public function table(Table $table): Table
@@ -30,9 +30,11 @@ class DepartsRelationManager extends RelationManager
         return $table
             ->defaultSort('depart_at')
             ->emptyStateHeading('Aucun départ pour le moment')
-            ->emptyStateDescription('Ajoutez un départ : véhicule, horaires aller/retour et arrêts dans l’ordre de passage.')
+            ->emptyStateDescription('Trois façons d’ajouter les départs : reprendre des itinéraires déjà enregistrés, importer une image / un PDF / un texte, ou créer un départ à la main.')
+            ->emptyStateIcon('heroicon-o-map')
             ->columns([
-                TextColumn::make('commune_depart')->label('Départ')->state(fn (Depart $record) => $record->nom)->weight('bold'),
+                TextColumn::make('commune_depart')->label('Départ')->state(fn (Depart $record) => $record->nom)->weight('bold')
+                    ->description(fn (Depart $record) => $record->itineraire?->nom),
                 TextColumn::make('depart_at')->label('Aller')->dateTime('d/m/Y H:i'),
                 TextColumn::make('retour_at')->label('Retour')->dateTime('d/m/Y H:i')->placeholder('—'),
                 TextColumn::make('vehicule.nom')->label('Véhicule')->placeholder('—'),
@@ -45,10 +47,13 @@ class DepartsRelationManager extends RelationManager
                     }),
             ])
             ->headerActions([
-                CreateAction::make()->label('Ajouter un départ')->modalWidth('5xl'),
+                \App\Filament\Support\AjoutDepuisBibliotheque::action(fn () => $this->getOwnerRecord()),
+                \App\Filament\Support\ImportDocument::action($this->getOwnerRecord(), dansOnglet: true),
+                CreateAction::make()->label('Créer à la main')->modalWidth('7xl')->color('gray')
+                    ->after(fn (Depart $record) => DepartResource::apresEnregistrement($record)),
             ])
             ->recordActions([
-                EditAction::make()->modalWidth('5xl'),
+                EditAction::make()->modalWidth('7xl')->after(fn (Depart $record) => DepartResource::apresEnregistrement($record)),
                 DeleteAction::make()->visible(fn (Depart $record) => $record->places_reservees === 0),
             ]);
     }
