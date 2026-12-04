@@ -59,6 +59,7 @@ Quand vous modifiez l'heure d'un départ ou le point/heure de ramassage d'un arr
 ## Paiement en ligne SasPay
 1. Dans le tableau de bord SasPay, récupérez la clé secrète et le secret des notifications. Déclarez l'adresse de notification : `https://cotatrans.com/webhooks/saspay`.
 2. Dans le `.env` du serveur (jamais ailleurs) : `SASPAY_SECRET_KEY=sk_test_...` (commencez par la clé de test), `SASPAY_WEBHOOK_SECRET=...`, puis `php artisan config:clear`.
+   Pour vérifier le serveur : ouvrez `https://cotatrans.com/webhooks/saspay` dans un navigateur. Vous devez voir « cle_saspay : présente » et « secret_notifications : présent ».
 3. Faites un essai complet avec la clé de test, puis remplacez-la par la clé `sk_live_...`.
 4. **En cas de problème avec SasPay** : Réglages → Mode de paiement → **Wave manuel**. Les clients reviennent au lien Wave + reçu, immédiatement.
 5. Frais : `SASPAY_MODE_FRAIS=DEDUCTED` (par défaut) = le client paie exactement le prix affiché, les frais sont retirés de votre part. SasPay n'en tient compte que si l'option « ALLOW_CLIENT_OVERRIDE » est active sur votre compte : sinon, choisissez « frais déduits » directement dans le tableau de bord SasPay.

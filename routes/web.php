@@ -121,13 +121,29 @@ if (! app()->environment('production')) {
 require __DIR__.'/auth.php';
 
 // Notifications de paiement SasPay (signées) : à déclarer dans le tableau de bord SasPay : https://cotatrans.com/webhooks/saspay
+// Ouverte dans un navigateur (GET), l'adresse affiche un état simple : route en place, clé et secret présents ou non (jamais leur valeur).
+Route::get('/webhooks/saspay', fn () => response()->json([
+    'ok' => true,
+    'service' => 'Notifications SasPay CotaTrans',
+    'cle_saspay' => \App\Services\SasPay::estConfigure() ? 'présente' : 'absente',
+    'secret_notifications' => filled(config('cotatrans.saspay.secret_webhook')) ? 'présent' : 'absent',
+]))->middleware('throttle:30,1');
+
+// Une notification n'est JAMAIS crue sur parole : seule la signature valide déclenche une action, et cette action
+// consiste à redemander le statut à SasPay. Une notification non signée (essai de SasPay à l'enregistrement, secret
+// pas encore réglé) reçoit une réponse 200 pour que l'adresse puisse être enregistrée, mais n'entraîne rien.
 Route::post('/webhooks/saspay', function (\Illuminate\Http\Request $request, \App\Services\SasPay $saspay) {
     $corps = $request->getContent();
-    if (! \App\Services\SasPay::signatureValide($corps, $request->header('X-Webhook-Signature'), $request->header('X-Webhook-Timestamp'))) {
-        return response()->json(['ok' => false], 401);
-    }
     $evenement = json_decode($corps, true) ?: [];
+    if (! \App\Services\SasPay::signatureValide($corps, $request->header('X-Webhook-Signature'), $request->header('X-Webhook-Timestamp'))) {
+        \Illuminate\Support\Facades\Log::warning('SasPay : notification non signée ou signature invalide, ignorée', [
+            'evenement' => is_string($evenement['event'] ?? null) ? mb_substr($evenement['event'], 0, 60) : null,
+            'secret_configure' => filled(config('cotatrans.saspay.secret_webhook')),
+        ]);
+
+        return response()->json(['ok' => true, 'traite' => false]);
+    }
     app()->terminating(fn () => $saspay->traiterNotification($evenement));
 
-    return response()->json(['ok' => true]);
+    return response()->json(['ok' => true, 'traite' => true]);
 })->middleware('throttle:120,1')->name('webhooks.saspay');

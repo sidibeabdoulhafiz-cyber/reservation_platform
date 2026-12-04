@@ -265,3 +265,10 @@ Notifications Web Push (bibliothèque non installable ici), paiement SasPay (cl�
 2. Tableau de bord SasPay : adresse de notification `https://cotatrans.com/webhooks/saspay` ; mode de frais « déduits ».
 3. Un essai avec une clé `sk_test_…` (numéro de test finissant par 0 = succès), puis la clé `sk_live_…`.
 
+## Lot 22 — Adresse des notifications SasPay enregistrable (5 décembre 2026)
+
+- Problème : SasPay refusait d'enregistrer `https://cotatrans.com/webhooks/saspay` (« l'endpoint ne répond pas correctement »). L'adresse répondait 401 à toute notification non signée par un secret connu du serveur, et 405 à une simple ouverture : un essai de SasPay au moment de l'enregistrement échouait donc tant que le secret n'était pas déjà dans le `.env`.
+- Correction : une notification non signée (ou mal signée, ou trop vieille) reçoit maintenant 200 `{"traite": false}` et n'entraîne **aucune action** (seulement une ligne dans le journal). Seule une signature valide déclenche quelque chose, et ce quelque chose consiste toujours à redemander le statut à SasPay : rien n'est jamais cru sur parole.
+- Ouverte dans un navigateur, l'adresse affiche un état simple : clé SasPay présente/absente, secret des notifications présent/absent (jamais leur valeur).
+- Tests : SasPay 9/9 (2 réécrits/ajoutés).
+

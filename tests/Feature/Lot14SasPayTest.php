@@ -112,21 +112,35 @@ class Lot14SasPayTest extends TestCase
         $this->assertSame('expiree', $r->fresh()->statut->value);
     }
 
-    public function test_webhook_signature_obligatoire(): void
+    public function test_webhook_signature_obligatoire_pour_agir(): void
     {
-        config(['cotatrans.saspay.secret_webhook' => 'whsec_fake']);
-        $corps = json_encode(['event' => 'webhook.test']);
+        $r = $this->reservation();
+        $r->forceFill(['saspay_session_id' => 'cs_1', 'checkout_url' => 'https://pay.saspay.test/cs_1'])->save();
+        $this->fakePaye();
+        $corps = json_encode(['event' => 'transaction.success', 'data' => ['status' => 'SUCCESS']]);
         $ts = (string) time();
+        $envoyer = fn (array $entetes) => $this->call('POST', '/webhooks/saspay', [], [], [], ['CONTENT_TYPE' => 'application/json'] + $entetes, $corps);
 
-        $this->call('POST', '/webhooks/saspay', [], [], [], ['CONTENT_TYPE' => 'application/json'], $corps)->assertStatus(401);
-        $this->call('POST', '/webhooks/saspay', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_WEBHOOK_SIGNATURE' => 'faux', 'HTTP_X_WEBHOOK_TIMESTAMP' => $ts], $corps)->assertStatus(401);
-
-        $sig = hash_hmac('sha256', $ts.'.'.$corps, 'whsec_fake');
-        $this->call('POST', '/webhooks/saspay', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_WEBHOOK_SIGNATURE' => $sig, 'HTTP_X_WEBHOOK_TIMESTAMP' => $ts], $corps)->assertOk();
-
+        // Sans signature, mauvaise signature, horodatage trop vieux : réponse 200 (l'adresse reste enregistrable) mais AUCUNE action.
+        $envoyer([])->assertOk()->assertJson(['traite' => false]);
+        $envoyer(['HTTP_X_WEBHOOK_SIGNATURE' => 'faux', 'HTTP_X_WEBHOOK_TIMESTAMP' => $ts])->assertOk()->assertJson(['traite' => false]);
         $vieux = (string) (time() - 3600);
-        $sigVieille = hash_hmac('sha256', $vieux.'.'.$corps, 'whsec_fake');
-        $this->call('POST', '/webhooks/saspay', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_WEBHOOK_SIGNATURE' => $sigVieille, 'HTTP_X_WEBHOOK_TIMESTAMP' => $vieux], $corps)->assertStatus(401);
+        $envoyer(['HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $vieux.'.'.$corps, 'whsec_fake'), 'HTTP_X_WEBHOOK_TIMESTAMP' => $vieux])->assertJson(['traite' => false]);
+        Http::assertNothingSent();
+        $this->assertSame('a_payer', $r->fresh()->statut->value);
+
+        // Signature valide : le statut est redemandé à SasPay, puis la réservation est payée.
+        $envoyer(['HTTP_X_WEBHOOK_SIGNATURE' => hash_hmac('sha256', $ts.'.'.$corps, 'whsec_fake'), 'HTTP_X_WEBHOOK_TIMESTAMP' => $ts])->assertOk()->assertJson(['traite' => true]);
+        Http::assertSent(fn ($req) => str_contains($req->url(), '/checkout-sessions/cs_1/status/'));
+        $this->assertSame('payee', $r->fresh()->statut->value);
+    }
+
+    public function test_adresse_du_webhook_ouverte_dans_un_navigateur(): void
+    {
+        config(['cotatrans.saspay.cle' => null, 'cotatrans.saspay.secret_webhook' => 'whsec_fake']);
+        $this->get('/webhooks/saspay')->assertOk()
+            ->assertJson(['ok' => true, 'cle_saspay' => 'absente', 'secret_notifications' => 'présent'])
+            ->assertDontSee('whsec_fake');
     }
 
     public function test_page_de_paiement_bascule_entre_saspay_et_wave(): void
