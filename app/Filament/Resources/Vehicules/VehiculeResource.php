@@ -37,7 +37,7 @@ class VehiculeResource extends Resource
             TextInput::make('nom')->required()->maxLength(100),
             TextInput::make('immatriculation')->unique(ignoreRecord: true),
             TextInput::make('marque_modele')->label('Marque et modèle')->maxLength(80),
-            \Filament\Forms\Components\Select::make('conducteur_id')->label('Chauffeur attitré')->relationship('conducteur', 'name', fn ($q) => $q->where('role', 'conducteur'))->searchable()->preload()
+            \Filament\Forms\Components\Select::make('conducteur_id')->label('Chauffeur attitré')->relationship('conducteur', 'name', fn ($query) => $query->where('role', 'conducteur'))->searchable()->preload()
                 ->helperText('Ce chauffeur peut modifier lui-même ce véhicule depuis son espace.'),
             \Filament\Forms\Components\Select::make('categorie_vip_id')->label('Catégorie de transport privé (facultatif)')
                 ->relationship('categorieVip', 'nom')->placeholder('Pas proposé en transport privé')
@@ -46,19 +46,15 @@ class VehiculeResource extends Resource
             TextInput::make('chauffeur_nom')->label('Chauffeur'),
             TextInput::make('chauffeur_tel')->label('Téléphone chauffeur')->tel(),
             \Filament\Forms\Components\ColorPicker::make('couleur')->label('Couleur de carrosserie (aide les passagers à reconnaître le car)')->default('#FB7212')->regex('/^#[0-9A-Fa-f]{6}$/'),
-            \Filament\Forms\Components\FileUpload::make('modele_3d_path')->label('Modèle 3D réel (facultatif, fichier .glb)')
-                ->disk('public')->directory('vehicules-3d')->maxSize(15360)
-                ->acceptedFileTypes(['model/gltf-binary', 'application/octet-stream'])
-                ->rules([fn () => function (string $attr, $value, \Closure $fail) {
-                    // Contrôle réel du contenu : un fichier .glb commence toujours par « glTF ».
-                    if ($value instanceof \Illuminate\Http\UploadedFile) {
-                        $debut = (string) file_get_contents($value->getRealPath(), false, null, 0, 4);
-                        if ($debut !== 'glTF' || strtolower($value->getClientOriginalExtension()) !== 'glb') {
-                            $fail('Le fichier doit être un modèle 3D au format .glb.');
-                        }
-                    }
-                }])
-                ->helperText('Sans fichier, le site affiche une image 3D d’un car à la couleur choisie.'),
+            \Filament\Forms\Components\FileUpload::make('photos')->label('Photos du véhicule')
+                ->multiple()->reorderable()->appendFiles()->maxFiles(6)
+                ->image()->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(10240)
+                ->imageEditor()->imageEditorAspectRatioOptions([null, '16:10', '4:3', '1:1'])
+                ->disk('public')->directory('vehicules')->visibility('public')
+                ->panelLayout('grid')->columnSpanFull()
+                // Chaque photo est redressée, réduite (1 800 px max) et ré-encodée en JPEG : plus légère, sans position GPS ni données cachées.
+                ->saveUploadedFileUsing(fn (\Illuminate\Http\UploadedFile $file) => \App\Support\ImagePropre::stocker($file, 'vehicules', 'public', 'photos'))
+                ->helperText('De vraies photos du véhicule : JPG, PNG ou WebP, 10 Mo max chacune, jusqu’à 6. La première est la photo principale montrée aux passagers ; glissez les photos pour changer l’ordre. Sans photo, le site affiche une image 3D du car à la couleur choisie.'),
             \Filament\Forms\Components\Textarea::make('description')->label('Description (confort, climatisation…)')->rows(2)->maxLength(300),
             Toggle::make('actif')->default(true),
         ]);
@@ -68,6 +64,8 @@ class VehiculeResource extends Resource
     {
         return $table
             ->columns([
+                \Filament\Tables\Columns\ImageColumn::make('photo')->label('')->state(fn (\App\Models\Vehicule $record) => $record->photoUrl())
+                    ->imageHeight(44)->imageWidth(70)->extraImgAttributes(['style' => 'object-fit:cover;border-radius:8px']),
                 TextColumn::make('nom')->searchable()->sortable(),
                 TextColumn::make('immatriculation'),
                 \Filament\Tables\Columns\ColorColumn::make('couleur')->label('Couleur'),

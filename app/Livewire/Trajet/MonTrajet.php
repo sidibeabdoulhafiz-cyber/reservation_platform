@@ -93,6 +93,7 @@ class MonTrajet extends Component
                 'plaque' => $v?->immatriculation,
                 'chauffeur' => $d->conducteur?->name ?? $v?->chauffeur_nom,
                 'photo' => $d->conducteur?->photoUrl(),
+                'photoVehicule' => $v?->photoUrl(),
                 'marque' => $v?->marque_modele,
                 'tel' => $tel,
                 'telQui' => $telQui,

@@ -70,9 +70,15 @@
                     </label>
                 </div>
 
-                <div class="seg" role="tablist" aria-label="Aller simple ou aller-retour">
-                    <button type="button" role="tab" class="{{ $aller_retour ? 'on' : '' }}" wire:click="$set('aller_retour', true)">Aller-retour</button>
-                    <button type="button" role="tab" class="{{ ! $aller_retour ? 'on' : '' }}" wire:click="$set('aller_retour', false)">Aller simple</button>
+                <div class="vip-seg" role="group" aria-label="Formule du trajet">
+                    <button type="button" @class(['on' => $aller_retour]) aria-pressed="{{ $aller_retour ? 'true' : 'false' }}" wire:click="$set('aller_retour', true)">
+                        <x-ico name="repeat" size="20" />
+                        <span><b>Aller-retour</b><small>On vous ramène après</small></span>
+                    </button>
+                    <button type="button" @class(['on' => ! $aller_retour]) aria-pressed="{{ ! $aller_retour ? 'true' : 'false' }}" wire:click="$set('aller_retour', false)">
+                        <x-ico name="arrow-right" size="20" />
+                        <span><b>Aller simple</b><small>Juste le trajet aller</small></span>
+                    </button>
                 </div>
                 @if ($aller_retour)
                     <div class="grid2">
@@ -195,7 +201,19 @@
         .vip-cat .vip-cat-prix { color: var(--fg); font-weight: 600; }
         .vip-cat.on { border-color: var(--accent-dark); box-shadow: 0 0 0 3px rgba(212,162,76,.25); }
         .vip-cat.petit { opacity: .55; }
-        .vip-page .seg { margin: 6px 0 14px; }
+        .vip-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 14px; padding: 5px; background: var(--brand-soft); border-radius: 16px; }
+        .vip-seg button { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px; border: 2px solid transparent; border-radius: 12px; background: transparent; color: var(--brand); font: inherit; text-align: left; cursor: pointer; transition: background .15s ease, color .15s ease, box-shadow .15s ease; }
+        .vip-seg button span { display: grid; min-width: 0; line-height: 1.2; }
+        .vip-seg button b { font-size: 15px; }
+        .vip-seg button small { font-size: 12.5px; color: var(--muted); }
+        .vip-seg button .ico { flex: none; }
+        .vip-seg button:hover { background: rgba(255,255,255,.7); }
+        .vip-seg button.on { background: var(--brand); color: #fff; box-shadow: 0 6px 14px rgba(12,65,115,.25); }
+        .vip-seg button.on small { color: rgba(255,255,255,.8); }
+        .vip-seg button.on .ico { color: var(--accent); }
+        .vip-seg button:focus-visible { outline: none; border-color: var(--accent); }
+        @media (max-width: 420px) { .vip-seg button small { display: none; } .vip-seg button { min-height: 50px; gap: 8px; } }
+        @media (prefers-reduced-motion: reduce) { .vip-seg button { transition: none; } }
         .vip-page .qty-row { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
         .vip-recap h3 { margin: 0 0 12px; color: var(--brand); }
         .vip-lignes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

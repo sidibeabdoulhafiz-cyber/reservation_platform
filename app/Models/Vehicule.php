@@ -9,7 +9,7 @@ class Vehicule extends Model
 {
     protected $fillable = [
         'nom', 'immatriculation', 'capacite', 'chauffeur_nom', 'chauffeur_tel', 'actif',
-        'categorie', 'couleur', 'modele_3d_path', 'description', 'conducteur_id', 'marque_modele', 'categorie_vip_id',
+        'categorie', 'couleur', 'modele_3d_path', 'description', 'conducteur_id', 'marque_modele', 'categorie_vip_id', 'photos',
     ];
 
     protected function casts(): array
@@ -17,6 +17,7 @@ class Vehicule extends Model
         return [
             'capacite' => 'integer',
             'actif' => 'boolean',
+            'photos' => 'array',
         ];
     }
 
@@ -56,6 +57,21 @@ class Vehicule extends Model
         }
 
         return $meilleur;
+    }
+
+    /** Adresse de la photo principale (la première), ou null s'il n'y a pas de photo. */
+    public function photoUrl(): ?string
+    {
+        $premiere = collect($this->photos ?? [])->filter()->first();
+
+        return $premiere ? \Illuminate\Support\Facades\Storage::disk('public')->url($premiere) : null;
+    }
+
+    /** @return array<int, string> adresses de toutes les photos, dans l'ordre choisi */
+    public function photosUrls(): array
+    {
+        return collect($this->photos ?? [])->filter()
+            ->map(fn (string $p) => \Illuminate\Support\Facades\Storage::disk('public')->url($p))->values()->all();
     }
 
     public function modele3dUrl(): ?string

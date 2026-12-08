@@ -20,8 +20,12 @@ final class ImagePropre
         $source = @imagecreatefromstring((string) file_get_contents($fichier->getRealPath()));
 
         if (! $source) {
-            throw ValidationException::withMessages([$champ => 'Image illisible. Envoyez une capture d’écran au format JPG ou PNG.']);
+            throw ValidationException::withMessages([$champ => $champ === 'capture'
+                ? 'Image illisible. Envoyez une capture d’écran au format JPG ou PNG.'
+                : 'Image illisible. Envoyez une photo au format JPG, PNG ou WebP.']);
         }
+
+        $source = self::redresser($source, $fichier->getRealPath());
 
         $l = imagesx($source);
         $h = imagesy($source);
@@ -39,5 +43,18 @@ final class ImagePropre
         Storage::disk($disque)->put($chemin, $jpeg);
 
         return $chemin;
+    }
+
+    /** Une photo de téléphone est souvent enregistrée couchée avec une consigne de rotation : on l'applique avant d'effacer les métadonnées. */
+    private static function redresser(\GdImage $image, string $chemin): \GdImage
+    {
+        if (! function_exists('exif_read_data')) {
+            return $image;
+        }
+        $angle = match ((int) (@exif_read_data($chemin)['Orientation'] ?? 1)) {
+            3 => 180, 6 => -90, 8 => 90, default => 0,
+        };
+
+        return $angle !== 0 ? (imagerotate($image, $angle, 0) ?: $image) : $image;
     }
 }

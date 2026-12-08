@@ -87,7 +87,9 @@
             <details class="mt-aide">
                 <summary>Reconnaître mon car</summary>
                 <div class="mt-aide-in">
-                    @if ($data['vehicule']['existe'])
+                    @if ($data['vehicule']['photoVehicule'])
+                        <img src="{{ $data['vehicule']['photoVehicule'] }}" class="mt-photo-veh" alt="Photo de votre car" width="110" height="68" loading="lazy">
+                    @elseif ($data['vehicule']['existe'])
                         <img data-vehicule-img data-couleur="{{ $data['vehicule']['couleur'] }}" wire:key="veh-{{ $data['vehicule']['couleur'] }}" alt="" width="110" height="68">
                     @endif
                     <p>Car <b>{{ mb_strtolower($data['vehicule']['couleurNom'] ?? '') }}</b>{{ $data['vehicule']['marque'] ? ', '.$data['vehicule']['marque'] : '' }}@if ($data['vehicule']['plaque']), plaque <b>{{ $data['vehicule']['plaque'] }}</b>@endif.
@@ -147,6 +149,7 @@
         .mt-aide summary { font-weight: 600; font-size: 14.5px; cursor: pointer; color: var(--brand); }
         .mt-aide-in { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 14px; color: var(--muted); }
         .mt-aide-in img { width: 110px; height: 68px; object-fit: contain; flex: none; }
+        .mt-aide-in img.mt-photo-veh { object-fit: cover; border-radius: 10px; }
         .mt-aide-in p { margin: 0; }
         /* Panneau sombre façon application */
         .mt-sheet { background: var(--brand); color: #fff; box-shadow: 0 -10px 30px rgba(12, 65, 115, .3); }
