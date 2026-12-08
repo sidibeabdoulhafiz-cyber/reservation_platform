@@ -133,6 +133,53 @@ class Promotion extends Model
         return Str::lower(Str::ascii(trim((string) $texte)));
     }
 
+    /**
+     * Promotions à annoncer sur l'accueil : en cours, ou publiées et qui commencent dans les 7 jours.
+     * Pour chacune, les événements publics à venir qu'elle touche et leur meilleur prix (avant / après).
+     *
+     * @return \Illuminate\Support\Collection<int, array{promotion: self, en_cours: bool, evenements: \Illuminate\Support\Collection}>
+     */
+    public static function aAnnoncer(int $max = 2): \Illuminate\Support\Collection
+    {
+        $promos = static::query()->where('etat', 'publiee')->where('fin_at', '>', now())
+            ->where('debut_at', '<=', now()->addDays(7))
+            ->orderByRaw('CASE WHEN debut_at <= ? THEN 0 ELSE 1 END', [now()])
+            ->orderByDesc('priorite')->orderBy('debut_at')->get();
+        if ($promos->isEmpty()) {
+            return collect();
+        }
+
+        $evenements = Evenement::visibles()
+            ->where(fn ($w) => $w->whereNull('fin_at')->where('debut_at', '>=', now()->subHours(6))->orWhere('fin_at', '>=', now()))
+            ->with(['departs' => fn ($d) => $d->ouverts()->where('depart_at', '>', now())
+                ->with(['itineraire', 'tarifs' => fn ($t) => $t->where('actif', true)])])
+            ->ordreSite()->get();
+
+        return $promos->map(function (self $promo) use ($evenements) {
+            $touches = $evenements->map(function (Evenement $e) use ($promo) {
+                $meilleur = null;
+                foreach ($e->departs as $d) {
+                    foreach ($d->tarifs as $t) {
+                        if ((int) $t->prix > 0 && $promo->cible($t, $d)) {
+                            $apres = $promo->appliquer((int) $t->prix);
+                            if ($apres < (int) $t->prix && ($meilleur === null || $apres < $meilleur['apres'])) {
+                                $meilleur = ['avant' => (int) $t->prix, 'apres' => $apres];
+                            }
+                        }
+                    }
+                }
+
+                return $meilleur ? ['evenement' => $e] + $meilleur : null;
+            })->filter()->values();
+
+            return $touches->isEmpty() ? null : [
+                'promotion' => $promo,
+                'en_cours' => $promo->debut_at->lte(now()),
+                'evenements' => $touches,
+            ];
+        })->filter()->take($max)->values();
+    }
+
     /** Communes connues : celles des départs et des itinéraires (pour le choix de la cible). */
     public static function communesConnues(): array
     {

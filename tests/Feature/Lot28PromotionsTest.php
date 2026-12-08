@@ -173,6 +173,14 @@ class Lot28PromotionsTest extends TestCase
             ->assertSee('Fêtes de fin d’année')
             ->assertSee('<s aria-label="Prix normal">3 500 F</s> 3 000 F', false);
         $this->get('/')->assertOk()->assertSee('Promo −500 F')->assertSee('3 000 FCFA');
+
+        // Récapitulatif : prix normal, remise, puis total réduit (3 500 − 500 = 3 000), jamais la remise comptée deux fois.
+        $premier = $this->abobo->tarifs()->orderBy('ordre')->first();
+        \Livewire\Livewire::test(\App\Livewire\Reservations\Create::class, ['evenement' => $this->e])
+            ->set('depart_id', $this->abobo->id)->set('zone_id', $premier->zone_id)->set('quantite', 2)
+            ->assertSee('>2 × 3 500 F</span>', false)->assertSee('>7 000 F</span>', false)
+            ->assertSee('>−1 000 F<', false)
+            ->assertSee('>6 000 FCFA<', false);
     }
 
     public function test_administration_creer_avec_apercu_et_desactiver(): void
@@ -206,5 +214,33 @@ class Lot28PromotionsTest extends TestCase
             ->fillForm(['nom' => 'X', 'valeur' => 500, 'portee' => 'commune', 'communes' => ['Abobo'], 'etat' => 'publiee',
                 'debut_at' => now()->addDays(2)->format('Y-m-d H:i'), 'fin_at' => now()->addDay()->format('Y-m-d H:i')])
             ->call('create')->assertHasFormErrors(['fin_at']);
+    }
+
+    public function test_accueil_annonce_la_promotion_en_cours_ou_a_venir(): void
+    {
+        // Rien à annoncer : brouillon, trop lointaine (> 7 jours), expirée.
+        $this->promo(['nom' => 'Brouillon', 'etat' => 'brouillon', 'itineraire_ids' => [$this->itiAbobo->id]]);
+        $this->promo(['nom' => 'Lointaine', 'itineraire_ids' => [$this->itiAbobo->id], 'debut_at' => now()->addDays(9), 'fin_at' => now()->addDays(12)]);
+        $this->promo(['nom' => 'Finie', 'itineraire_ids' => [$this->itiAbobo->id], 'debut_at' => now()->subDays(3), 'fin_at' => now()->subDay()]);
+        $this->get('/')->assertOk()->assertDontSee('data-promo-ruban', false)->assertDontSee('Brouillon')->assertDontSee('Lointaine');
+
+        // À venir dans 2 jours : annoncée, avec le prix qu'on paiera, sans être encore appliquée.
+        $bientot = $this->promo(['nom' => 'CotaDay', 'itineraire_ids' => [$this->itiAbobo->id], 'debut_at' => now()->addDays(2), 'fin_at' => now()->addDays(4)]);
+        $this->get('/')->assertOk()
+            ->assertSee('promo-ruban bientot', false)->assertSee('Promotion à venir')->assertSee('Commence dans')
+            ->assertSee('CotaDay : −500 F sur votre trajet')
+            ->assertSee('<s aria-label="Prix normal">3 500 F</s> <b>3 000 F</b>', false)
+            ->assertSee('La réduction s’applique aux réservations faites pendant cette période.');
+        $this->get('/evenements/himra')->assertDontSee('<s aria-label="Prix normal">', false);   // pas encore appliquée
+
+        // Elle commence : l'annonce passe « en cours ».
+        $bientot->update(['debut_at' => now()->subMinute()]);
+        Tarification::oublier();
+        $this->get('/')->assertOk()->assertSee('promo-ruban actif', false)->assertSee('Promotion en cours')->assertSee('Se termine dans')
+            ->assertSee('J’en profite');
+
+        // Un événement privé n'est jamais annoncé.
+        $this->e->update(['visibilite' => 'prive']);
+        $this->get('/')->assertOk()->assertDontSee('data-promo-ruban', false);
     }
 }

@@ -307,9 +307,11 @@
                     @endif
 
                     <div class="recap-lines">
-                        <div><span x-text="qte + ' × ' + fcfa($wire.prixU) + ' F'">{{ $quantite }} × {{ number_format($prix, 0, ',', ' ') }} F</span><span x-text="fcfa($wire.prixU * qte) + ' F'">{{ number_format($prix * $quantite, 0, ',', ' ') }} F</span></div>
-                        @if ($transport && $tarif?->promotionAppliquee())
-                            <div class="recap-promo"><span>{{ $tarif->promotionAppliquee()->nom }}</span><span x-text="'−' + fcfa({{ (int) $tarif->prix - $tarif->prixApplique() }} * qte) + ' F'">−{{ number_format(($tarif->prix - $tarif->prixApplique()) * $quantite, 0, ',', ' ') }} F</span></div>
+                        {{-- Avec une promotion : prix normal, puis la remise, puis le total réduit (6 000 − 1 000 = 5 000). --}}
+                        @php $remiseU = $transport && $tarif?->promotionAppliquee() ? (int) $tarif->prix - $tarif->prixApplique() : 0; @endphp
+                        <div><span x-text="qte + ' × ' + fcfa($wire.prixU + {{ $remiseU }}) + ' F'">{{ $quantite }} × {{ number_format($prix + $remiseU, 0, ',', ' ') }} F</span><span x-text="fcfa(($wire.prixU + {{ $remiseU }}) * qte) + ' F'">{{ number_format(($prix + $remiseU) * $quantite, 0, ',', ' ') }} F</span></div>
+                        @if ($remiseU > 0)
+                            <div class="recap-promo"><span>{{ $tarif->promotionAppliquee()->nom }}</span><span x-text="'−' + fcfa({{ $remiseU }} * qte) + ' F'">−{{ number_format($remiseU * $quantite, 0, ',', ' ') }} F</span></div>
                         @endif
                         <div class="recap-total"><span>Total</span><span x-text="fcfa($wire.prixU * qte) + ' FCFA'">{{ number_format($prix * $quantite, 0, ',', ' ') }} FCFA</span></div>
                     </div>

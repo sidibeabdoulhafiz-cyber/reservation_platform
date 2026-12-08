@@ -5,6 +5,26 @@
         $nb = $this->evenements->count();
     @endphp
 
+    {{-- 0. Promotion du moment : visible dès l'arrivée, avant la bannière --}}
+    @php
+        $promos = $this->promos;
+        $promoUne = $promos->first();
+        $fcfa = fn (int $v) => number_format($v, 0, ',', ' ').' F';
+        $quandPromo = function (\App\Models\Promotion $p, bool $enCours) {
+            $d = fn ($dt) => $dt->locale('fr')->translatedFormat('D j M');
+            return $enCours
+                ? 'jusqu’au '.$d($p->fin_at).' à '.$p->fin_at->format('H\hi')
+                : 'du '.$d($p->debut_at).' à '.$p->debut_at->format('H\hi').' au '.$d($p->fin_at);
+        };
+    @endphp
+    @if ($promoUne)
+        <a href="#promo" class="bleed promo-ruban {{ $promoUne['en_cours'] ? 'actif' : 'bientot' }}" data-promo-ruban>
+            <span class="pr-pastille">{{ $promoUne['en_cours'] ? 'Promo en cours' : 'Bientôt' }}</span>
+            <span class="pr-txt"><b>{{ $promoUne['promotion']->nom }} : {{ $promoUne['promotion']->libelleReduction() }}</b> sur vos trajets, {{ $quandPromo($promoUne['promotion'], $promoUne['en_cours']) }}</span>
+            <span class="pr-go">{{ $promoUne['en_cours'] ? 'J’en profite' : 'Voir' }} <x-ico name="arrow-right" size="16" /></span>
+        </a>
+    @endif
+
     {{-- 1. Bannière principale : carrousel (diapositives réglées dans l'administration) ou présentation seule --}}
     @php
         $diapos = $this->diapositives;
@@ -188,6 +208,51 @@
             @endif
         </div>
     @endif
+
+    {{-- Promotions : ce qu'elles touchent, combien on gagne, quand en profiter --}}
+    @foreach ($promos as $annonce)
+        @php
+            $p = $annonce['promotion'];
+            $actif = $annonce['en_cours'];
+            $cible = $actif ? $p->fin_at : $p->debut_at;
+        @endphp
+        <section @if ($loop->first) id="promo" @endif class="promo-spot {{ $actif ? 'actif' : 'bientot' }}" wire:key="promo-{{ $p->id }}" aria-labelledby="promo-titre-{{ $p->id }}">
+            <div class="ps-tete">
+                <span class="ps-remise" aria-hidden="true">{{ $p->libelleReduction() }}</span>
+                <div class="ps-intro">
+                    <p class="ps-kicker">{{ $actif ? 'Promotion en cours' : 'Promotion à venir' }}</p>
+                    <h2 id="promo-titre-{{ $p->id }}">{{ $p->nom }} : {{ $p->libelleReduction() }} sur votre trajet</h2>
+                    <p class="ps-quand">{{ rtrim(ucfirst($quandPromo($p, $actif)), '.') }}.
+                        {{ $actif ? 'Le prix réduit s’applique déjà quand vous réservez.' : 'La réduction s’applique aux réservations faites pendant cette période.' }}</p>
+                </div>
+                <div class="ps-compte" wire:ignore x-data="{ fin: {{ $cible->getTimestamp() * 1000 }}, j: 0, h: 0, m: 0, s: 0, tic() { let r = Math.max(0, Math.floor((this.fin - Date.now()) / 1000)); this.j = Math.floor(r / 86400); this.h = Math.floor(r % 86400 / 3600); this.m = Math.floor(r % 3600 / 60); this.s = r % 60; } }"
+                     x-init="tic(); setInterval(() => tic(), 1000)" role="timer" aria-label="{{ $actif ? 'Se termine' : 'Commence' }} le {{ $cible->locale('fr')->translatedFormat('j F à H\hi') }}">
+                    <span class="ps-compte-lib">{{ $actif ? 'Se termine dans' : 'Commence dans' }}</span>
+                    <span class="ps-compte-val" aria-hidden="true">
+                        <span><b x-text="j">{{ (int) now()->diffInDays($cible) }}</b><small>j</small></span>
+                        <span><b x-text="String(h).padStart(2, '0')">00</b><small>h</small></span>
+                        <span><b x-text="String(m).padStart(2, '0')">00</b><small>min</small></span>
+                        <span><b x-text="String(s).padStart(2, '0')">00</b><small>s</small></span>
+                    </span>
+                </div>
+            </div>
+            <ul class="ps-evts">
+                @foreach ($annonce['evenements']->take(4) as $ligne)
+                    @php $e = $ligne['evenement']; @endphp
+                    <li>
+                        <a href="{{ $e->urlPublique() }}" class="ps-evt">
+                            <span class="ps-evt-txt"><b>{{ $e->titre }}</b><small>{{ $e->dateCourte() }}{{ $e->lieu ? ' · '.$e->lieu : '' }}</small></span>
+                            <span class="ps-prix"><small>dès</small> <s aria-label="Prix normal">{{ $fcfa($ligne['avant']) }}</s> <b>{{ $fcfa($ligne['apres']) }}</b></span>
+                            <span class="ps-go">{{ $actif ? 'Réserver' : 'Voir' }} <x-ico name="arrow-right" size="16" /></span>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+            @if ($annonce['evenements']->count() > 4)
+                <p class="ps-plus">Et {{ $annonce['evenements']->count() - 4 }} autre(s) événement(s) concerné(s){{ $actif ? ' : repérez le badge '.$p->libelleReduction().' dans la liste ci-dessous' : '' }}.</p>
+            @endif
+        </section>
+    @endforeach
 
     {{-- 2 & 3. Découverte et événements disponibles --}}
     <section id="evenements" class="sec">
@@ -383,6 +448,45 @@
     </div>
 
     <style>
+        /* Ruban de promotion, tout en haut */
+        .promo-ruban { display: flex; align-items: center; gap: 10px; padding: 10px 20px; background: var(--accent); color: #fff; text-decoration: none; font-size: 14.5px; line-height: 1.35; }
+        .promo-ruban:hover .pr-go, .promo-ruban:focus-visible .pr-go { text-decoration: underline; }
+        .promo-ruban:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+        .pr-pastille { flex: none; background: #fff; color: var(--accent-dark); font: 700 11.5px var(--body); text-transform: uppercase; letter-spacing: .05em; border-radius: 99px; padding: 4px 9px; }
+        .pr-txt { flex: 1; min-width: 0; }
+        .pr-go { flex: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
+        @media (max-width: 560px) { .pr-pastille { display: none; } .promo-ruban { padding: 9px 14px; font-size: 13.5px; } }
+        @media (min-width: 1100px) { .promo-ruban { justify-content: center; } .pr-txt { flex: 0 1 auto; } }
+
+        /* Bloc de promotion, avant la liste des événements */
+        .promo-spot { margin: 22px 0 6px; border-radius: 22px; padding: 20px; color: #fff; background: linear-gradient(135deg, var(--brand-dark) 0%, var(--brand) 100%); box-shadow: 0 14px 34px rgba(12,65,115,.22); scroll-margin-top: 90px; }
+        .ps-tete { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px 16px; align-items: start; }
+        .ps-remise { display: grid; place-items: center; min-width: 86px; height: 86px; padding: 0 10px; border-radius: 20px; background: var(--accent); color: #fff; font: 800 1.45rem/1 var(--display, inherit); box-shadow: 0 8px 18px rgba(251,114,18,.4); }
+        .ps-kicker { margin: 0 0 4px; font: 700 12px var(--body); letter-spacing: .08em; text-transform: uppercase; color: #ffb37a; }
+        .ps-intro h2 { margin: 0; color: #fff; font-size: clamp(1.25rem, 3.6vw, 1.7rem); line-height: 1.2; }
+        .ps-quand { margin: 6px 0 0; color: rgba(255,255,255,.82); font-size: 14.5px; }
+        .ps-compte { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); border-radius: 16px; padding: 10px 14px; }
+        .ps-compte-lib { font-weight: 600; font-size: 14px; color: rgba(255,255,255,.86); }
+        .ps-compte-val { display: flex; gap: 8px; }
+        .ps-compte-val > span { display: grid; justify-items: center; min-width: 48px; background: #fff; color: var(--brand); border-radius: 10px; padding: 4px 6px; }
+        .ps-compte-val b { font: 800 1.2rem/1.1 var(--display, inherit); font-variant-numeric: tabular-nums; }
+        .ps-compte-val small { font-size: 11px; color: var(--muted); }
+        .ps-evts { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+        @media (min-width: 760px) { .ps-evts { grid-template-columns: 1fr 1fr; } }
+        .ps-evt { display: flex; align-items: center; gap: 10px; background: #fff; color: var(--fg); border-radius: 14px; padding: 11px 12px; text-decoration: none; transition: transform .15s ease, box-shadow .15s ease; min-height: 56px; }
+        .ps-evt:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(0,0,0,.18); }
+        .ps-evt:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+        .ps-evt-txt { flex: 1; min-width: 0; display: grid; }
+        .ps-evt-txt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ps-evt-txt small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .ps-prix { flex: none; text-align: right; line-height: 1.15; }
+        .ps-prix small { color: var(--muted); font-size: 11.5px; }
+        .ps-prix s { color: var(--muted); font-size: 12.5px; }
+        .ps-prix b { display: block; color: var(--accent-dark); font-size: 1.05rem; }
+        .ps-go { flex: none; display: inline-flex; align-items: center; gap: 2px; font: 700 13px var(--body); color: var(--brand); }
+        @media (max-width: 420px) { .ps-go { display: none; } .ps-remise { min-width: 70px; height: 70px; font-size: 1.15rem; } }
+        .ps-plus { margin: 10px 0 0; font-size: 13.5px; color: rgba(255,255,255,.82); }
+        @media (prefers-reduced-motion: reduce) { .ps-evt { transition: none; } .ps-evt:hover { transform: none; } }
         /* Recherche dans la section événements */
         /* Carrousel de l'accueil */
         .hc { position: relative; background: var(--brand-dark); color: #fff; overflow: hidden; }

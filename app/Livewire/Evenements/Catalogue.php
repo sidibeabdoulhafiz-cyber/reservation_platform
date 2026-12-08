@@ -71,6 +71,13 @@ class Catalogue extends Component
             ->get();
     }
 
+    /** Promotions en cours ou qui commencent bientôt, mises en avant dès l'arrivée sur l'accueil. */
+    #[Computed]
+    public function promos(): Collection
+    {
+        return \App\Models\Promotion::aAnnoncer();
+    }
+
     /** Diapositives du carrousel de l'accueil (vide = bannière de présentation seule). */
     #[Computed]
     public function diapositives(): Collection
