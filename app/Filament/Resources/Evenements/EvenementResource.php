@@ -122,6 +122,30 @@ class EvenementResource extends Resource
                             : 'Pas dans le carrousel. Bouton « Ajouter au carrousel » dans la liste des événements.'),
                 ])
                 ->columnSpanFull(),
+            Section::make('Visibilité')
+                ->description('Un événement privé n’apparaît nulle part sur le site (liste, recherche, carrousel, Google). Seules les personnes qui ont le lien peuvent réserver.')
+                ->columns(2)
+                ->schema([
+                    \Filament\Forms\Components\ToggleButtons::make('visibilite')->label('Visibilité')->inline()->live()
+                        ->options(['public' => 'Public', 'prive' => 'Privé (accès par lien)'])
+                        ->icons(['public' => 'heroicon-o-globe-alt', 'prive' => 'heroicon-o-lock-closed'])
+                        ->colors(['public' => 'success', 'prive' => 'warning'])
+                        ->default('public')->required()->columnSpanFull(),
+                    Placeholder::make('lien_prive')->label('Lien à transmettre à l’organisateur')
+                        ->visible(fn (Get $get) => $get('visibilite') === 'prive')
+                        ->content(fn (?Evenement $record) => static::lienPriveHtml($record))
+                        ->columnSpanFull(),
+                    Toggle::make('lien_actif')->label('Lien actif')->default(true)->inline(false)
+                        ->helperText('Désactivé : le lien affiche « page introuvable ». Les réservations déjà payées restent valables.')
+                        ->visible(fn (Get $get) => $get('visibilite') === 'prive'),
+                    DateTimePicker::make('lien_expire_at')->label('Expiration du lien (facultatif)')->seconds(false)
+                        ->helperText('Après cette date, le lien ne fonctionne plus.')
+                        ->visible(fn (Get $get) => $get('visibilite') === 'prive'),
+                    TextInput::make('code_acces')->label('Code d’accès (facultatif)')->maxLength(60)
+                        ->helperText('Protection en plus : le visiteur doit saisir ce code après avoir ouvert le lien. Majuscules et minuscules indifférentes.')
+                        ->visible(fn (Get $get) => $get('visibilite') === 'prive'),
+                ])
+                ->columnSpanFull(),
             Section::make('Publication & communauté')
                 ->columns(2)
                 ->schema([
@@ -161,6 +185,11 @@ class EvenementResource extends Resource
                 ...Dates::colonnes(),
                 TextColumn::make('categorie')->label('Catégorie')->badge()->color('gray')
                     ->formatStateUsing(fn (?string $state) => Evenement::CATEGORIES[$state] ?? '—')->toggleable(),
+                TextColumn::make('visibilite')->label('Visibilité')->badge()
+                    ->formatStateUsing(fn (?string $state) => $state === 'prive' ? 'Privé' : 'Public')
+                    ->icon(fn (?string $state) => $state === 'prive' ? 'heroicon-o-lock-closed' : 'heroicon-o-globe-alt')
+                    ->color(fn (?string $state) => $state === 'prive' ? 'warning' : 'gray')
+                    ->description(fn (Evenement $record) => $record->estPrive() ? ($record->lienValide() ? 'lien actif' : 'lien inactif') : null),
                 TextColumn::make('departs_count')->label('Départs')->counts('departs'),
                 TextColumn::make('statut')->badge()
                     ->formatStateUsing(fn (string $state) => match ($state) {
@@ -177,16 +206,25 @@ class EvenementResource extends Resource
                     }),
             ])
             ->modifyQueryUsing(fn ($query) => $query->withCount('diapositives'))
-            ->filters([Dates::filtrePeriode(), \Filament\Tables\Filters\TernaryFilter::make('a_la_une')->label('À la une')])
+            ->filters([
+                Dates::filtrePeriode(),
+                \Filament\Tables\Filters\TernaryFilter::make('a_la_une')->label('À la une'),
+                \Filament\Tables\Filters\SelectFilter::make('visibilite')->label('Visibilité')->options(['public' => 'Publics', 'prive' => 'Privés']),
+            ])
             ->recordActions([
                 Action::make('voir')->label('Voir la page')->icon('heroicon-o-arrow-top-right-on-square')
                     ->color('gray')
-                    ->url(fn (Evenement $record) => route('evenements.show', $record), shouldOpenInNewTab: true)
+                    ->url(fn (Evenement $record) => $record->urlPublique(), shouldOpenInNewTab: true)
                     ->visible(fn (Evenement $record) => $record->statut === 'publie'),
                 EditAction::make(),
                 \Filament\Actions\ActionGroup::make([
+                    Action::make('reservations')->label('Voir les réservations')->icon('heroicon-o-ticket')
+                        ->url(fn (Evenement $record) => \App\Filament\Resources\Reservations\ReservationResource::getUrl('index', ['filters' => ['evenement' => ['value' => $record->id]]])),
+                    ...static::actionsLienPrive(),
+                ])->icon('heroicon-m-key')->tooltip('Réservations et lien privé'),
+                \Filament\Actions\ActionGroup::make([
                     Action::make('carrouselAjouter')->label('Ajouter au carrousel')->icon('heroicon-o-photo')
-                        ->visible(fn (Evenement $record) => $record->statut === 'publie' && ! $record->diapositives_count)
+                        ->visible(fn (Evenement $record) => $record->statut === 'publie' && ! $record->estPrive() && ! $record->diapositives_count)
                         ->action(function (Evenement $record) {
                             \App\Filament\Resources\Diapositives\DiapositiveResource::ajouter([$record->id]);
                             \Filament\Notifications\Notification::make()->success()->title('Ajouté au carrousel de l’accueil')->send();
@@ -205,7 +243,7 @@ class EvenementResource extends Resource
                     ->deselectRecordsAfterCompletion(),
                 \Filament\Actions\BulkAction::make('carrousel')->label('Ajouter au carrousel')->icon('heroicon-o-photo')->color('gray')
                     ->action(function (\Illuminate\Database\Eloquent\Collection $records) {
-                        $n = \App\Filament\Resources\Diapositives\DiapositiveResource::ajouter($records->where('statut', 'publie')->modelKeys());
+                        $n = \App\Filament\Resources\Diapositives\DiapositiveResource::ajouter($records->where('statut', 'publie')->where('visibilite', '!=', 'prive')->modelKeys());
                         \Filament\Notifications\Notification::make()->success()->title($n.' ajouté(s) au carrousel')
                             ->body($records->where('statut', '!=', 'publie')->isNotEmpty() ? 'Les brouillons ne sont pas ajoutés : publiez-les d’abord.' : null)->send();
                     })
@@ -230,6 +268,55 @@ class EvenementResource extends Resource
         ];
     }
 
+    /** Lien privé avec bouton « Copier » (copie dans le navigateur, rien n'est envoyé au serveur). */
+    public static function lienPriveHtml(?Evenement $evt): HtmlString
+    {
+        if (! $evt?->jeton_acces) {
+            return new HtmlString('<span style="color:#6b7280">Le lien sera créé à l’enregistrement.</span>');
+        }
+        $url = $evt->urlPublique();
+        $etat = $evt->lienValide() ? '<span style="color:#12805c;font-weight:600">● Actif</span>'
+            : '<span style="color:#b91c1c;font-weight:600">● Inactif</span> <span style="color:#6b7280">('.($evt->statut !== 'publie' ? 'événement non publié' : (! $evt->lien_actif ? 'lien désactivé' : 'lien expiré')).')</span>';
+
+        return new HtmlString('<div x-data="{ copie: false }" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">'
+            .'<code style="padding:6px 10px;background:#f3f4f6;border-radius:8px;word-break:break-all">'.e($url).'</code>'
+            .'<button type="button" class="fi-btn fi-btn-size-sm fi-color-primary" style="padding:6px 12px;border-radius:8px;background:#0e2a47;color:#fff;font-weight:600" '
+            .'x-on:click="navigator.clipboard.writeText('.e(json_encode($url)).'); copie = true; setTimeout(() => copie = false, 2000)" x-text="copie ? \'Lien copié\' : \'Copier le lien\'">Copier le lien</button>'
+            .' '.$etat.'</div>');
+    }
+
+    /** Actions du lien privé, partagées par la liste et la fiche. */
+    public static function actionsLienPrive(): array
+    {
+        return [
+            Action::make('regenererLien')->label('Régénérer le lien')->icon('heroicon-o-arrow-path')->color('warning')
+                ->visible(fn (Evenement $record) => $record->estPrive())
+                ->requiresConfirmation()
+                ->modalDescription('Un nouveau lien est créé : l’ancien ne fonctionnera plus. Transmettez le nouveau à l’organisateur. Les réservations déjà faites ne changent pas.')
+                ->action(function (Evenement $record) {
+                    $record->regenererLien();
+                    \App\Support\Audit::noter('evenement.lien_regenere', 'Lien privé régénéré : '.$record->titre, $record);
+                    \Filament\Notifications\Notification::make()->success()->title('Nouveau lien créé')->body($record->urlPublique())->persistent()->send();
+                }),
+            Action::make('desactiverLien')->label('Désactiver le lien')->icon('heroicon-o-no-symbol')->color('danger')
+                ->visible(fn (Evenement $record) => $record->estPrive() && $record->lien_actif)
+                ->requiresConfirmation()
+                ->modalDescription('Plus personne ne pourra ouvrir la page ni réserver avec ce lien. Les réservations déjà payées restent valables.')
+                ->action(function (Evenement $record) {
+                    $record->update(['lien_actif' => false]);
+                    \App\Support\Audit::noter('evenement.lien_desactive', 'Lien privé désactivé : '.$record->titre, $record);
+                    \Filament\Notifications\Notification::make()->success()->title('Lien désactivé')->send();
+                }),
+            Action::make('activerLien')->label('Réactiver le lien')->icon('heroicon-o-check-circle')->color('success')
+                ->visible(fn (Evenement $record) => $record->estPrive() && ! $record->lien_actif)
+                ->action(function (Evenement $record) {
+                    $record->update(['lien_actif' => true]);
+                    \App\Support\Audit::noter('evenement.lien_active', 'Lien privé réactivé : '.$record->titre, $record);
+                    \Filament\Notifications\Notification::make()->success()->title('Lien réactivé')->send();
+                }),
+        ];
+    }
+
     /** Liste de contrôle affichée en haut de la fiche : ce qu'il reste à faire pour vendre. */
     public static function checklist(?Evenement $evt): HtmlString
     {
@@ -244,6 +331,7 @@ class EvenementResource extends Resource
             ['Un arrêt actif ou plus sur chaque départ', $departs->isNotEmpty() && $departs->every(fn ($d) => $d->tarifs_count > 0), 'Ajoutez les arrêts dans le départ.'],
             ['Un départ ouvert à la vente', $departs->contains(fn ($d) => $d->statut === 'ouvert' && $d->depart_at?->isFuture()), 'Statut « Ouvert » et date future.'],
             ['Événement publié', $evt->statut === 'publie', 'Bouton « Publier » en haut à droite.'],
+            ...($evt->estPrive() ? [['Lien privé actif', $evt->lienValide(), 'Section « Visibilité » : lien actif et non expiré.']] : []),
         ];
 
         $html = '<ul style="display:grid;gap:6px;margin:0;padding:0;list-style:none">';

@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\TypeBillet;
 use App\Models\User;
 use App\Support\Codes;
+use App\Support\Tarification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -96,16 +97,20 @@ class CreateReservation
             $quantite = (int) $choix['quantite'];
 
             if ($type === ReservationType::Transport) {
-                [$depart, $tarif] = $this->offreTransport((int) $choix['depart_id'], (int) $choix['zone_id']);
+                [$depart, $tarif] = $this->offreTransport((int) $choix['depart_id'], (int) $choix['zone_id'], isset($choix['evenement_id']) ? (int) $choix['evenement_id'] : null);
                 $this->verifierQuantite($quantite, (int) $depart->max_par_commande, 'places');
-                $prix = (int) $tarif->prix;
+                // Prix recalculé ici, côté serveur (promotion en cours comprise), puis figé dans la réservation.
+                $calcul = Tarification::pour($tarif, $depart);
+                $prix = $calcul['prix'];
                 $payload = [
                     'depart_id' => $depart->id,
                     'zone_id' => $tarif->zone_id,
                     'type_billet_id' => null,
+                    'prix_initial' => $calcul['promotion'] ? $calcul['prix_initial'] : null,
+                    'promotion_id' => $calcul['promotion']?->id,
                 ];
             } else {
-                $offre = $this->offreBillet((int) $choix['type_billet_id']);
+                $offre = $this->offreBillet((int) $choix['type_billet_id'], isset($choix['evenement_id']) ? (int) $choix['evenement_id'] : null);
                 $this->verifierQuantite($quantite, (int) $offre->max_par_commande, 'billets');
                 $prix = (int) $offre->prix;
                 $payload = [
@@ -134,15 +139,17 @@ class CreateReservation
     }
 
     /** @return array{0: Depart, 1: DepartZone} */
-    private function offreTransport(int $departId, int $zoneId): array
+    private function offreTransport(int $departId, int $zoneId, ?int $evenementId = null): array
     {
         $depart = Depart::query()
-            ->with('evenement')
+            ->with(['evenement', 'itineraire'])
             ->whereKey($departId)
             ->lockForUpdate()
             ->first();
 
-        if (! $depart || $depart->statut !== 'ouvert' || $depart->evenement?->statut !== 'publie') {
+        // Le départ doit appartenir à l'événement de la page : un événement privé ne se réserve que depuis son lien.
+        if (! $depart || $depart->statut !== 'ouvert' || $depart->evenement?->statut !== 'publie'
+            || ($evenementId !== null && (int) $depart->evenement_id !== $evenementId)) {
             throw ValidationException::withMessages([
                 'depart_id' => 'Ce départ n\'est plus disponible.',
             ]);
@@ -163,7 +170,7 @@ class CreateReservation
         return [$depart, $tarif];
     }
 
-    private function offreBillet(int $typeBilletId): TypeBillet
+    private function offreBillet(int $typeBilletId, ?int $evenementId = null): TypeBillet
     {
         $offre = TypeBillet::query()
             ->with('evenement')
@@ -171,7 +178,8 @@ class CreateReservation
             ->lockForUpdate()
             ->first();
 
-        if (! $offre || ! $offre->enVente() || $offre->evenement?->statut !== 'publie') {
+        if (! $offre || ! $offre->enVente() || $offre->evenement?->statut !== 'publie'
+            || ($evenementId !== null && (int) $offre->evenement_id !== $evenementId)) {
             throw ValidationException::withMessages([
                 'type_billet_id' => 'Cette catégorie de billet n\'est plus en vente.',
             ]);

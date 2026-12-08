@@ -44,6 +44,16 @@ final class Notifier
 
     public static function billetsConfirmes(Reservation $reservation): void
     {
+        // Paiement de transport privé : pas de billet QR, un e-mail de confirmation du paiement.
+        if ($reservation->type === \App\Enums\ReservationType::Vip && $reservation->reservationVip) {
+            $vip = $reservation->reservationVip->fresh();
+            $reste = $vip->resteAPayer();
+            self::vip($vip, 'Paiement reçu, transport confirmé', 'nous avons reçu '.number_format((int) $reservation->montant, 0, ',', ' ').' FCFA. Votre transport privé est confirmé.'
+                .($reste > 0 ? ' Reste à régler : '.number_format($reste, 0, ',', ' ').' FCFA, au plus tard '.\App\Support\TransportVip::soldeAvantHeures().' h avant le départ.' : ''));
+
+            return;
+        }
+
         self::envoyer($reservation, new BilletsConfirmes($reservation));
         Alertes::envoyer($reservation->user, 'Billets confirmés', 'Votre paiement est validé, vos billets sont prêts.', route('reservations.show', $reservation));
     }
@@ -72,6 +82,38 @@ final class Notifier
             return;
         }
         self::envoyer($reservation, new RappelDepart($reservation, $moment));
+    }
+
+    /** Étape d'une réservation de transport privé : e-mail au client + alerte dans l'application. */
+    public static function vip(\App\Models\ReservationVip $vip, string $titre, string $texte): void
+    {
+        $email = $vip->contact_email ?: $vip->user?->email;
+        if ($email) {
+            try {
+                $envoi = Mail::to($email, $vip->contact_nom);
+                config('mail.en_file') ? $envoi->queue(new \App\Mail\InfoVip($vip, $titre, $texte)) : $envoi->send(new \App\Mail\InfoVip($vip, $titre, $texte));
+            } catch (Throwable $e) {
+                report($e);
+                JournalEmails::echec((string) $email, 'InfoVip', $e);
+            }
+        }
+        Alertes::envoyer($vip->user, $titre, ucfirst($texte), route('vip.suivi', $vip));
+    }
+
+    /** Nouvelle demande de transport privé : prévient l'équipe (adresse de réception des messages du site). */
+    public static function vipEquipe(\App\Models\ReservationVip $vip): void
+    {
+        $email = Setting::get('email_reception') ?: config('mail.from.address');
+        if (! $email) {
+            return;
+        }
+        try {
+            $mail = new \App\Mail\InfoVip($vip, 'Nouvelle demande de transport privé', $vip->contact_nom.' ('.$vip->contact_tel.') demande un transport privé : '.$vip->statut->getLabel().'.', true);
+            config('mail.en_file') ? Mail::to($email)->queue($mail) : Mail::to($email)->send($mail);
+        } catch (Throwable $e) {
+            report($e);
+            JournalEmails::echec((string) $email, 'InfoVip', $e);
+        }
     }
 
     private static function envoyer(Reservation $reservation, Mailable $mail): void

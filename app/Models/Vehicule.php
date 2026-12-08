@@ -9,7 +9,7 @@ class Vehicule extends Model
 {
     protected $fillable = [
         'nom', 'immatriculation', 'capacite', 'chauffeur_nom', 'chauffeur_tel', 'actif',
-        'categorie', 'couleur', 'modele_3d_path', 'description', 'conducteur_id', 'marque_modele',
+        'categorie', 'couleur', 'modele_3d_path', 'description', 'conducteur_id', 'marque_modele', 'categorie_vip_id',
     ];
 
     protected function casts(): array
@@ -66,6 +66,11 @@ class Vehicule extends Model
     public function conducteur(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'conducteur_id');
+    }
+
+    public function categorieVip(): \Illuminate\Database\Eloquent\Relations\BelongsTo
+    {
+        return $this->belongsTo(CategorieVip::class, 'categorie_vip_id');
     }
 
     public function departs(): HasMany

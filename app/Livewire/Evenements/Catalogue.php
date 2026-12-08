@@ -53,7 +53,7 @@ class Catalogue extends Component
     {
         $q = trim($this->q);
 
-        return Evenement::publies()
+        return Evenement::visibles()
             ->where(fn ($w) => $w->whereNull('fin_at')->where('debut_at', '>=', now()->subHours(6))
                 ->orWhere('fin_at', '>=', now()))
             ->when($q !== '', fn ($w) => $w->where(fn ($s) => $s
@@ -86,7 +86,7 @@ class Catalogue extends Component
     #[Computed]
     public function categories(): array
     {
-        $compte = Evenement::publies()
+        $compte = Evenement::visibles()
             ->where(fn ($w) => $w->whereNull('fin_at')->where('debut_at', '>=', now()->subHours(6))->orWhere('fin_at', '>=', now()))
             ->whereNotNull('categorie')
             ->selectRaw('categorie, COUNT(*) as n')->groupBy('categorie')->pluck('n', 'categorie');

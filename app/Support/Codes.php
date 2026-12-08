@@ -18,6 +18,15 @@ final class Codes
         return $ref;
     }
 
+    public static function vip(): string
+    {
+        do {
+            $ref = 'VIP-'.self::bloc(6);
+        } while (\App\Models\ReservationVip::where('ref', $ref)->exists());
+
+        return $ref;
+    }
+
     public static function billet(string $prefix): string
     {
         do {

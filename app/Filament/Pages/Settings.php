@@ -99,6 +99,12 @@ class Settings extends Page
             'carrousel_delai' => (int) Setting::get('carrousel_delai', 6),
             ...collect([...array_keys(self::RESEAUX), ...self::TEXTES])->mapWithKeys(fn ($k) => [$k => Setting::get($k, '')])->all(),
             'mode_paiement' => Setting::get('mode_paiement', 'saspay'),
+            'vip_actif' => (string) Setting::get('vip_actif', '1') === '1',
+            'vip_validation_requise' => (string) Setting::get('vip_validation_requise', '1') === '1',
+            'vip_acompte_pct' => (int) Setting::get('vip_acompte_pct', 0),
+            'vip_delai_paiement_h' => (int) Setting::get('vip_delai_paiement_h', 24),
+            'vip_solde_avant_h' => (int) Setting::get('vip_solde_avant_h', 24),
+            'vip_conditions' => Setting::get('vip_conditions', ''),
             ...collect(self::MAILS_FACULTATIFS)->mapWithKeys(fn ($lib, $k) => [$k => (string) Setting::get($k, '1') === '1'])->all(),
         ]);
     }
@@ -192,6 +198,19 @@ class Settings extends Page
                             ->default('saspay'),
                     ])->columnSpanFull(),
 
+                Section::make('Transport privé (VIP)')->columns(2)
+                    ->description('Catégories, tarifs et réservations : menu « Transport VIP ». L’encart « Besoin de plus de confort ? » n’apparaît que si une catégorie est disponible.')
+                    ->schema([
+                        Toggle::make('vip_actif')->label('Proposer le transport privé sur le site'),
+                        Toggle::make('vip_validation_requise')->label('Valider chaque demande avant le paiement')
+                            ->helperText('Recommandé. Désactivé : quand le tarif est connu et un véhicule libre, le client paie tout de suite.'),
+                        TextInput::make('vip_acompte_pct')->label('Acompte proposé')->numeric()->minValue(0)->maxValue(90)->suffix('%')
+                            ->helperText('0 = paiement en une fois. Sinon le client peut verser cet acompte puis le solde.'),
+                        TextInput::make('vip_solde_avant_h')->label('Solde à régler au plus tard')->numeric()->minValue(0)->maxValue(168)->suffix('h avant le départ'),
+                        TextInput::make('vip_delai_paiement_h')->label('Délai pour payer une fois la demande acceptée')->numeric()->minValue(1)->maxValue(168)->suffix('heures'),
+                        \Filament\Forms\Components\Textarea::make('vip_conditions')->label('Conditions générales du transport privé (affichées au client)')->rows(3)->maxLength(1500)->columnSpanFull(),
+                    ])->columnSpanFull(),
+
                 Section::make('E-mails envoyés aux clients')
                     ->description('Toujours envoyés : code de vérification, billets, reçu refusé, mot de passe oublié. Les autres peuvent être coupés pour économiser le quota journalier de Brevo (300 e-mails/jour en offre gratuite).')
                     ->columns(2)
@@ -250,6 +269,12 @@ class Settings extends Page
         foreach ([...array_keys(self::RESEAUX), ...self::TEXTES] as $cle) {
             Setting::set($cle, trim((string) ($data[$cle] ?? '')));
         }
+        Setting::set('vip_actif', ! empty($data['vip_actif']) ? '1' : '0');
+        Setting::set('vip_validation_requise', ! empty($data['vip_validation_requise']) ? '1' : '0');
+        Setting::set('vip_acompte_pct', (string) max(0, min(90, (int) ($data['vip_acompte_pct'] ?? 0))));
+        Setting::set('vip_delai_paiement_h', (string) max(1, min(168, (int) ($data['vip_delai_paiement_h'] ?? 24))));
+        Setting::set('vip_solde_avant_h', (string) max(0, min(168, (int) ($data['vip_solde_avant_h'] ?? 24))));
+        Setting::set('vip_conditions', trim((string) ($data['vip_conditions'] ?? '')));
         foreach (array_keys(self::MAILS_FACULTATIFS) as $cle) {
             Setting::set($cle, ! empty($data[$cle]) ? '1' : '0');
         }

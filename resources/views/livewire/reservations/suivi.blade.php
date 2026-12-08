@@ -5,6 +5,8 @@
         $evt = $r->depart?->evenement ?? $r->typeBillet?->evenement;
         $ordre = ['payer' => 1, 'attendre' => 2, 'billets' => 3, 'close' => 0];
         $pos = $ordre[$etape];
+        $estVip = $r->type === \App\Enums\ReservationType::Vip;
+        $vip = $estVip ? $r->reservationVip : null;
     @endphp
 
     <a href="{{ route('reservations.index') }}" class="back noprint"><x-ico name="arrow-left" size="18" /> Mes réservations</a>
@@ -23,13 +25,16 @@
             <li class="done">Réservé</li>
             <li @class(['on' => $pos === 1, 'done' => $pos > 1])>Paiement</li>
             <li @class(['on' => $pos === 2, 'done' => $pos > 2])>Vérification</li>
-            <li @class(['on' => $pos === 3, 'done' => $pos === 3])>Billets</li>
+            <li @class(['on' => $pos === 3, 'done' => $pos === 3])>{{ $estVip ? 'Confirmé' : 'Billets' }}</li>
         </ol>
     @endif
 
     <header class="hero noprint">
-        @if ($etape === 'payer')
-            <h1>Payez pour confirmer vos places</h1>
+        @if ($estVip && $etape === 'billets')
+            <h1>Paiement reçu, merci !</h1>
+            <p>Votre transport privé est confirmé. Retrouvez le détail et votre chauffeur sur votre réservation.</p>
+        @elseif ($etape === 'payer')
+            <h1>{{ $estVip ? 'Payez votre transport privé' : 'Payez pour confirmer vos places' }}</h1>
             <p>Deux étapes : vous payez sur Wave, puis vous nous envoyez la capture du reçu.</p>
         @elseif ($etape === 'attendre')
             <h1>Paiement en vérification</h1>
@@ -48,8 +53,10 @@
         <div class="rhead">
             <div>
                 <div class="mono muted">{{ $r->ref }}</div>
-                <h2 style="margin:2px 0 0">{{ $evt?->titre }}</h2>
-                @if ($r->type !== \App\Enums\ReservationType::Transport)
+                <h2 style="margin:2px 0 0">{{ $estVip ? $r->libelleOffre() : $evt?->titre }}</h2>
+                @if ($estVip)
+                    <div class="hint" style="margin:2px 0 0">{{ $vip?->ref }} · {{ $vip?->trajet() }}</div>
+                @elseif ($r->type !== \App\Enums\ReservationType::Transport)
                     <div class="hint" style="margin:2px 0 0">{{ $r->typeBillet?->nom }}</div>
                 @endif
             </div>
@@ -61,7 +68,7 @@
         @endif
 
         <div class="rbody">
-            <div>
+            <div @if ($estVip) style="visibility:hidden" @endif>
                 <span class="k">{{ $r->quantite }} passager{{ $r->quantite > 1 ? 's' : '' }}</span>
                 <ul class="pax-names">
                     @foreach ($r->nomsPassagers() as $nomPax)
@@ -72,7 +79,10 @@
             <div class="rtotal">
                 <span class="k">Total</span>
                 <strong>{{ number_format($r->montant, 0, ',', ' ') }} FCFA</strong>
-                <small class="muted">{{ $r->quantite }} × {{ number_format($r->prix_unitaire, 0, ',', ' ') }} F</small>
+                <small class="muted">{{ $r->quantite }} × @if ($r->remiseUnitaire() > 0)<s>{{ number_format($r->prix_initial, 0, ',', ' ') }}</s> @endif{{ number_format($r->prix_unitaire, 0, ',', ' ') }} F</small>
+                @if ($r->remiseUnitaire() > 0)
+                    <small style="color:var(--ok);font-weight:600">Promotion : −{{ number_format($r->remiseUnitaire() * $r->quantite, 0, ',', ' ') }} F</small>
+                @endif
             </div>
         </div>
     </section>
@@ -88,7 +98,7 @@
             <div class="countdown" x-data="{ fin: {{ $r->expire_at->getTimestamp() * 1000 }}, reste: '', urgent: false, t: null,
                     tick() { const s = Math.max(0, Math.floor((this.fin - Date.now()) / 1000)); this.reste = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); this.urgent = s < 300; if (s === 0) { clearInterval(this.t); $wire.$refresh(); } } }"
                  x-init="tick(); t = setInterval(() => tick(), 1000)" :class="{ urgent }">
-                <x-ico name="clock" size="18" style="vertical-align:-3px" /> Places bloquées encore <strong class="mono" x-text="reste"></strong> (jusqu’à {{ $r->expire_at->format('H\hi') }})
+                <x-ico name="clock" size="18" style="vertical-align:-3px" /> {{ $estVip ? 'Délai de paiement :' : 'Places bloquées encore' }} <strong class="mono" x-text="reste"></strong> (jusqu’à {{ $r->expire_at->format('H\hi') }})
             </div>
         @endif
 
@@ -199,7 +209,7 @@
 
         <p class="hint noprint" style="text-align:center">
             Vous avez changé d’avis ?
-            <button type="button" class="linklike" wire:click="annuler" wire:confirm="Annuler cette réservation et libérer les places ?">Annuler la réservation</button>
+            <button type="button" class="linklike" wire:click="annuler" wire:confirm="{{ $estVip ? 'Annuler ce paiement ? Votre demande de transport privé reste active.' : 'Annuler cette réservation et libérer les places ?' }}">{{ $estVip ? 'Annuler ce paiement' : 'Annuler la réservation' }}</button>
         </p>
     @elseif ($etape === 'attendre')
         <section class="panel wait" wire:poll.8s.visible>
@@ -209,6 +219,8 @@
                 <p class="hint" style="margin:0">En général, la vérification prend quelques minutes. Vous pouvez fermer cette page : vos billets vous seront envoyés par e-mail à <strong>{{ auth()->user()->email }}</strong>.</p>
             </div>
         </section>
+    @elseif ($etape === 'billets' && $estVip)
+        <a class="cta" href="{{ route('vip.suivi', $vip) }}">Voir mon transport privé</a>
     @elseif ($etape === 'billets')
         <div class="actions noprint">
             <a class="btn btn-ghost" href="{{ route('reservations.imprimer', $r) }}" target="_blank"><x-ico name="printer" size="18" /> Imprimer / PDF</a>
@@ -219,7 +231,7 @@
                    href="https://www.google.com/maps/search/?api=1&query={{ rawurlencode(trim(($arretRdv?->point_rdv ?: $r->zone?->nom).', Abidjan')) }}"><x-ico name="navigation" size="18" /> Itinéraire vers l’arrêt</a>
             @endif
             @if ($evt)
-                <a class="btn btn-ghost" href="{{ route('evenements.show', $evt) }}"><x-ico name="plus" size="18" /> Réserver d’autres places</a>
+                <a class="btn btn-ghost" href="{{ $evt->urlPublique() }}"><x-ico name="plus" size="18" /> Réserver d’autres places</a>
             @endif
             @if ($evt?->lien_whatsapp)
                 <a class="btn btn-wa" href="{{ $evt->lien_whatsapp }}" target="_blank" rel="noopener"><x-ico name="chat" size="18" /> Rejoindre le groupe WhatsApp</a>
@@ -244,7 +256,7 @@
             <div class="panel noprint invite">
                 <h3>Vos amis y vont aussi ?</h3>
                 <p class="hint" style="margin:0">Partagez l’événement : ils réservent leur place dans le même car.</p>
-                <x-partage :url="route('evenements.show', $evt)" titre=""
+                <x-partage :url="$evt->urlPublique()" titre=""
                     :texte="'J’ai réservé mon aller-retour pour '.$evt->titre.' avec CotaTrans 🚌 Réservez votre place :'" />
             </div>
         @endif
@@ -253,9 +265,12 @@
         @endif
     @else
         <div class="panel" style="text-align:center">
-            <p>Les places ont été libérées.</p>
+            <p>{{ $estVip ? 'Ce paiement n’est plus actif.' : 'Les places ont été libérées.' }}</p>
+            @if ($estVip && $vip)
+                <a class="btn" href="{{ route('vip.suivi', $vip) }}">Voir mon transport privé</a>
+            @endif
             @if ($evt)
-                <a class="btn" href="{{ route('evenements.show', $evt) }}">Réserver à nouveau</a>
+                <a class="btn" href="{{ $evt->urlPublique() }}">Réserver à nouveau</a>
             @endif
         </div>
     @endif

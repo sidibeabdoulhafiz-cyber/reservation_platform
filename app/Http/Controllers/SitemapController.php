@@ -17,7 +17,7 @@ class SitemapController extends Controller
             ['loc' => route('confidentialite'), 'changefreq' => 'yearly', 'priority' => '0.2'],
         ];
 
-        Evenement::publies()
+        Evenement::visibles()
             ->where(fn ($q) => $q->whereNull('fin_at')->where('debut_at', '>=', now()->subDay())->orWhere('fin_at', '>=', now()))
             ->orderBy('debut_at')
             ->get(['slug', 'updated_at', 'image_path', 'titre'])

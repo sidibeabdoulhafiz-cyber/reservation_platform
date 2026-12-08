@@ -260,12 +260,16 @@
                             $complet = $evt->departs->isNotEmpty() && $places === 0
                                 && $evt->typesBillets->filter->enVente()->every(fn ($t) => $t->placesRestantes() === 0);
                             $nbArrets = $evt->departs->flatMap->tarifs->pluck('zone_id')->unique()->count();
+                            $promo = $complet ? null : $evt->promotionVisible();
                         @endphp
                         <a class="card evt-card enter" style="--i: {{ min($loop->index, 8) }}" href="{{ route('evenements.show', $evt) }}" wire:key="evt-{{ $evt->id }}">
                             <div class="cover-wrap">
                                 <x-evenement-cover :evenement="$evt" :badge="true" :eager="$loop->first" />
                                 @if ($evt->a_la_une)
                                     <span class="une"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z"/></svg> À la une</span>
+                                @endif
+                                @if ($promo)
+                                    <span class="flag flag-promo">Promo {{ $promo->libelleReduction() }}</span>
                                 @endif
                                 @if ($complet)
                                     <span class="flag flag-off">Complet</span>
@@ -544,6 +548,7 @@
         .flag { position: absolute; top: 12px; right: 12px; font: 600 12.5px var(--body); padding: 5px 10px; border-radius: 99px; }
         .flag-hot { background: var(--accent); color: #fff; }
         .flag-off { background: rgba(15,27,45,.8); color: #fff; }
+        .flag-promo { top: auto; right: auto; bottom: 12px; left: 12px; background: #12805c; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
         .une { position: absolute; left: 12px; bottom: 12px; display: inline-flex; align-items: center; gap: 5px; font: 700 12.5px var(--body); padding: 5px 11px; border-radius: 99px; background: #fff; color: var(--brand); box-shadow: 0 4px 12px rgba(15,27,45,.18); }
         .une svg { color: var(--accent); }
         .evt-card .content { padding: 20px 22px 22px; display: flex; flex-direction: column; flex: 1; }

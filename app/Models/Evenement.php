@@ -12,7 +12,11 @@ class Evenement extends Model
     protected $fillable = [
         'titre', 'accroche', 'categorie', 'slug', 'description', 'lieu', 'ville',
         'debut_at', 'fin_at', 'image_path', 'lien_whatsapp', 'statut', 'a_la_une', 'position_une',
+        'visibilite', 'lien_actif', 'lien_expire_at', 'code_acces',
     ];
+
+    /** Le jeton du lien privé et le code d'accès ne sortent jamais dans un tableau ou du JSON. */
+    protected $hidden = ['jeton_acces', 'code_acces'];
 
     protected function casts(): array
     {
@@ -21,7 +25,71 @@ class Evenement extends Model
             'fin_at' => 'datetime',
             'a_la_une' => 'boolean',
             'position_une' => 'integer',
+            'lien_actif' => 'boolean',
+            'lien_expire_at' => 'datetime',
+            'code_acces' => 'encrypted',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Un événement privé a toujours un jeton d'accès (créé au passage en privé, gardé si on repasse en public).
+        static::saving(function (Evenement $e) {
+            if ($e->visibilite === 'prive' && blank($e->jeton_acces)) {
+                $e->jeton_acces = self::nouveauJeton();
+            }
+        });
+    }
+
+    /** 32 caractères aléatoires (environ 190 bits) : impossible à deviner. */
+    public static function nouveauJeton(): string
+    {
+        do {
+            $jeton = \Illuminate\Support\Str::random(32);
+        } while (self::where('jeton_acces', $jeton)->exists());
+
+        return $jeton;
+    }
+
+    public function estPrive(): bool
+    {
+        return $this->visibilite === 'prive';
+    }
+
+    /** Le lien privé fonctionne : activé, non expiré, événement publié. */
+    public function lienValide(): bool
+    {
+        return $this->estPrive() && $this->statut === 'publie' && $this->lien_actif && filled($this->jeton_acces)
+            && (! $this->lien_expire_at || $this->lien_expire_at->isFuture());
+    }
+
+    public function exigeCode(): bool
+    {
+        return $this->estPrive() && filled($this->code_acces);
+    }
+
+    /** Adresse de la page de réservation : publique, ou lien privé pour un événement privé. */
+    public function urlPublique(): string
+    {
+        return $this->estPrive() && filled($this->jeton_acces)
+            ? route('evenements.acces', $this->jeton_acces)
+            : route('evenements.show', $this);
+    }
+
+    /** Ce visiteur a ouvert le lien privé (et donné le code s'il y en a un) pendant sa session. */
+    public function accesAccorde(): bool
+    {
+        return ! $this->estPrive() || (in_array($this->id, (array) session('acces_prive', []), true) && $this->lienValide());
+    }
+
+    public function accorderAcces(): void
+    {
+        session(['acces_prive' => array_values(array_unique([...(array) session('acces_prive', []), $this->id]))]);
+    }
+
+    public function regenererLien(): void
+    {
+        $this->forceFill(['jeton_acces' => self::nouveauJeton(), 'lien_actif' => true])->save();
     }
 
     /**
@@ -59,6 +127,12 @@ class Evenement extends Model
     public function scopePublies(Builder $query): Builder
     {
         return $query->where('statut', 'publie');
+    }
+
+    /** Publiés ET publics : tout ce qui apparaît sur le site (liste, recherche, carrousel, plan du site). */
+    public function scopeVisibles(Builder $query): Builder
+    {
+        return $query->where('statut', 'publie')->where('visibilite', 'public');
     }
 
     public function departs(): HasMany
@@ -104,7 +178,8 @@ class Evenement extends Model
     public function prixMin(): ?int
     {
         $transport = $this->relationLoaded('departs')
-            ? $this->departs->flatMap->tarifs->where('actif', true)->min('prix')
+            ? $this->departs->flatMap(fn (Depart $d) => $d->tarifs->each(fn (DepartZone $t) => $t->setRelation('depart', $d)))
+                ->where('actif', true)->map->prixApplique()->min()
             : null;
 
         $billet = $this->relationLoaded('typesBillets')
@@ -114,6 +189,18 @@ class Evenement extends Model
         $min = collect([$transport, $billet])->filter(fn ($v) => $v !== null)->min();
 
         return $min === null ? null : (int) $min;
+    }
+
+    /** Meilleure réduction en cours sur un de ses arrêts (badge « Promo » de la carte), ou null. */
+    public function promotionVisible(): ?Promotion
+    {
+        if (! $this->relationLoaded('departs')) {
+            return null;
+        }
+
+        return $this->departs->flatMap(fn (Depart $d) => $d->tarifs->each(fn (DepartZone $t) => $t->setRelation('depart', $d)))
+            ->where('actif', true)
+            ->map->promotionAppliquee()->filter()->first();
     }
 
     public function dateCourte(): string

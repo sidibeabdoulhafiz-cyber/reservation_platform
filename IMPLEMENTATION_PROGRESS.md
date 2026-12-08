@@ -168,7 +168,9 @@ Fichier de reprise : à lire en premier après toute interruption.
 
 - Si l'heure d'un départ change, les passagers payés sont prévenus par e-mail. Même chose si le lieu ou l'heure de ramassage d'un arrêt change (seulement les passagers de cet arrêt). Les réservations non payées ne reçoivent rien. Tests : `Lot12ChangementsTest` ; suite : 151 verts. Aucune migration.
 
-## Reste à faire (honnêtement non fait)
+## Reste à faire (honnêtement non fait) — état au lot 12
+> Mis à jour au lot 28 : depuis, le paiement SasPay (lots 14, 21-23), Pest (lot 15), le recadrage des photos (lot 18) et des promotions automatiques (lot 28, sans code promo) ont été faits. Le reste de la liste ci-dessous est à revoir.
+
 Notifications Web Push (bibliothèque non installable ici), paiement SasPay (clés, accord et documentation du propriétaire nécessaires), formulaires intelligents (brouillons, copie d'un événement précédent), photos avec recadrage, scan hors ligne, CSP stricte, avis vérifiés / codes promo / parrainage / pages villes, Pest (à installer de votre côté).
 
 ## Lot 13 — Alertes (cloche) et Web Push
@@ -323,3 +325,13 @@ Demande : réutiliser un départ (ex. Bobo devant le zoo → Carrefour Azur → 
 
 **Migration** : `2026_12_05_120000_carrousel_et_une` (ajouts seulement).
 
+## Lot 28 — Promotions, événements privés par lien, transport privé VIP (9 décembre 2026)
+
+Détail complet, règles et déploiement : `docs/MODULES_PROMOTIONS_PRIVES_VIP.md`.
+
+- **Promotions** (Ventes → Promotions) : remise en FCFA ou en %, par itinéraire, commune ou arrêts, période, brouillon/programmée/active/expirée/désactivée, priorité sans cumul, aperçu avant/après, prix plancher 100 F. Prix normal barré côté client ; prix payé, prix normal et promotion figés sur chaque réservation. Les prix de base ne sont jamais modifiés.
+- **Événements privés** : visibilité public/privé, lien secret (`/evenements/acces/{jeton}`), régénération, désactivation, expiration, code d'accès chiffré. Absents de la liste, de la recherche, du carrousel, du sitemap ; `noindex`. Contrôle serveur : un départ ne se réserve que depuis la page de son événement.
+- **Transport VIP** (menu Transport VIP) : catégories avec image et tarifs (base, commune, événement, aller-retour, heure, ou devis), demande client avec prix estimé en direct, statuts de « Demande reçue » à « Terminée », devis, paiement total ou acompte + solde par le circuit existant (SasPay ou Wave), affectation véhicule/chauffeur avec contrôle des chevauchements (courses privées et départs en car), planning hebdomadaire, réglages. Aucun billet ni place de car pour un paiement VIP.
+- **Design (inspiré du modèle fourni, aux couleurs CotaTrans)** : barre du bas sombre et flottante avec bouton central orange « Réserver » (visiteurs et clients) ; « Mon trajet » avec panneau sombre, référence, carte chauffeur (Appeler, Message) ; « Mes réservations » avec barre d'avancement Réservé → Payé → En route → Arrivé, bouton « Suivre » et section Transport privé.
+
+**Migrations** (ajouts seulement) : `2026_12_09_100000_create_promotions`, `2026_12_09_110000_add_visibilite_aux_evenements`, `2026_12_09_120000_create_transport_vip`.

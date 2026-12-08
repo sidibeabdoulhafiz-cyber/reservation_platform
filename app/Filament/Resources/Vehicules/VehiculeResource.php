@@ -39,6 +39,9 @@ class VehiculeResource extends Resource
             TextInput::make('marque_modele')->label('Marque et modèle')->maxLength(80),
             \Filament\Forms\Components\Select::make('conducteur_id')->label('Chauffeur attitré')->relationship('conducteur', 'name', fn ($q) => $q->where('role', 'conducteur'))->searchable()->preload()
                 ->helperText('Ce chauffeur peut modifier lui-même ce véhicule depuis son espace.'),
+            \Filament\Forms\Components\Select::make('categorie_vip_id')->label('Catégorie de transport privé (facultatif)')
+                ->relationship('categorieVip', 'nom')->placeholder('Pas proposé en transport privé')
+                ->helperText('Ce véhicule peut alors être affecté aux réservations VIP de cette catégorie.'),
             TextInput::make('capacite')->label('Capacité')->numeric()->minValue(1)->maxValue(80)->required(),
             TextInput::make('chauffeur_nom')->label('Chauffeur'),
             TextInput::make('chauffeur_tel')->label('Téléphone chauffeur')->tel(),
@@ -69,6 +72,7 @@ class VehiculeResource extends Resource
                 TextColumn::make('immatriculation'),
                 \Filament\Tables\Columns\ColorColumn::make('couleur')->label('Couleur'),
                 TextColumn::make('capacite')->label('Places'),
+                TextColumn::make('categorieVip.nom')->label('Transport privé')->badge()->color('warning')->placeholder('—')->toggleable(),
                 TextColumn::make('chauffeur_nom')->label('Chauffeur')->toggleable(),
                 ...Dates::colonnes(),
                 ToggleColumn::make('actif'),

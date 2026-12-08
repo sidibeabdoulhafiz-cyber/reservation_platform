@@ -33,6 +33,26 @@ class DepartZone extends Model
         ];
     }
 
+    /** Prix calculé (promotion comprise), en mémoire seulement : voir App\Support\Tarification. */
+    public ?array $tarifCalcule = null;
+
+    /** @return array{prix: int, prix_initial: int, promotion: ?Promotion} */
+    public function tarifApplique(): array
+    {
+        return $this->tarifCalcule ??= \App\Support\Tarification::pour($this);
+    }
+
+    /** Prix payé par le client aujourd'hui (promotion comprise). Le prix de base reste dans « prix ». */
+    public function prixApplique(): int
+    {
+        return $this->tarifApplique()['prix'];
+    }
+
+    public function promotionAppliquee(): ?Promotion
+    {
+        return $this->tarifApplique()['promotion'];
+    }
+
     public function depart(): BelongsTo
     {
         return $this->belongsTo(Depart::class);

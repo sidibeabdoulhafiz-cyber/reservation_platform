@@ -19,8 +19,11 @@ use Illuminate\Support\Str;
 
 // Parcours public
 Route::get('/', Catalogue::class)->name('home');
+// Événement privé : lien d'accès transmis par l'organisateur (jamais listé, jamais indexé).
+Route::get('/evenements/acces/{jeton}', Create::class)->middleware('throttle:60,1')->name('evenements.acces');
 Route::get('/evenements/{evenement}', Create::class)->name('evenements.show');
 Route::get('/organisateurs', Organisateurs::class)->name('organisateurs');
+Route::get('/transport-prive', \App\Livewire\Vip\Demande::class)->name('vip.demande');
 Route::get('/contact', Contact::class)->name('contact');
 Route::view('/confidentialite', 'pages.confidentialite')->name('confidentialite');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
@@ -28,6 +31,7 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'User-agent: *',
     'Allow: /',
     'Disallow: /admin',
+    'Disallow: /evenements/acces/',
     'Disallow: /controle',
     'Disallow: /conducteur',
     'Disallow: /alertes',
@@ -64,15 +68,21 @@ Route::middleware(['auth', 'code'])->group(function () {
             return redirect()->route('controle.scanner');
         }
 
+        // Demande de transport privé commencée avant la connexion : on y revient.
+        if (is_array(session('vip_draft'))) {
+            return redirect()->route('vip.demande');
+        }
+
         $draft = session('reservation_draft');
         if (is_array($draft) && ($evt = Evenement::find($draft['evenement_id'] ?? 0))) {
-            return redirect()->route('evenements.show', $evt);
+            return redirect()->to($evt->urlPublique());
         }
 
         return redirect()->route('reservations.index');
     })->name('dashboard');
 
     Route::get('/mes-reservations', MyReservations::class)->name('reservations.index');
+    Route::get('/transport-prive/{reservationVip}', \App\Livewire\Vip\Suivi::class)->name('vip.suivi');
     Route::get('/reservations/{reservation}', Suivi::class)->name('reservations.show');
     Route::get('/reservations/{reservation}/imprimer', ImpressionController::class)->name('reservations.imprimer');
     Route::get('/reservations/{reservation}/agenda.ics', CalendrierController::class)->name('reservations.agenda');

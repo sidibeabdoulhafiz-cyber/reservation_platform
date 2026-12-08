@@ -8,12 +8,14 @@ enum ReservationType: string implements HasLabel
 {
     case Transport = 'transport';
     case Billet = 'billet';
+    case Vip = 'vip';
 
     public function getLabel(): string
     {
         return match ($this) {
             self::Transport => 'Place en véhicule',
             self::Billet => 'Billet d\'événement',
+            self::Vip => 'Transport privé (VIP)',
         };
     }
 
@@ -22,6 +24,7 @@ enum ReservationType: string implements HasLabel
         return match ($this) {
             self::Transport => 'TR',
             self::Billet => 'EV',
+            self::Vip => 'VP',
         };
     }
 }

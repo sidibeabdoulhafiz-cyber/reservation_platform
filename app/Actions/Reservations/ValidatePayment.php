@@ -78,7 +78,12 @@ class ValidatePayment
                 $reservation->montant = $reservation->prix_unitaire * $demande;
             }
 
-            $this->emettreBillets($reservation);
+            if ($reservation->type === ReservationType::Vip) {
+                // Transport privé : pas de billet QR ; la réservation VIP passe « confirmée ».
+                app(\App\Actions\Vip\GererReservationVip::class)->apresPaiement($reservation);
+            } else {
+                $this->emettreBillets($reservation);
+            }
 
             $reservation->statut = ReservationStatus::Payee;
             $reservation->expire_at = null;

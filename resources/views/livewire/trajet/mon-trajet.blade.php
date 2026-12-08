@@ -29,6 +29,7 @@
             {{-- 1. Où en est le car --}}
             <div class="mt-tete">
                 <div>
+                    <p class="mt-ref">Réservation <b class="mono">{{ $data['ref'] }}</b></p>
                     <p class="mt-titre" x-text="titre">{{ $data['etat'] === 'arrive' ? 'Votre car est arrivé' : 'Passage vers '.$data['heureArret'] }}</p>
                     <p class="mt-sous" x-text="sousTitre"></p>
                 </div>
@@ -67,11 +68,21 @@
                 <span class="mt-icones">
                     <a x-show="data.car" :href="lienCar" target="_blank" rel="noopener" aria-label="Rejoindre le car" title="Rejoindre le car"><x-ico name="bus" size="18" /></a>
                     <button type="button" x-show="!suitMoi && data.arret.lat !== null" x-on:click="meLocaliser()" aria-label="Ma distance jusqu’à l’arrêt" title="Ma distance"><x-ico name="pin" size="18" /></button>
-                    @if ($data['vehicule']['tel'])
-                        <a href="tel:{{ preg_replace('/[^0-9+]/', '', $data['vehicule']['tel']) }}" aria-label="Appeler {{ $data['vehicule']['telQui'] }}" title="Appeler {{ $data['vehicule']['telQui'] }}" class="mt-tel"><x-ico name="phone" size="18" /></a>
-                    @endif
                 </span>
             </div>
+
+            {{-- 5. Le chauffeur, joignable en un geste --}}
+            @if ($data['vehicule']['chauffeur'] || $data['vehicule']['tel'])
+                @php $telNet = preg_replace('/[^0-9+]/', '', (string) $data['vehicule']['tel']); @endphp
+                <div class="mt-chauffeur">
+                    <span class="mt-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($data['vehicule']['chauffeur'] ?? 'C', 0, 1)) }}</span>
+                    <span class="mt-ch-txt"><b>{{ $data['vehicule']['chauffeur'] ?? 'Équipe CotaTrans' }}</b><small>{{ $data['vehicule']['telQui'] ? ucfirst($data['vehicule']['telQui']) : 'Chauffeur' }} de votre car</small></span>
+                    @if ($telNet)
+                        <a href="sms:{{ $telNet }}" class="mt-ch-btn" aria-label="Envoyer un message à {{ $data['vehicule']['telQui'] }}"><x-ico name="chat" size="18" /></a>
+                        <a href="tel:{{ $telNet }}" class="mt-ch-btn mt-ch-appel" aria-label="Appeler {{ $data['vehicule']['telQui'] }}"><x-ico name="phone" size="18" /></a>
+                    @endif
+                </div>
+            @endif
 
             <details class="mt-aide">
                 <summary>Reconnaître mon car</summary>
@@ -137,6 +148,32 @@
         .mt-aide-in { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 14px; color: var(--muted); }
         .mt-aide-in img { width: 110px; height: 68px; object-fit: contain; flex: none; }
         .mt-aide-in p { margin: 0; }
+        /* Panneau sombre façon application */
+        .mt-sheet { background: var(--brand); color: #fff; box-shadow: 0 -10px 30px rgba(12, 65, 115, .3); }
+        .mt-ref { margin: 0 0 4px; font-size: 12.5px; color: rgba(255,255,255,.6); letter-spacing: .02em; }
+        .mt-ref b { color: #fff; font-family: ui-monospace, monospace; letter-spacing: .06em; }
+        .mt-sheet .mt-titre { color: #fff; }
+        .mt-sheet .mt-sous, .mt-sheet .mt-l-txt small { color: rgba(255,255,255,.62); }
+        .mt-sheet .mt-rafraichir { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); color: #fff; }
+        .mt-sheet .mt-rail { background: rgba(255,255,255,.14); }
+        .mt-sheet .mt-bus { border-color: var(--brand); }
+        .mt-sheet .mt-ligne li::before { background: var(--brand); border-color: rgba(255,255,255,.7); }
+        .mt-sheet .mt-ligne li.mt-l-arret::before { background: var(--accent); border-color: var(--accent); }
+        .mt-sheet .mt-ligne li:not(:last-child)::after { background: rgba(255,255,255,.18); }
+        .mt-sheet .mt-l-heure { color: #ffb37a; }
+        .mt-sheet .mt-moi { color: #6ee7a0 !important; }
+        .mt-sheet .mt-icones a, .mt-sheet .mt-icones button { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.14); color: #fff; }
+        .mt-sheet .mt-icones .mt-tel { background: #1a8f3c; border-color: #1a8f3c; }
+        .mt-sheet .mt-aide { border-top-color: rgba(255,255,255,.12); }
+        .mt-sheet .mt-aide summary, .mt-sheet .mt-aide-in a { color: #ffb37a; }
+        .mt-sheet .mt-aide-in { color: rgba(255,255,255,.7); }
+        .mt-chauffeur { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); border-radius: 18px; padding: 10px 12px; }
+        .mt-avatar { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--accent); color: #fff; font-weight: 800; font-size: 17px; }
+        .mt-ch-txt { flex: 1; min-width: 0; display: grid; }
+        .mt-ch-txt small { color: rgba(255,255,255,.6); font-size: 13px; }
+        .mt-ch-btn { width: 42px; height: 42px; border-radius: 50%; flex: none; display: grid; place-items: center; background: rgba(255,255,255,.1); color: #fff; }
+        .mt-ch-appel { background: var(--accent); }
+        .mt-ch-btn:focus-visible, .mt-sheet a:focus-visible, .mt-sheet button:focus-visible { outline: 2px solid #ffb37a; outline-offset: 2px; }
         .mt-vide { text-align: center; padding: 48px 20px; display: grid; justify-items: center; gap: 10px; }
         .mt-vide-ico { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--brand-soft, #eef2f8); color: var(--brand); }
     </style>

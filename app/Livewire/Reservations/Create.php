@@ -54,9 +54,27 @@ class Create extends Component
 
     public string $password = '';
 
-    public function mount(Evenement $evenement): void
+    /** Événement privé protégé par un code pas encore saisi : la page ne montre que le champ du code. */
+    #[\Livewire\Attributes\Locked]
+    public bool $verrouille = false;
+
+    public string $code = '';
+
+    public function mount(?Evenement $evenement = null, ?string $jeton = null): void
     {
-        abort_unless($evenement->statut === 'publie', 404);
+        if ($jeton !== null) {
+            // Lien privé : jeton exact, lien actif, non expiré, événement publié. Sinon 404 (on ne dit pas pourquoi).
+            $evenement = Evenement::query()->where('visibilite', 'prive')->where('jeton_acces', $jeton)->first();
+            abort_unless($evenement && $evenement->lienValide(), 404);
+            if ($evenement->exigeCode() && ! $evenement->accesAccorde()) {
+                $this->verrouille = true;
+            } else {
+                $evenement->accorderAcces();
+            }
+        } else {
+            // Adresse publique : jamais pour un événement privé (même si quelqu'un devine son adresse).
+            abort_unless($evenement && $evenement->statut === 'publie' && ! $evenement->estPrive(), 404);
+        }
         $this->evenement = $evenement;
 
         $draft = session('reservation_draft');
@@ -124,9 +142,10 @@ class Create extends Component
             ->ouverts()
             ->where('depart_at', '>', now())
             ->orderBy('depart_at')
-            ->with(['vehicule', 'tarifs' => fn ($t) => $t->where('actif', true)->with('zone')])
+            ->with(['vehicule', 'itineraire', 'tarifs' => fn ($t) => $t->where('actif', true)->with('zone')])
             ->get()
             ->filter(fn ($d) => $d->tarifs->isNotEmpty())
+            ->each(fn ($d) => \App\Support\Tarification::preparer($d))
             ->values();
     }
 
@@ -169,7 +188,7 @@ class Create extends Component
     public function prixUnitaire(): int
     {
         return $this->canal === 'transport'
-            ? (int) ($this->tarif?->prix ?? 0)
+            ? (int) ($this->tarif?->prixApplique() ?? 0)
             : (int) ($this->typeBillet?->prix ?? 0);
     }
 
@@ -239,8 +258,35 @@ class Create extends Component
         return Auth::user()?->name ?: trim($this->nom);
     }
 
+    /** Code d'accès d'un événement privé : 8 essais par minute et par adresse IP. */
+    public function verifierCode(): void
+    {
+        $this->resetErrorBag();
+        $cle = 'code-prive:'.$this->evenement->id.':'.request()->ip();
+        if (RateLimiter::tooManyAttempts($cle, 8)) {
+            throw ValidationException::withMessages(['code' => 'Trop d’essais. Réessayez dans '.RateLimiter::availableIn($cle).' secondes.']);
+        }
+        $attendu = (string) $this->evenement->code_acces;
+        if (! $this->evenement->lienValide() || $attendu === '' || ! hash_equals(Str::lower(trim($attendu)), Str::lower(trim($this->code)))) {
+            RateLimiter::hit($cle, 60);
+            throw ValidationException::withMessages(['code' => 'Code d’accès incorrect.']);
+        }
+        RateLimiter::clear($cle);
+        $this->evenement->accorderAcces();
+        $this->verrouille = false;
+        $this->code = '';
+        $this->assurerSelection();
+    }
+
     public function reserve(CreateReservation $create)
     {
+        // Événement privé : le lien doit toujours être valide (il a pu être désactivé ou régénéré entre-temps).
+        abort_unless(! $this->verrouille && $this->evenement->accesAccorde(), 403, 'Ce lien d’accès n’est plus valide.');
+        // Le départ (ou la catégorie de billet) choisi doit être proposé sur CETTE page.
+        if (($this->canal === 'transport' && ! $this->departs->contains('id', (int) $this->depart_id))
+            || ($this->canal !== 'transport' && ! $this->typesBillets->contains('id', (int) $this->type_billet_id))) {
+            throw ValidationException::withMessages(['depart_id' => 'Ce départ n’est plus disponible. Rechargez la page.']);
+        }
         $this->quantite = max(1, min((int) $this->quantite, max(1, $this->maxPossible)));
         $this->ajusterPassagers();
         // Le nom est la seule preuve qu'un invité voyage : obligatoire pour chaque passager en plus du payeur.
@@ -376,7 +422,12 @@ class Create extends Component
     public function render()
     {
         $evt = $this->evenement;
-        $prixMin = $this->departs->flatMap->tarifs->min('prix');
+        if ($this->verrouille) {
+            return view('livewire.reservations.acces-code')
+                ->title('Accès privé · '.$evt->titre)
+                ->layoutData(['noindex' => true, 'canonical' => $evt->urlPublique()]);
+        }
+        $prixMin = $this->departs->flatMap->tarifs->map->prixApplique()->min();
         $date = $evt->debut_at->locale('fr')->translatedFormat('j F Y');
 
         return view('livewire.reservations.create')
@@ -387,8 +438,9 @@ class Create extends Component
                     .'. Ramassage dans votre quartier, paiement Mobile Money, billet QR. Réservez sur CotaTrans.',
                 'ogImage' => $evt->imageUrl() ? url($evt->imageUrl()) : null,
                 'ogType' => 'event',
-                'canonical' => route('evenements.show', $evt),
-                'jsonld' => [$this->jsonLdEvenement($prixMin)],
+                'canonical' => $evt->urlPublique(),
+                'noindex' => $evt->estPrive(),
+                'jsonld' => $evt->estPrive() ? [] : [$this->jsonLdEvenement($prixMin)],
             ]);
     }
 
@@ -419,7 +471,7 @@ class Create extends Component
                 'price' => (int) $prixMin,
                 'priceCurrency' => 'XOF',
                 'availability' => $this->departs->contains(fn ($d) => $d->placesRestantes() > 0) ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
-                'url' => route('evenements.show', $evt),
+                'url' => $evt->urlPublique(),
                 'validFrom' => $evt->created_at?->toIso8601String(),
             ] : null,
         ]);

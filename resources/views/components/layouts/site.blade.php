@@ -358,8 +358,14 @@
     <script src="{{ asset('js/cotatrans-pwa.js') }}?v={{ @filemtime(public_path('js/cotatrans-pwa.js')) }}" defer></script>
 
     {{-- Barre d'onglets mobile --}}
-    <nav class="tabbar" aria-label="Navigation mobile" style="--nb-onglets: {{ count($onglets) }}">
+    @php $avecPlus = in_array($role, ['visiteur', 'client'], true); @endphp
+    <nav @class(['tabbar', 'tabbar-plus' => $avecPlus]) aria-label="Navigation mobile" style="--nb-onglets: {{ count($onglets) + ($avecPlus ? 1 : 0) }}">
         @foreach ($onglets as [$libelle, $lien, $ico, $actif, $badge])
+            @if ($avecPlus && $loop->index === 2)
+                <a href="{{ route('home') }}#evenements" class="tab-reserver" aria-label="Réserver un trajet">
+                    <span class="tab-plus"><x-ico name="plus" size="26" /></span>
+                </a>
+            @endif
             <a href="{{ $lien }}" @class(['on' => $actif]) style="position:relative">
                 <x-ico :name="$ico" size="22" />{{ $libelle }}
                 @if ($badge > 0)

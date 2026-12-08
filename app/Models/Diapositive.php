@@ -43,7 +43,7 @@ class Diapositive extends Model
         return $q->where('actif', true)
             ->where(fn ($w) => $w->whereNull('debut_at')->orWhere('debut_at', '<=', now()))
             ->where(fn ($w) => $w->whereNull('fin_at')->orWhere('fin_at', '>=', now()))
-            ->where(fn ($w) => $w->where('type', 'libre')->orWhereHas('evenement', fn ($e) => $e->publies()
+            ->where(fn ($w) => $w->where('type', 'libre')->orWhereHas('evenement', fn ($e) => $e->visibles()
                 ->where(fn ($d) => $d->whereNull('fin_at')->where('debut_at', '>=', now()->subHours(6))->orWhere('fin_at', '>=', now()))))
             ->orderBy('ordre')->orderBy('id');
     }
@@ -75,7 +75,7 @@ class Diapositive extends Model
             return $l;
         }
 
-        return $this->evenement ? route('evenements.show', $this->evenement) : null;
+        return $this->evenement ? $this->evenement->urlPublique() : null;
     }
 
     public function texteBouton(): string

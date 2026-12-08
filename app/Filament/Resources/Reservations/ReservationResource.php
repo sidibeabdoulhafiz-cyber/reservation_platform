@@ -42,14 +42,14 @@ class ReservationResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'depart.evenement', 'typeBillet', 'billets']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'depart.evenement', 'typeBillet', 'billets', 'reservationVip.evenement']))
             ->columns([
                 TextColumn::make('ref')->label('Référence')->searchable()->copyable(),
                 TextColumn::make('user.name')->label('Client')->searchable(),
                 TextColumn::make('type')->badge(),
                 TextColumn::make('evenement')->label('Événement')
                     ->state(fn (Reservation $record) => $record->evenement()?->titre)
-                    ->description(fn (Reservation $record) => $record->zone?->nom),
+                    ->description(fn (Reservation $record) => $record->reservationVip ? 'Transport privé '.$record->reservationVip->ref.' · '.$record->nature_paiement : $record->zone?->nom),
                 TextColumn::make('quantite')->label('Passagers')
                     ->description(fn (Reservation $record) => Str::limit(implode(', ', $record->nomsPassagers()), 60))
                     ->tooltip(fn (Reservation $record) => implode("\n", $record->nomsPassagers())),
@@ -60,6 +60,7 @@ class ReservationResource extends Resource
                     ->toggleable(),
                 TextColumn::make('montant')
                     ->formatStateUsing(fn ($state) => number_format((int) $state, 0, ',', ' ').' FCFA')
+                    ->description(fn (Reservation $record) => $record->remiseUnitaire() > 0 ? 'Promo −'.number_format($record->remiseUnitaire() * $record->quantite, 0, ',', ' ').' F' : null)
                     ->sortable(),
                 TextColumn::make('statut')->badge(),
                 TextColumn::make('created_at')->label('Créée le')->dateTime('d/m/Y H:i')->sortable(),
@@ -68,6 +69,18 @@ class ReservationResource extends Resource
             ->filters([
                 Dates::filtrePeriode(),
                 SelectFilter::make('statut')->options(ReservationStatus::class),
+                // Toutes les réservations d'un événement (car, billet d'entrée ou transport privé), public ou privé.
+                SelectFilter::make('evenement')->label('Événement')->searchable()
+                    ->options(fn () => \App\Models\Evenement::query()->orderByDesc('debut_at')->get()->mapWithKeys(fn ($e) => [$e->id => $e->titre.($e->estPrive() ? ' (privé)' : '')])->all())
+                    ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn (Builder $q, $id) => $q->where(fn (Builder $w) => $w
+                        ->whereHas('depart', fn ($d) => $d->where('evenement_id', $id))
+                        ->orWhereHas('typeBillet', fn ($t) => $t->where('evenement_id', $id))
+                        ->orWhereHas('reservationVip', fn ($v) => $v->where('evenement_id', $id))))),
+                SelectFilter::make('promotion_id')->label('Promotion')->relationship('promotion', 'nom'),
+                SelectFilter::make('type')->label('Type')->options(\App\Enums\ReservationType::class),
+                SelectFilter::make('vip')->label('Transport privé')->searchable()
+                    ->options(fn () => \App\Models\ReservationVip::query()->latest('id')->limit(200)->pluck('ref', 'id')->all())
+                    ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn (Builder $q, $id) => $q->where('reservation_vip_id', $id))),
                 \Filament\Tables\Filters\TernaryFilter::make('remboursement_a_faire')->label('Remboursement à faire'),
             ])
             ->recordActions([

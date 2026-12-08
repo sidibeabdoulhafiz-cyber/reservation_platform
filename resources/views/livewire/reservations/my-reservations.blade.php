@@ -3,7 +3,8 @@
         $aFaire = $this->aFinaliser;
         $voyages = $this->aVenir;
         $passes = $this->historique;
-        $rien = $aFaire->isEmpty() && $voyages->isEmpty() && $passes->isEmpty();
+        $prives = $this->transportsPrives;
+        $rien = $aFaire->isEmpty() && $voyages->isEmpty() && $passes->isEmpty() && $prives->isEmpty();
     @endphp
 
     <header class="mr-head">
@@ -37,6 +38,23 @@
                         @endif
                     </span>
                     <span class="todo-go">{{ $aPayer ? 'Payer' : 'Suivre' }} <x-ico name="arrow-right" size="16" /></span>
+                </a>
+            @endforeach
+        </section>
+    @endif
+
+    {{-- Transport privé (VIP) --}}
+    @if ($prives->isNotEmpty())
+        <section class="mr-sec">
+            <h2 class="mr-title"><span class="dot vip"></span> Transport privé</h2>
+            @foreach ($prives as $v)
+                <a href="{{ route('vip.suivi', $v) }}" class="todo todo-vip" wire:key="vip-{{ $v->id }}">
+                    <span class="todo-ico"><x-ico name="crown" size="22" /></span>
+                    <span class="todo-txt">
+                        <b>{{ $v->categorie?->nom ?? 'Transport privé' }} · {{ $v->evenement?->titre ?? $v->destination }}</b>
+                        <span>{{ $v->depart_at->locale('fr')->translatedFormat('D j M · H\hi') }} · {{ $v->statut->getLabel() }}</span>
+                    </span>
+                    <span class="todo-go">{{ $v->peutPayer() ? 'Payer' : 'Voir' }} <x-ico name="arrow-right" size="16" /></span>
                 </a>
             @endforeach
         </section>
@@ -78,7 +96,26 @@
                             <p><x-ico name="users" size="15" /> {{ implode(', ', $r->nomsPassagers()) }}</p>
                         </div>
                     </div>
+                    @if ($r->depart)
+                        @php
+                            $etape = $r->depart->arrive_at ? 3 : ($r->depart->enRoute() ? 2 : 1);
+                            $etapes = ['Réservé', 'Payé', 'En route', 'Arrivé'];
+                        @endphp
+                        <div class="trip-prog" role="img" aria-label="Avancement : {{ $etapes[$etape] }}">
+                            <div class="trip-prog-rail"><span style="width: {{ round($etape / 3 * 100) }}%"></span></div>
+                            <ol>
+                                @foreach ($etapes as $i => $libelle)
+                                    <li @class(['fait' => $i <= $etape, 'ici' => $i === $etape])>{{ $libelle }}</li>
+                                @endforeach
+                            </ol>
+                        </div>
+                    @endif
+                    <div class="trip-actions">
                     <a href="{{ route('reservations.show', $r) }}" class="btn trip-btn"><x-ico name="qr" size="20" /> Afficher {{ $nbBillets > 1 ? 'mes '.$nbBillets.' billets' : 'mon billet' }}</a>
+                    @if ($r->depart)
+                        <a href="{{ route('trajet', ['r' => $r->ref]) }}" class="btn btn-ghost trip-suivre" aria-label="Suivre mon car"><x-ico name="route" size="18" /> Suivre</a>
+                    @endif
+                    </div>
                 </article>
             @endforeach
         </section>
@@ -111,6 +148,18 @@
 
     <style>
         .mesresa { padding-bottom: 8px; }
+        .trip-prog { margin: 12px 0 4px; }
+        .trip-prog-rail { height: 6px; border-radius: 99px; background: #e6ebf2; overflow: hidden; }
+        .trip-prog-rail span { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+        .trip-prog ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); font-size: 12px; color: var(--muted); }
+        .trip-prog li:nth-child(2) { text-align: center; transform: translateX(-12%); }
+        .trip-prog li:nth-child(3) { text-align: center; transform: translateX(12%); }
+        .trip-prog li:last-child { text-align: right; }
+        .trip-prog li.fait { color: var(--fg); }
+        .trip-prog li.ici { color: var(--accent-dark, #c2560a); font-weight: 700; }
+        .trip-actions { display: flex; gap: 8px; margin-top: 10px; }
+        .trip-actions .trip-btn { flex: 1; width: auto; margin-top: 0; }
+        .trip-suivre { flex: none; min-height: 52px; }
         .mr-head { margin: 4px 0 18px; }
         .mr-head .kicker { margin: 0 0 2px; }
         .mr-head h1 { margin: 0; }
@@ -119,6 +168,10 @@
         .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
         .dot.warn { background: var(--accent); }
         .dot.ok { background: var(--ok); }
+        .dot.vip { background: var(--accent); }
+        .todo-vip { background: linear-gradient(135deg, var(--accent-soft), #fff); border-color: #fcd3b5; }
+        .todo-vip .todo-ico { color: var(--accent-dark); }
+        .todo-vip .todo-go { color: var(--accent-dark); }
 
         /* À faire */
         .todo { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; text-decoration: none; color: var(--fg); border: 1.5px solid transparent; min-height: 72px; }

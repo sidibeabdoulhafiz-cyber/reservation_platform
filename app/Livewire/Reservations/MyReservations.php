@@ -18,7 +18,9 @@ class MyReservations extends Component
     #[Computed]
     public function reservations(): Collection
     {
+        // Les paiements de transport privé sont présentés avec leur réservation VIP (section dédiée).
         return Auth::user()->reservations()
+            ->where('type', '!=', \App\Enums\ReservationType::Vip->value)
             ->with(['zone', 'depart.evenement', 'depart.tarifs', 'typeBillet.evenement', 'billets'])
             ->latest('id')
             ->limit(100)
@@ -46,6 +48,17 @@ class MyReservations extends Component
     public function historique(): Collection
     {
         return $this->reservations->diff($this->aFinaliser)->diff($this->aVenir)->values();
+    }
+
+    /** Réservations de transport privé : celles en cours d'abord, puis les plus récentes. */
+    #[Computed]
+    public function transportsPrives(): Collection
+    {
+        return \App\Models\ReservationVip::query()->where('user_id', Auth::id())
+            ->with(['categorie', 'evenement'])
+            ->latest('depart_at')->limit(30)->get()
+            ->sortBy(fn ($v) => $v->statut->estFinal() || $v->depart_at->isPast() ? 1 : 0)
+            ->values();
     }
 
     /** Le prochain voyage confirmé, mis en avant en haut de page. */

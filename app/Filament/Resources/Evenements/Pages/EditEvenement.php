@@ -27,8 +27,12 @@ class EditEvenement extends EditRecord
         return [
             \App\Filament\Support\ImportDocument::action($this->getRecord()),
             Action::make('voir')->label('Voir la page publique')->icon('heroicon-o-arrow-top-right-on-square')->color('gray')
-                ->url(fn (Evenement $record) => route('evenements.show', $record), shouldOpenInNewTab: true)
+                ->url(fn (Evenement $record) => $record->urlPublique(), shouldOpenInNewTab: true)
                 ->visible(fn (Evenement $record) => $record->statut === 'publie'),
+            \Filament\Actions\ActionGroup::make(EvenementResource::actionsLienPrive())->label('Lien privé')->icon('heroicon-o-lock-closed')->button()->color('gray')
+                ->visible(fn () => $this->getRecord()->estPrive()),
+            Action::make('reservations')->label('Réservations')->icon('heroicon-o-ticket')->color('gray')
+                ->url(fn (Evenement $record) => \App\Filament\Resources\Reservations\ReservationResource::getUrl('index', ['filters' => ['evenement' => ['value' => $record->id]]])),
             Action::make('publier')->label('Publier')->icon('heroicon-o-check-circle')->color('success')
                 ->visible(fn (Evenement $record) => $record->statut === 'brouillon')
                 ->requiresConfirmation()

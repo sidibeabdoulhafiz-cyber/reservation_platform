@@ -49,7 +49,7 @@ class DiapositiveResource extends Resource
     /** Événements publiés à venir (ceux qu'on peut mettre dans le carrousel). */
     public static function evenementsAVenir(): array
     {
-        return Evenement::publies()
+        return Evenement::visibles()
             ->where(fn ($w) => $w->whereNull('fin_at')->where('debut_at', '>=', now()->subHours(6))->orWhere('fin_at', '>=', now()))
             ->orderBy('debut_at')->get()
             ->mapWithKeys(fn (Evenement $e) => [$e->id => $e->titre.' · '.$e->debut_at->locale('fr')->translatedFormat('j M Y')])->all();

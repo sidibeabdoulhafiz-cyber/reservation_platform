@@ -12,8 +12,8 @@ class Reservation extends Model
 {
     protected $fillable = [
         'ref', 'user_id', 'type', 'depart_id', 'zone_id', 'type_billet_id',
-        'quantite', 'passagers', 'prix_unitaire', 'montant', 'statut', 'expire_at',
-        'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url',
+        'quantite', 'passagers', 'prix_unitaire', 'prix_initial', 'promotion_id', 'montant', 'statut', 'expire_at',
+        'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement',
     ];
 
     protected function casts(): array
@@ -26,6 +26,7 @@ class Reservation extends Model
             'quantite' => 'integer',
             'passagers' => 'array',
             'prix_unitaire' => 'integer',
+            'prix_initial' => 'integer',
             'montant' => 'integer',
             'expire_at' => 'datetime',
         ];
@@ -57,7 +58,13 @@ class Reservation extends Model
 
     public function evenement(): ?Evenement
     {
-        return $this->depart?->evenement ?? $this->typeBillet?->evenement;
+        return $this->depart?->evenement ?? $this->typeBillet?->evenement ?? $this->reservationVip?->evenement;
+    }
+
+    /** Pour un paiement de transport privé : la réservation VIP payée. */
+    public function reservationVip(): BelongsTo
+    {
+        return $this->belongsTo(ReservationVip::class);
     }
 
     public function user(): BelongsTo
@@ -80,6 +87,18 @@ class Reservation extends Model
         return $this->belongsTo(TypeBillet::class);
     }
 
+    /** Promotion appliquée au moment de la réservation (le prix payé reste celui enregistré ici). */
+    public function promotion(): BelongsTo
+    {
+        return $this->belongsTo(Promotion::class);
+    }
+
+    /** Réduction obtenue par place (0 sans promotion). */
+    public function remiseUnitaire(): int
+    {
+        return $this->prix_initial ? max(0, (int) $this->prix_initial - (int) $this->prix_unitaire) : 0;
+    }
+
     public function paiements(): HasMany
     {
         return $this->hasMany(Paiement::class);
@@ -96,11 +115,23 @@ class Reservation extends Model
             return (int) $this->depart?->max_par_commande ?: 8;
         }
 
+        if ($this->type === ReservationType::Vip) {
+            return 1;
+        }
+
         return (int) $this->typeBillet?->max_par_commande ?: 2;
     }
 
     public function libelleOffre(): string
     {
+        if ($this->type === ReservationType::Vip) {
+            $vip = $this->reservationVip;
+
+            return 'Transport privé'.($vip?->categorie ? ' '.$vip->categorie->nom : '').' · '
+                .match ($this->nature_paiement) { 'acompte' => 'acompte', 'solde' => 'solde', default => 'paiement' }
+                .($vip?->evenement ? ' · '.$vip->evenement->titre : '');
+        }
+
         if ($this->type === ReservationType::Transport) {
             return ($this->depart?->evenement?->titre ?? 'Départ')
                 .' · '.($this->zone?->nom ?? 'Zone');

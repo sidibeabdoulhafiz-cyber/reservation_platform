@@ -16,6 +16,9 @@
     <header class="evt-hero">
         <x-evenement-cover :evenement="$evt" :badge="false" :eager="true" class="evt-cover" />
         <div class="evt-info">
+            @if ($evt->estPrive())
+                <div class="prive-tag"><x-ico name="lock" size="15" /> Événement privé · accès sur invitation</div>
+            @endif
             <div class="kicker">{{ $evt->debut_at->locale('fr')->translatedFormat('l j F Y · H\hi') }}</div>
             <h1>{{ $evt->titre }}</h1>
             @if ($evt->accroche)
@@ -27,7 +30,7 @@
                     <li><x-ico name="bus" size="17" /> Départ {{ $depart->nom }} · {{ $depart->depart_at->format('H\hi') }}@if ($depart->retour_at) · retour {{ $depart->retour_at->format('H\hi') }}@endif</li>
                 @endif
             </ul>
-            <x-partage :url="route('evenements.show', $evt)" titre="Partager"
+            <x-partage :url="$evt->urlPublique()" titre="Partager"
                 :texte="'🚌 '.$evt->titre.' · '.$evt->debut_at->locale('fr')->translatedFormat('j F').' à '.$evt->lieu.' : réservez votre aller-retour en car avec CotaTrans'" />
             @if ($evt->description)
                 <details class="desc">
@@ -130,12 +133,19 @@
                     <fieldset>
                         <legend><span class="num">{{ $n++ }}</span> Où montez-vous ?</legend>
                         <p class="hint step-hint">Le car passe par ces arrêts, dans cet ordre. Choisissez le plus proche de chez vous.</p>
+                        @php $promoDepart = $this->tarifs->map->promotionAppliquee()->filter()->first(); @endphp
+                        @if ($promoDepart)
+                            <div class="promo-band" role="note">
+                                <span class="promo-pill">{{ $promoDepart->libelleReduction() }}</span>
+                                <span><b>{{ $promoDepart->nom }}</b> · prix réduits jusqu’au {{ $promoDepart->fin_at->locale('fr')->translatedFormat('j F à H\hi') }}</span>
+                            </div>
+                        @endif
                         <ol class="route" role="radiogroup" aria-label="Itinéraire">
                             @foreach ($this->tarifs as $t)
                                 @php $choisi = (int) $zone_id === $t->zone_id; @endphp
                                 <li class="stop {{ $t->principal ? 'principal' : '' }} {{ $choisi ? 'on' : '' }}" wire:key="z-{{ $t->id }}">
                                     <button type="button" class="body" role="radio" aria-checked="{{ $choisi ? 'true' : 'false' }}"
-                                            aria-label="{{ $t->zone->nom }}, passage vers {{ $t->heure() ?? 'heure à confirmer' }}, {{ number_format($t->prix, 0, ',', ' ') }} francs"
+                                            aria-label="{{ $t->zone->nom }}, passage vers {{ $t->heure() ?? 'heure à confirmer' }}, {{ number_format($t->prixApplique(), 0, ',', ' ') }} francs{{ $t->promotionAppliquee() ? ' au lieu de '.number_format($t->prix, 0, ',', ' ') : '' }}"
                                             wire:click="choisirArret({{ $t->zone_id }})"
                                             x-on:click="$el.closest('ol').querySelectorAll('.stop').forEach(e => e.classList.remove('on')); $el.parentElement.classList.add('on')">
                                         <span class="time">{{ $t->heure() ?? '—' }}</span>
@@ -144,7 +154,11 @@
                                             <b>{{ $t->zone->nom }} @if ($t->principal)<span class="tag-main">Principal</span>@endif</b>
                                             @if ($t->point_rdv)<small>{{ $t->point_rdv }}</small>@endif
                                         </span>
-                                        <span class="price">{{ number_format($t->prix, 0, ',', ' ') }} F</span>
+                                        @if ($t->promotionAppliquee())
+                                            <span class="price promo"><s aria-label="Prix normal">{{ number_format($t->prix, 0, ',', ' ') }} F</s> {{ number_format($t->prixApplique(), 0, ',', ' ') }} F</span>
+                                        @else
+                                            <span class="price">{{ number_format($t->prix, 0, ',', ' ') }} F</span>
+                                        @endif
                                     </button>
                                 </li>
                             @endforeach
@@ -294,6 +308,9 @@
 
                     <div class="recap-lines">
                         <div><span x-text="qte + ' × ' + fcfa($wire.prixU) + ' F'">{{ $quantite }} × {{ number_format($prix, 0, ',', ' ') }} F</span><span x-text="fcfa($wire.prixU * qte) + ' F'">{{ number_format($prix * $quantite, 0, ',', ' ') }} F</span></div>
+                        @if ($transport && $tarif?->promotionAppliquee())
+                            <div class="recap-promo"><span>{{ $tarif->promotionAppliquee()->nom }}</span><span x-text="'−' + fcfa({{ (int) $tarif->prix - $tarif->prixApplique() }} * qte) + ' F'">−{{ number_format(($tarif->prix - $tarif->prixApplique()) * $quantite, 0, ',', ' ') }} F</span></div>
+                        @endif
                         <div class="recap-total"><span>Total</span><span x-text="fcfa($wire.prixU * qte) + ' FCFA'">{{ number_format($prix * $quantite, 0, ',', ' ') }} FCFA</span></div>
                     </div>
 
@@ -324,11 +341,24 @@
         </form>
     @endif
 
+    @if (\App\Support\TransportVip::actif())
+        {{-- Offre secondaire : discrète, sous la réservation du car (qui reste l'offre principale). --}}
+        <a class="vip-teaser noprint" href="{{ route('vip.demande', ['evenement' => $evt->slug]) }}">
+            <span class="vip-teaser-ico" aria-hidden="true"><x-ico name="crown" size="20" /></span>
+            <span class="vip-teaser-txt">
+                <b>Besoin de plus de confort ?</b>
+                <span>Découvrez notre transport privé : un véhicule avec chauffeur rien que pour vous et vos proches.</span>
+            </span>
+            <x-ico name="arrow-right" size="18" />
+        </a>
+    @endif
+
     <style>
         .evt-hero { display: grid; gap: 20px; margin-bottom: 26px; }
         .evt-cover { border-radius: var(--r-lg); box-shadow: var(--shadow); }
         @media (min-width: 900px) { .evt-hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: 36px; } }
         .evt-info h1 { color: var(--fg); }
+        .prive-tag { display: inline-flex; align-items: center; gap: 6px; background: var(--fg); color: #fff; font: 600 12.5px var(--body); border-radius: 99px; padding: 5px 11px; margin-bottom: 10px; }
         .lead { color: var(--muted); font-size: 1.08rem; margin: 0 0 14px; }
         .facts { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
         .facts li { display: inline-flex; align-items: center; gap: 7px; background: #fff; border: 1px solid var(--line); padding: 7px 12px; border-radius: 99px; font-size: 14.5px; font-weight: 500; }
@@ -375,6 +405,18 @@
         .recap-lines > div { display: flex; justify-content: space-between; color: var(--muted); }
         .recap-total { color: var(--fg) !important; font-weight: 700; font-size: 1.2rem; padding-top: 6px; }
         .recap-total span:last-child { color: var(--brand); }
+        .price.promo { color: var(--ok, #12805c); }
+        .price.promo s { color: var(--muted); font-weight: 500; font-size: .86em; margin-right: 4px; }
+        .promo-band { display: flex; gap: 10px; align-items: center; background: #fff4ea; border: 1px solid #ffd9b8; color: var(--fg); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; font-size: 14.5px; }
+        .promo-pill { flex: none; background: var(--accent); color: #fff; font: 700 13px var(--body); border-radius: 99px; padding: 4px 10px; }
+        .recap-promo { color: var(--ok, #12805c) !important; font-weight: 600; }
+        .vip-teaser { display: flex; align-items: center; gap: 14px; margin: 22px 0 0; padding: 16px 18px; border-radius: var(--r); text-decoration: none; color: #fff;
+            background: linear-gradient(135deg, var(--brand-dark) 0%, var(--brand) 100%); box-shadow: var(--shadow-sm); }
+        .vip-teaser:hover { box-shadow: var(--shadow); }
+        .vip-teaser-ico { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(135deg, var(--accent), #ffb37a); color: #fff; }
+        .vip-teaser-txt { display: grid; gap: 2px; flex: 1; }
+        .vip-teaser-txt span { color: rgba(255,255,255,.78); font-size: 14px; }
+        @media (max-width: 959px) { .vip-teaser { margin-bottom: 24px; } }
         .reassure { list-style: none; padding: 14px 0 0; margin: 14px 0 0; border-top: 1px solid var(--line); display: grid; gap: 8px; color: var(--muted); font-size: 14.5px; }
         .reassure li { display: flex; gap: 8px; align-items: center; }
         .reassure .ico { color: var(--ok); }
