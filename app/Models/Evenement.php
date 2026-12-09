@@ -224,8 +224,9 @@ class Evenement extends Model
     {
         $jours = collect($this->jours ?? [])->filter()
             ->map(fn ($d) => \Illuminate\Support\Carbon::parse(is_array($d) ? ($d['date'] ?? null) : $d)->startOfDay());
-        if ($jours->isEmpty() && $this->debut_at) {
-            $jours = collect([$this->debut_at->copy()->startOfDay()]);
+        // Le jour du début compte toujours : ajouter seulement « 26 déc. » à un concert qui commence le 25 donne bien 2 jours.
+        if ($this->debut_at) {
+            $jours->push($this->debut_at->copy()->startOfDay());
         }
 
         return $jours->unique(fn ($d) => $d->toDateString())->sortBy(fn ($d) => $d->timestamp)->values();
