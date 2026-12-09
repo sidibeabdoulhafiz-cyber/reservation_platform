@@ -384,7 +384,9 @@
                     @foreach ([
                         ['search', 'Choisissez l’événement', 'Concert, festival, match : recherchez par nom, lieu ou catégorie.', '30 s'],
                         ['pin', 'Votre arrêt, vos amis', 'Prenez l’arrêt le plus proche et ajoutez vos passagers par leur nom.', '1 min'],
-                        ['wallet', 'Payez en Mobile Money', 'Un seul paiement Wave pour tout le groupe, reçu lu automatiquement.', '30 s'],
+                        \App\Services\SasPay::actif()
+                            ? ['wallet', 'Payez en ligne', 'Wave, Orange Money, MTN, Moov ou carte : un seul paiement pour tout le groupe.', '30 s']
+                            : ['wallet', 'Payez en Mobile Money', 'Un seul paiement Wave pour tout le groupe, reçu lu automatiquement.', '30 s'],
                         ['qr', 'Montez à bord', 'Un QR code par passager, scanné à l’aller puis au retour.', 'Jour J'],
                     ] as $i => [$ico, $titre, $texte, $duree])
                         <li class="rt-stop" style="--i: {{ $i }}">

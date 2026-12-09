@@ -332,7 +332,7 @@
                     </div>
 
                     <ul class="reassure">
-                        <li><x-ico name="wallet" size="17" /> Paiement Mobile Money (Wave)</li>
+                        <li><x-ico name="wallet" size="17" /> {{ \App\Services\SasPay::actif() ? 'Wave, Orange Money, MTN, Moov ou carte' : 'Paiement Mobile Money (Wave)' }}</li>
                         <li><x-ico name="qr" size="17" /> Un billet QR par passager</li>
                         <li><x-ico name="clock" size="17" /> Places bloquées {{ (int) \App\Models\Setting::get('delai_paiement_min', 30) }} min pour payer</li>
                     </ul>

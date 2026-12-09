@@ -35,7 +35,11 @@
             <p>Votre transport privé est confirmé. Retrouvez le détail et votre chauffeur sur votre réservation.</p>
         @elseif ($etape === 'payer')
             <h1>{{ $estVip ? 'Payez votre transport privé' : 'Payez pour confirmer vos places' }}</h1>
-            <p>Deux étapes : vous payez sur Wave, puis vous nous envoyez la capture du reçu.</p>
+            @if (\App\Services\SasPay::actif())
+                <p>Payez en ligne par Wave, Orange Money, MTN, Moov ou carte bancaire. Vos billets arrivent automatiquement dès le paiement confirmé.</p>
+            @else
+                <p>Deux étapes : vous payez sur Wave, puis vous nous envoyez la capture du reçu.</p>
+            @endif
         @elseif ($etape === 'attendre')
             <h1>Paiement en vérification</h1>
             <p>Notre équipe vérifie votre reçu. Vos billets s’afficheront ici automatiquement et vous seront envoyés par e-mail.</p>
@@ -105,7 +109,7 @@
         @if (\App\Services\SasPay::actif())
         <section class="panel paystep" @if ($r->saspay_session_id) wire:poll.10s.visible="verifierPaiementEnLigne" @endif>
             <div class="ps-head"><span class="num">1</span><h3>Payez {{ number_format($r->montant, 0, ',', ' ') }} FCFA en ligne</h3></div>
-            <p>Wave, Orange Money, MTN, Moov ou carte. Vos billets arrivent automatiquement dès le paiement confirmé.</p>
+            <p>Wave, Orange Money, MTN, Moov ou carte bancaire. Vos billets arrivent automatiquement dès le paiement confirmé.</p>
             @if ($r->saspay_session_id)
                 <p class="hint">Paiement commencé. S’il a été refusé (solde insuffisant par exemple), rechargez votre compte puis reprenez-le. Si vous avez déjà payé, vos billets s’affichent ici tout seuls.</p>
             @endif
