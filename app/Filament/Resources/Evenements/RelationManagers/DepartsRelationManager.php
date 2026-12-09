@@ -47,6 +47,7 @@ class DepartsRelationManager extends RelationManager
                     }),
             ])
             ->headerActions([
+                $this->actionCopierJour(),
                 \App\Filament\Support\AjoutDepuisBibliotheque::action(fn () => $this->getOwnerRecord()),
                 \App\Filament\Support\ImportDocument::action($this->getOwnerRecord(), dansOnglet: true),
                 CreateAction::make()->label('Créer à la main')->modalWidth('7xl')->color('gray')
@@ -57,5 +58,35 @@ class DepartsRelationManager extends RelationManager
                 \App\Filament\Support\SuppressionDeparts::action(),
             ])
             ->toolbarActions([\App\Filament\Support\SuppressionDeparts::enMasse()]);
+    }
+
+    /** Événement sur plusieurs jours : recopier en un clic les départs d'un jour sur un autre jour. */
+    private function actionCopierJour(): \Filament\Actions\Action
+    {
+        $options = fn () => \App\Filament\Resources\TypesBillets\TypeBilletResource::optionsJours($this->getOwnerRecord());
+        $jourAvecDeparts = function () {
+            $evt = $this->getOwnerRecord();
+
+            return $evt->departs()->where('statut', '!=', 'annule')->get()
+                ->map(fn (Depart $d) => \App\Actions\Departs\CopierDepartsVersJour::jourDuDepart($evt, $d))->unique()->values();
+        };
+
+        return \Filament\Actions\Action::make('copierJour')->label('Copier les départs sur un autre jour')
+            ->icon('heroicon-o-document-duplicate')->color('primary')
+            ->visible(fn () => $this->getOwnerRecord()->surPlusieursJours() && $this->getOwnerRecord()->departs()->exists())
+            ->modalDescription('Les départs du jour choisi (véhicule, itinéraire, arrêts, prix, heures de ramassage) sont recopiés sur l’autre jour, vides de réservations. Les départs existants et leurs réservations ne changent pas. Vous pourrez ensuite modifier chaque copie (heure, véhicule, chauffeur).')
+            ->schema([
+                \Filament\Forms\Components\Select::make('source')->label('Recopier les départs du')->options($options)->required()
+                    ->default(fn () => $jourAvecDeparts()->first()),
+                \Filament\Forms\Components\Select::make('cible')->label('Vers le')->options($options)->required()->different('source')
+                    ->default(fn () => collect(array_keys($options()))->diff($jourAvecDeparts())->first()),
+            ])
+            ->action(function (array $data) {
+                $n = app(\App\Actions\Departs\CopierDepartsVersJour::class)->handle($this->getOwnerRecord(), $data['source'], $data['cible']);
+                \Filament\Notifications\Notification::make()
+                    ->title($n > 0 ? $n.' départ(s) créé(s) pour le '.\App\Models\Evenement::libelleJour($data['cible']) : 'Aucun départ à copier')
+                    ->body($n > 0 ? 'Les clients peuvent maintenant choisir ce jour sur la page de l’événement.' : 'Ce jour n’a pas de départ, ou ils existent déjà sur le jour choisi.')
+                    ->color($n > 0 ? 'success' : 'warning')->send();
+            });
     }
 }

@@ -86,14 +86,14 @@
                   },
               }">
             <div class="panel steps-panel">
-                @if ($this->jours->count() > 1)
+                @if ($evt->surPlusieursJours() && $this->jours->isNotEmpty())
                     <fieldset class="jours-evt">
                         <legend><span class="num">{{ $n++ }}</span> Quel jour venez-vous ? <span class="nb-departs">{{ $evt->joursListe()->count() }} jours</span></legend>
                         <div class="jours-chx" role="radiogroup" aria-label="Jour de l’événement">
-                            @foreach ($this->jours as $j)
-                                @php $dj = \Illuminate\Support\Carbon::parse($j)->locale('fr'); $onJ = $jour === $j; @endphp
-                                <button type="button" role="radio" aria-checked="{{ $onJ ? 'true' : 'false' }}" @class(['on' => $onJ]) wire:key="jour-{{ $j }}" wire:click="choisirJour('{{ $j }}')">
-                                    <small>{{ $dj->translatedFormat('D') }}</small><b>{{ $dj->format('j') }}</b><small>{{ $dj->translatedFormat('M') }}</small>
+                            @foreach ($evt->joursListe() as $dj)
+                                @php $j = $dj->toDateString(); $dj = $dj->copy()->locale('fr'); $onJ = $jour === $j; $dispo = $this->jours->contains($j); @endphp
+                                <button type="button" role="radio" aria-checked="{{ $onJ ? 'true' : 'false' }}" @class(['on' => $onJ]) wire:key="jour-{{ $j }}" wire:click="choisirJour('{{ $j }}')" @disabled(! $dispo)>
+                                    <small>{{ $dj->translatedFormat('D') }}</small><b>{{ $dj->format('j') }}</b><small>{{ $dispo ? $dj->translatedFormat('M') : 'Bientôt' }}</small>
                                 </button>
                             @endforeach
                         </div>
@@ -398,6 +398,7 @@
         .jours-chx button small { font-size: 12px; text-transform: capitalize; color: var(--muted); }
         .jours-chx button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
         .jours-chx button.on small { color: rgba(255,255,255,.8); }
+        .jours-chx button:disabled { opacity: .45; cursor: not-allowed; border-style: dashed; }
         .cat-jour { display: inline-block; font-weight: 700; color: var(--accent, #FB7212); }
         .qty-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
         .pax-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }

@@ -71,6 +71,39 @@ class Lot30EvenementsPlusieursJoursTest extends TestCase
             ->assertSet('jour', '2026-12-26');
     }
 
+    public function test_copier_les_departs_du_25_vers_le_26_fait_apparaitre_le_26(): void
+    {
+        Carbon::setTestNow('2026-12-10 10:00');
+        [$evt] = $this->concert();
+        \App\Models\TypeBillet::query()->delete();   // transport seulement
+        $zone = \App\Models\Zone::create(['nom' => 'Yopougon', 'prix_defaut' => 2500, 'ordre' => 1, 'actif' => true]);
+        $v = \App\Models\Vehicule::create(['nom' => 'Car 1', 'capacite' => 30, 'actif' => true]);
+        $d = \App\Models\Depart::create([
+            'evenement_id' => $evt->id, 'vehicule_id' => $v->id, 'depart_at' => '2026-12-25 16:00', 'retour_at' => '2026-12-26 01:00',
+            'places_total' => 30, 'places_reservees' => 12, 'max_par_commande' => 4, 'statut' => 'ouvert',
+        ]);
+        $d->tarifs()->create(['zone_id' => $zone->id, 'ordre' => 1, 'principal' => true, 'prix' => 2500, 'heure_ramassage' => '15:30', 'actif' => true]);
+
+        // Avant : le 26 est affiché mais pas encore réservable.
+        Livewire::test(Create::class, ['evenement' => $evt])->assertSee('Quel jour venez-vous')->assertSee('Bientôt')->assertSet('jour', '2026-12-25');
+
+        $n = app(\App\Actions\Departs\CopierDepartsVersJour::class)->handle($evt, '2026-12-25', '2026-12-26');
+        $this->assertSame(1, $n);
+        $this->assertSame(0, app(\App\Actions\Departs\CopierDepartsVersJour::class)->handle($evt, '2026-12-25', '2026-12-26'));   // pas de doublon
+
+        $copie = \App\Models\Depart::where('id', '!=', $d->id)->first();
+        $this->assertSame('2026-12-26 16:00', $copie->depart_at->format('Y-m-d H:i'));
+        $this->assertSame('2026-12-27 01:00', $copie->retour_at->format('Y-m-d H:i'));
+        $this->assertSame(0, $copie->places_reservees);
+        $this->assertSame(1, $copie->tarifs()->count());
+        $this->assertSame(12, $d->fresh()->places_reservees);   // l'original ne bouge pas
+
+        Livewire::test(Create::class, ['evenement' => $evt])
+            ->assertDontSee('Bientôt')
+            ->call('choisirJour', '2026-12-26')
+            ->assertSet('jour', '2026-12-26')->assertSet('depart_id', $copie->id);
+    }
+
     public function test_un_evenement_d_un_seul_jour_ne_change_pas(): void
     {
         Carbon::setTestNow('2026-12-10 10:00');

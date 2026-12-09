@@ -152,10 +152,7 @@ class Create extends Component
     /** Jour de l'événement que dessert un départ : le premier jour à partir de sa date (un car de la veille au soir va au jour suivant). */
     public function jourDuDepart($depart): string
     {
-        $jours = $this->evenement->joursListe();
-        $date = $depart->depart_at->copy()->startOfDay();
-
-        return ($jours->first(fn ($j) => $j->gte($date)) ?? $jours->last())->toDateString();
+        return \App\Actions\Departs\CopierDepartsVersJour::jourDuDepart($this->evenement, $depart);
     }
 
     public function choisirArret(int $zoneId): void
