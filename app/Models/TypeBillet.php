@@ -11,7 +11,7 @@ class TypeBillet extends Model
     protected $table = 'types_billets';
 
     protected $fillable = [
-        'evenement_id', 'nom', 'description', 'prix', 'quota', 'vendus',
+        'evenement_id', 'jour', 'nom', 'description', 'prix', 'quota', 'vendus',
         'max_par_commande', 'vente_debut_at', 'vente_fin_at', 'actif', 'ordre',
     ];
 
@@ -25,6 +25,7 @@ class TypeBillet extends Model
             'vente_debut_at' => 'datetime',
             'vente_fin_at' => 'datetime',
             'actif' => 'boolean',
+            'jour' => 'date',
         ];
     }
 
@@ -55,6 +56,31 @@ class TypeBillet extends Model
         }
 
         return true;
+    }
+
+    /**
+     * Jours où ce billet d'entrée permet d'entrer : son jour, sinon tous les jours de l'événement (pass).
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Support\Carbon>
+     */
+    public function joursValides(): \Illuminate\Support\Collection
+    {
+        if ($this->jour) {
+            return collect([$this->jour->copy()->startOfDay()]);
+        }
+
+        return $this->evenement?->joursListe() ?? collect();
+    }
+
+    /** Texte du jour pour le client : « jeu. 25 déc. », « Pass 2 jours » ou null pour un événement d'un seul jour. */
+    public function libelleValidite(): ?string
+    {
+        if ($this->jour) {
+            return Evenement::libelleJour($this->jour);
+        }
+        $n = $this->evenement?->joursListe()->count() ?? 1;
+
+        return $n > 1 ? 'Pass '.$n.' jours' : null;
     }
 
     public function placesRestantes(): int

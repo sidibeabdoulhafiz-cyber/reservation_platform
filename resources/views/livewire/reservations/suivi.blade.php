@@ -57,7 +57,7 @@
                 @if ($estVip)
                     <div class="hint" style="margin:2px 0 0">{{ $vip?->ref }} · {{ $vip?->trajet() }}</div>
                 @elseif ($r->type !== \App\Enums\ReservationType::Transport)
-                    <div class="hint" style="margin:2px 0 0">{{ $r->typeBillet?->nom }}</div>
+                    <div class="hint" style="margin:2px 0 0">{{ $r->typeBillet?->nom }}@if ($r->typeBillet?->libelleValidite()) · {{ $r->typeBillet->libelleValidite() }}@endif</div>
                 @endif
             </div>
             <span class="badge {{ $r->statut->value }}">{{ $r->statut->getLabel() }}</span>

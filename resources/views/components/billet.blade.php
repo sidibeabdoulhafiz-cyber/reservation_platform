@@ -46,6 +46,7 @@
                 @endif
                 @if ($billet->typeBillet)
                     <div><dt>Catégorie</dt><dd>{{ $billet->typeBillet->nom }}</dd></div>
+                    @if ($billet->typeBillet->libelleValidite())<div><dt>Valable</dt><dd><b>{{ ucfirst($billet->typeBillet->libelleValidite()) }}</b></dd></div>@endif
                 @endif
             </dl>
         </div>

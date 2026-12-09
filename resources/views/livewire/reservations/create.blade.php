@@ -86,6 +86,20 @@
                   },
               }">
             <div class="panel steps-panel">
+                @if ($this->jours->count() > 1)
+                    <fieldset class="jours-evt">
+                        <legend><span class="num">{{ $n++ }}</span> Quel jour venez-vous ? <span class="nb-departs">{{ $evt->joursListe()->count() }} jours</span></legend>
+                        <div class="jours-chx" role="radiogroup" aria-label="Jour de l’événement">
+                            @foreach ($this->jours as $j)
+                                @php $dj = \Illuminate\Support\Carbon::parse($j)->locale('fr'); $onJ = $jour === $j; @endphp
+                                <button type="button" role="radio" aria-checked="{{ $onJ ? 'true' : 'false' }}" @class(['on' => $onJ]) wire:key="jour-{{ $j }}" wire:click="choisirJour('{{ $j }}')">
+                                    <small>{{ $dj->translatedFormat('D') }}</small><b>{{ $dj->format('j') }}</b><small>{{ $dj->translatedFormat('M') }}</small>
+                                </button>
+                            @endforeach
+                        </div>
+                        <p class="hint step-hint">Chaque jour a ses propres départs et billets. Pour venir plusieurs jours, faites une réservation par jour.</p>
+                    </fieldset>
+                @endif
                 @if ($this->departs->isNotEmpty() && $this->typesBillets->isNotEmpty())
                     <div class="seg seg-full" role="tablist" aria-label="Type de réservation">
                         <button type="button" role="tab" aria-selected="{{ $transport ? 'true' : 'false' }}" class="{{ $transport ? 'on' : '' }}" wire:click="$set('canal', 'transport')"><x-ico name="bus" size="18" /> Transport</button>
@@ -176,6 +190,7 @@
                                     <span>
                                         <span>
                                             <b>{{ $cat->nom }}</b>
+                                            @if ($cat->libelleValidite())<small class="cat-jour">{{ $cat->libelleValidite() }}</small>@endif
                                             <small>{{ $cat->description ?: ($reste === 0 ? 'Épuisé' : $reste.' restant(s)') }}</small>
                                         </span>
                                         <span class="price">{{ number_format($cat->prix, 0, ',', ' ') }} F</span>
@@ -376,6 +391,14 @@
         .seg button.on { background: #fff; color: var(--brand); font-weight: 600; box-shadow: var(--shadow-sm); }
         .seg-full { display: grid; grid-template-columns: 1fr 1fr; width: 100%; margin-bottom: 24px; }
         .step-hint { margin: -4px 0 12px; }
+        .jours-evt { margin-bottom: 22px; }
+        .jours-chx { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+        .jours-chx button { display: grid; justify-items: center; gap: 1px; min-width: 70px; padding: 9px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff; color: var(--ink, #10233a); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .jours-chx button b { font-size: 22px; line-height: 1.1; }
+        .jours-chx button small { font-size: 12px; text-transform: capitalize; color: var(--muted); }
+        .jours-chx button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+        .jours-chx button.on small { color: rgba(255,255,255,.8); }
+        .cat-jour { display: inline-block; font-weight: 700; color: var(--accent, #FB7212); }
         .qty-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
         .pax-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
         .pax-list .field { margin-bottom: 10px; }

@@ -77,14 +77,8 @@ class Scanner extends Component
             'numero.required' => 'Scannez ou saisissez le numéro du billet.',
         ]);
 
-        $depart = (int) $this->departId;
-        if ($depart === 0 && $this->departsControlables->isNotEmpty()) {
-            $this->statut = 'hors_date';
-            $this->message = 'Choisissez d’abord le départ (véhicule et heure) que vous contrôlez.';
-            $this->detail = null;
-
-            return;
-        }
+        // Sans départ choisi, un billet d'entrée peut quand même être contrôlé ; un billet de transport est refusé (voir ScanBillet).
+        $depart = (int) $this->departId ?: null;
 
         $resultat = $scan->handle($this->numero, Auth::user(), $this->sens, $depart);
         unset($this->passagers);
@@ -97,6 +91,7 @@ class Scanner extends Component
             'siege' => $billet->siege,
             'passager' => $billet->nom_passager,
             'evenement' => $billet->depart?->evenement?->titre ?? $billet->typeBillet?->evenement?->titre,
+            'jour' => $billet->depart ? \App\Models\Evenement::libelleJour($billet->depart->depart_at) : $billet->typeBillet?->libelleValidite(),
             'arret' => $billet->reservation?->zone?->nom,
             'aller' => $billet->aller_scanne_at?->format('H:i'),
             'retour' => $billet->retour_scanne_at?->format('H:i'),

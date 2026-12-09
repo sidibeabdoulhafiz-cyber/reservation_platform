@@ -12,7 +12,7 @@ class Evenement extends Model
     protected $fillable = [
         'titre', 'accroche', 'categorie', 'slug', 'description', 'lieu', 'ville',
         'debut_at', 'fin_at', 'image_path', 'lien_whatsapp', 'statut', 'a_la_une', 'position_une',
-        'visibilite', 'lien_actif', 'lien_expire_at', 'code_acces',
+        'visibilite', 'lien_actif', 'lien_expire_at', 'code_acces', 'jours',
     ];
 
     /** Le jeton du lien privé et le code d'accès ne sortent jamais dans un tableau ou du JSON. */
@@ -28,6 +28,7 @@ class Evenement extends Model
             'lien_actif' => 'boolean',
             'lien_expire_at' => 'datetime',
             'code_acces' => 'encrypted',
+            'jours' => 'array',
         ];
     }
 
@@ -205,6 +206,39 @@ class Evenement extends Model
 
     public function dateCourte(): string
     {
+        if ($this->surPlusieursJours()) {
+            $j = $this->joursListe();
+
+            return $j->first()->locale('fr')->translatedFormat('D j').' – '.$j->last()->locale('fr')->translatedFormat('D j M').' · '.$j->count().' jours';
+        }
+
         return $this->debut_at->locale('fr')->translatedFormat('D j M · H\hi');
+    }
+
+    /**
+     * Les jours de l'événement, triés (dates à minuit). Sans jours renseignés : le seul jour du début.
+     *
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Support\Carbon>
+     */
+    public function joursListe(): \Illuminate\Support\Collection
+    {
+        $jours = collect($this->jours ?? [])->filter()
+            ->map(fn ($d) => \Illuminate\Support\Carbon::parse(is_array($d) ? ($d['date'] ?? null) : $d)->startOfDay());
+        if ($jours->isEmpty() && $this->debut_at) {
+            $jours = collect([$this->debut_at->copy()->startOfDay()]);
+        }
+
+        return $jours->unique(fn ($d) => $d->toDateString())->sortBy(fn ($d) => $d->timestamp)->values();
+    }
+
+    public function surPlusieursJours(): bool
+    {
+        return $this->joursListe()->count() > 1;
+    }
+
+    /** « jeu. 25 déc. » */
+    public static function libelleJour(\DateTimeInterface|string $jour): string
+    {
+        return \Illuminate\Support\Carbon::parse($jour)->locale('fr')->translatedFormat('D j M');
     }
 }

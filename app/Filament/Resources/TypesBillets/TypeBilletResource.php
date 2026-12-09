@@ -43,7 +43,12 @@ class TypeBilletResource extends Resource
     public static function champs(bool $avecEvenement = true): array
     {
         return [
-            ...($avecEvenement ? [Select::make('evenement_id')->label('Événement')->relationship('evenement', 'titre')->required()->searchable()->preload()] : []),
+            ...($avecEvenement ? [Select::make('evenement_id')->label('Événement')->relationship('evenement', 'titre')->required()->searchable()->preload()->live()] : []),
+            Select::make('jour')->label('Jour d’entrée')
+                ->options(fn (\Filament\Schemas\Components\Utilities\Get $get, $livewire) => static::optionsJours(static::evenementDuFormulaire($get, $livewire)))
+                ->visible(fn (\Filament\Schemas\Components\Utilities\Get $get, $livewire) => count(static::optionsJours(static::evenementDuFormulaire($get, $livewire))) > 1)
+                ->placeholder('Tous les jours (pass)')
+                ->helperText('Événement sur plusieurs jours : le billet ne permet d’entrer que ce jour-là. « Tous les jours » = pass valable chaque jour, une entrée par jour.'),
             TextInput::make('nom')->label('Catégorie')->placeholder('Ex. Grand public, VIP')->required(),
             Textarea::make('description')->rows(2),
             AideFrais::sur(TextInput::make('prix')->numeric()->minValue(0)->suffix('FCFA')->required()),
@@ -56,12 +61,28 @@ class TypeBilletResource extends Resource
         ];
     }
 
+    /** @return array<string, string> jours de l'événement proposés dans la liste (« 2026-12-25 » => « Jeu. 25 déc. ») */
+    public static function optionsJours(?\App\Models\Evenement $evenement): array
+    {
+        return $evenement?->joursListe()
+            ->mapWithKeys(fn ($j) => [$j->toDateString() => ucfirst(\App\Models\Evenement::libelleJour($j))])->all() ?? [];
+    }
+
+    private static function evenementDuFormulaire(\Filament\Schemas\Components\Utilities\Get $get, $livewire): ?\App\Models\Evenement
+    {
+        if (method_exists($livewire, 'getOwnerRecord')) {
+            return $livewire->getOwnerRecord();
+        }
+
+        return \App\Models\Evenement::find($get('evenement_id'));
+    }
+
     public static function table(Table $table): Table
     {
         return $table
             ->columns([
                 TextColumn::make('evenement.titre')->label('Événement'),
-                TextColumn::make('nom')->searchable(),
+                TextColumn::make('nom')->searchable()->description(fn (\App\Models\TypeBillet $record) => $record->libelleValidite()),
                 TextColumn::make('prix')->formatStateUsing(fn ($state) => number_format((int) $state, 0, ',', ' ').' FCFA'),
                 TextColumn::make('vendus'),
                 TextColumn::make('quota'),

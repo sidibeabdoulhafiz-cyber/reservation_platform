@@ -31,7 +31,7 @@ class TypesBilletsRelationManager extends RelationManager
             ->emptyStateHeading('Aucun billet d’entrée')
             ->emptyStateDescription('Facultatif : seulement si CotaTrans vend aussi l’entrée de l’événement.')
             ->columns([
-                TextColumn::make('nom')->label('Catégorie'),
+                TextColumn::make('nom')->label('Catégorie')->description(fn (\App\Models\TypeBillet $record) => $record->libelleValidite()),
                 TextColumn::make('prix')->formatStateUsing(fn ($state) => number_format((int) $state, 0, ',', ' ').' FCFA'),
                 TextColumn::make('vendus')->label('Vendus'),
                 TextColumn::make('quota'),

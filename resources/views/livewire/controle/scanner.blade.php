@@ -37,6 +37,7 @@
                         @if ($detail['arret']) · {{ $detail['arret'] }} @endif
                         @if ($detail['siege']) · siège {{ $detail['siege'] }} @endif
                         @if ($detail['evenement']) · {{ $detail['evenement'] }} @endif
+                        @if ($detail['jour'] ?? null) · {{ $detail['jour'] }} @endif
                     </div>
                     @if (($detail['sens'] ?? '') !== 'entree')
                         <div class="res-legs">

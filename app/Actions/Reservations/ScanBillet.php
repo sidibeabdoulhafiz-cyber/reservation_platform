@@ -54,8 +54,17 @@ class ScanBillet
                 return $this->resultat('annule', 'Ce billet a été annulé.', $billet, $sens);
             }
 
+            // Billet de transport : l'agent doit avoir choisi le départ (véhicule et date) qu'il contrôle.
+            if ($billet->depart_id && ! $departId) {
+                if ($billet->statut === BilletStatus::Utilise) {
+                    return $this->resultat('utilise', 'Ce billet a déjà servi (aller et retour).', $billet, $sens);
+                }
+
+                return $this->resultat('hors_date', 'Billet de transport : choisissez d’abord le départ (véhicule et heure) que vous contrôlez.', $billet, $sens);
+            }
+
             // Départ choisi par l'agent : le billet doit être pour ce véhicule, et la date doit correspondre.
-            if ($departId !== null && $billet->depart_id) {
+            if ($departId && $billet->depart_id) {
                 $choisi = Depart::with('evenement')->find($departId);
 
                 if (! $choisi || ! self::fenetreOuverte($choisi)) {
@@ -70,15 +79,9 @@ class ScanBillet
                 }
             }
 
-            // Billet d'entrée : contrôle unique.
+            // Billet d'entrée : valable seulement pour son événement, son ou ses jours, et une seule fois par jour.
             if (! $billet->depart_id) {
-                if ($billet->statut === BilletStatus::Utilise) {
-                    return $this->resultat('utilise', 'Billet déjà utilisé'.$this->le($billet->utilise_at).'.', $billet, 'entree');
-                }
-
-                $billet->update(['statut' => BilletStatus::Utilise, 'utilise_at' => now(), 'scanne_par' => $acteur->id]);
-
-                return $this->resultat('valide', 'Billet valide. Entrée autorisée.', $billet->fresh(), 'entree');
+                return $this->entree($billet, $acteur, $departId);
             }
 
             if ($sens === 'aller') {
@@ -122,6 +125,60 @@ class ScanBillet
                 $sens,
             );
         });
+    }
+
+    /**
+     * Jour du contrôle : le jour de l'événement dont la plage d'entrée contient maintenant.
+     * Plage d'un jour J : de J à 5 h jusqu'au lendemain 8 h (soirées qui finissent tard).
+     */
+    public static function jourEnCours(\Illuminate\Support\Collection $jours): ?string
+    {
+        $ouverts = $jours->filter(fn ($j) => now()->between($j->copy()->setTime(5, 0), $j->copy()->addDay()->setTime(8, 0)));
+
+        return $ouverts->sortByDesc(fn ($j) => $j->timestamp)->first()?->toDateString();
+    }
+
+    private function entree(Billet $billet, User $acteur, ?int $departId): array
+    {
+        $type = $billet->typeBillet;
+        $evenement = $type?->evenement;
+
+        // L'agent contrôle un départ d'un autre événement : on le signale.
+        if ($departId && ($choisi = Depart::find($departId)) && $evenement && (int) $choisi->evenement_id !== (int) $evenement->id) {
+            return $this->resultat('mauvais_depart', 'Ce billet d’entrée est pour un autre événement : '.$evenement->titre.'.', $billet, 'entree');
+        }
+
+        // Contrôle du jour seulement pour un événement sur plusieurs jours : un événement d'un jour garde la règle d'avant (une seule entrée).
+        $jours = ($type && ($type->jour || $evenement?->surPlusieursJours())) ? $type->joursValides() : collect();
+        $jour = self::jourEnCours($jours);
+        if ($jours->isNotEmpty() && ! $jour) {
+            $quand = $jours->map(fn ($j) => \App\Models\Evenement::libelleJour($j))->implode(', ');
+
+            return $this->resultat('hors_date', 'Ce billet n’est pas valable aujourd’hui. Valable : '.$quand.($evenement ? ' ('.$evenement->titre.')' : '').'.', $billet, 'entree');
+        }
+
+        $entrees = $billet->entrees ?? [];
+        $cle = $jour ?? 'unique';
+        // Ancien contrôle (avant les jours) ou entrée de ce jour déjà faite : refus.
+        if (isset($entrees[$cle]) || ($billet->statut === BilletStatus::Utilise && $entrees === [])) {
+            $quand = isset($entrees[$cle]) ? \Illuminate\Support\Carbon::parse($entrees[$cle]) : $billet->utilise_at;
+
+            return $this->resultat('utilise', ($jours->count() > 1 ? 'Entrée du '.\App\Models\Evenement::libelleJour($cle).' déjà contrôlée' : 'Billet déjà utilisé').$this->le($quand).'.', $billet, 'entree');
+        }
+
+        $entrees[$cle] = now()->toDateTimeString();
+        $tousUtilises = $jours->isEmpty() || $jours->every(fn ($j) => isset($entrees[$j->toDateString()]));
+        $billet->update([
+            'entrees' => $entrees,
+            'statut' => $tousUtilises ? BilletStatus::Utilise : $billet->statut,
+            'utilise_at' => now(),
+            'scanne_par' => $acteur->id,
+        ]);
+
+        $suite = $tousUtilises ? '' : ' Encore valable : '.$jours->reject(fn ($j) => isset($entrees[$j->toDateString()]))
+            ->map(fn ($j) => \App\Models\Evenement::libelleJour($j))->implode(', ').'.';
+
+        return $this->resultat('valide', 'Billet valide. Entrée autorisée'.($jours->count() > 1 ? ' pour le '.\App\Models\Evenement::libelleJour($cle) : '').'.'.$suite, $billet->fresh(), 'entree');
     }
 
     private function le($date): string

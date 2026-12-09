@@ -105,6 +105,17 @@ class EvenementResource extends Resource
                     TextInput::make('ville')->label('Ville')->default('Abidjan')->required(),
                     ...\App\Filament\Support\Dates::jourEtHeure('debut_at', 'Début', aide: 'Cette date pré-remplit les départs de l’événement.'),
                     ...\App\Filament\Support\Dates::jourEtHeure('fin_at', 'Fin', obligatoire: false),
+                    \Filament\Forms\Components\Repeater::make('jours')->label('Événement sur plusieurs jours (facultatif)')
+                        ->simple(\Filament\Forms\Components\DatePicker::make('date')->displayFormat('d/m/Y')->required())
+                        ->addActionLabel('Ajouter un jour')->reorderable(false)->maxItems(7)->defaultItems(0)
+                        ->helperText('Ex. concert les 25 et 26 décembre : ajoutez les deux dates. Chaque catégorie de billet d’entrée peut alors être liée à un jour (ou valoir pour tous les jours) et les clients choisissent leur jour. Laissez vide pour un événement d’un seul jour.')
+                        ->rule(fn () => function (string $attr, $value, \Closure $fail) {
+                            $dates = collect($value)->map(fn ($d) => is_array($d) ? ($d['date'] ?? null) : $d)->filter();
+                            if ($dates->count() !== $dates->unique()->count()) {
+                                $fail('Le même jour est ajouté deux fois.');
+                            }
+                        })
+                        ->columnSpanFull(),
                 ])
                 ->columnSpan(['default' => 'full', 'lg' => 2]),
             Section::make('Mise en avant')

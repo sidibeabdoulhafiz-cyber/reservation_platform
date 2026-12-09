@@ -33,6 +33,9 @@ class Create extends Component
 
     public int|string $type_billet_id = 0;
 
+    /** Événement sur plusieurs jours : le jour choisi (AAAA-MM-JJ). Vide pour un événement d'un seul jour. */
+    public string $jour = '';
+
     public int $quantite = 1;
 
     /** Noms des passagers (un par place). Le passager 1 est le payeur par défaut. */
@@ -119,6 +122,42 @@ class Create extends Component
         }
     }
 
+    public function choisirJour(string $jour): void
+    {
+        if ($this->jours->contains($jour) && $this->jour !== $jour) {
+            $this->jour = $jour;
+            $this->depart_id = 0;
+            $this->zone_id = 0;
+            $this->type_billet_id = 0;
+            $this->assurerSelection();
+        }
+    }
+
+    /** Jours de l'événement où il y a quelque chose à réserver (vide si l'événement dure un seul jour). */
+    #[Computed]
+    public function jours(): Collection
+    {
+        if (! $this->evenement->surPlusieursJours()) {
+            return collect();
+        }
+        $departs = $this->tousDeparts;
+        $types = $this->tousTypesBillets;
+
+        return $this->evenement->joursListe()->map(fn ($j) => $j->toDateString())
+            ->filter(fn (string $j) => $departs->contains(fn ($d) => $this->jourDuDepart($d) === $j)
+                || $types->contains(fn ($t) => ! $t->jour || $t->jour->toDateString() === $j))
+            ->values();
+    }
+
+    /** Jour de l'événement que dessert un départ : le premier jour à partir de sa date (un car de la veille au soir va au jour suivant). */
+    public function jourDuDepart($depart): string
+    {
+        $jours = $this->evenement->joursListe();
+        $date = $depart->depart_at->copy()->startOfDay();
+
+        return ($jours->first(fn ($j) => $j->gte($date)) ?? $jours->last())->toDateString();
+    }
+
     public function choisirArret(int $zoneId): void
     {
         if ($this->tarifs->contains('zone_id', $zoneId)) {
@@ -135,8 +174,16 @@ class Create extends Component
         }
     }
 
+    /** Départs du jour choisi (tous les départs pour un événement d'un seul jour). */
     #[Computed]
     public function departs(): Collection
+    {
+        return $this->jour === '' ? $this->tousDeparts
+            : $this->tousDeparts->filter(fn ($d) => $this->jourDuDepart($d) === $this->jour)->values();
+    }
+
+    #[Computed]
+    public function tousDeparts(): Collection
     {
         return $this->evenement->departs()
             ->ouverts()
@@ -167,8 +214,16 @@ class Create extends Component
         return $this->tarifs->firstWhere('zone_id', (int) $this->zone_id);
     }
 
+    /** Catégories de billets valables le jour choisi : celles de ce jour et les pass (sans jour). */
     #[Computed]
     public function typesBillets(): Collection
+    {
+        return $this->jour === '' ? $this->tousTypesBillets
+            : $this->tousTypesBillets->filter(fn ($t) => ! $t->jour || $t->jour->toDateString() === $this->jour)->values();
+    }
+
+    #[Computed]
+    public function tousTypesBillets(): Collection
     {
         return $this->evenement->typesBillets()
             ->where('actif', true)
@@ -479,7 +534,16 @@ class Create extends Component
 
     private function assurerSelection(): void
     {
-        unset($this->depart, $this->tarifs, $this->tarif, $this->typeBillet);
+        // Jour : garder celui choisi s'il est proposé, sinon celui du départ ou du billet déjà choisi, sinon le premier.
+        if ($this->jours->isEmpty()) {
+            $this->jour = '';
+        } elseif (! $this->jours->contains($this->jour)) {
+            $d = $this->tousDeparts->firstWhere('id', (int) $this->depart_id);
+            $t = $this->tousTypesBillets->firstWhere('id', (int) $this->type_billet_id);
+            $voulu = $d ? $this->jourDuDepart($d) : $t?->jour?->toDateString();
+            $this->jour = $this->jours->contains($voulu) ? $voulu : $this->jours->first();
+        }
+        unset($this->departs, $this->typesBillets, $this->depart, $this->tarifs, $this->tarif, $this->typeBillet);
 
         if ($this->canal === 'transport' && $this->departs->isEmpty() && $this->typesBillets->isNotEmpty()) {
             $this->canal = 'billet';

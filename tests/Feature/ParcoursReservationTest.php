@@ -100,18 +100,24 @@ class ParcoursReservationTest extends TestCase
         $this->assertCount(2, $payee->billets->pluck('siege')->unique());
 
         $scan = app(ScanBillet::class);
-        $premier = $scan->handle($payee->billets[0]->numero, $controleur);
+        // Sans départ choisi par l'agent, un billet de transport n'est jamais validé.
+        $this->assertSame('hors_date', $scan->handle($payee->billets[0]->numero, $controleur)['statut']);
+
+        // L'agent contrôle le bon départ, le jour du départ.
+        $depart->update(['depart_at' => now()->addHour()]);
+        $d = $depart->id;
+        $premier = $scan->handle($payee->billets[0]->numero, $controleur, 'aller', $d);
         $this->assertSame('valide', $premier['statut']);
 
         // Aller-retour : un second contrôle « aller » est refusé, mais le billet reste valable pour le retour.
-        $second = $scan->handle($payee->billets[0]->numero, $controleur);
+        $second = $scan->handle($payee->billets[0]->numero, $controleur, 'aller', $d);
         $this->assertSame('utilise', $second['statut']);
         $this->assertSame(BilletStatus::Valide, $payee->billets[0]->fresh()->statut);
 
-        $retour = $scan->handle($payee->billets[0]->numero, $controleur, 'retour');
+        $retour = $scan->handle($payee->billets[0]->numero, $controleur, 'retour', $d);
         $this->assertSame('valide', $retour['statut']);
         $this->assertSame(BilletStatus::Utilise, $payee->billets[0]->fresh()->statut);
-        $this->assertSame('utilise', $scan->handle($payee->billets[0]->numero, $controleur, 'retour')['statut']);
+        $this->assertSame('utilise', $scan->handle($payee->billets[0]->numero, $controleur, 'retour', $d)['statut']);
     }
 
     /**
