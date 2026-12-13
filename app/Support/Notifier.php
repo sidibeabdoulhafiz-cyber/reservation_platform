@@ -54,6 +54,15 @@ final class Notifier
             return;
         }
 
+        if ($reservation->type === \App\Enums\ReservationType::Groupe && $reservation->voyageGroupe) {
+            $g = $reservation->voyageGroupe->fresh();
+            $reste = $g->resteAPayer();
+            self::dossier($g, 'Paiement reçu, voyage confirmé', 'nous avons reçu '.number_format((int) $reservation->montant, 0, ',', ' ').' FCFA. Votre voyage de groupe est confirmé.'
+                .($reste > 0 ? ' Reste à régler : '.number_format($reste, 0, ',', ' ').' FCFA avant le départ.' : ''));
+
+            return;
+        }
+
         self::envoyer($reservation, new BilletsConfirmes($reservation));
         Alertes::envoyer($reservation->user, 'Billets confirmés', 'Votre paiement est validé, vos billets sont prêts.', route('reservations.show', $reservation));
     }
@@ -98,6 +107,40 @@ final class Notifier
             }
         }
         Alertes::envoyer($vip->user, $titre, ucfirst($texte), route('vip.suivi', $vip));
+    }
+
+    /** Étape d'un voyage de groupe ou d'un contrat de transport régulier : e-mail au contact, alerte s'il a un compte. */
+    public static function dossier(\App\Models\VoyageGroupe|\App\Models\TransportRegulier $dossier, string $titre, string $texte): void
+    {
+        if ($dossier->contact_email) {
+            try {
+                $envoi = Mail::to($dossier->contact_email, $dossier->contact_nom);
+                $mail = new \App\Mail\InfoDossierTransport($dossier, $titre, $texte);
+                config('mail.en_file') ? $envoi->queue($mail) : $envoi->send($mail);
+            } catch (Throwable $e) {
+                report($e);
+                JournalEmails::echec((string) $dossier->contact_email, 'InfoDossierTransport', $e);
+            }
+        }
+        if ($dossier->user) {
+            Alertes::envoyer($dossier->user, $titre, ucfirst($texte), $dossier->urlSuivi());
+        }
+    }
+
+    /** Nouvelle demande de voyage de groupe ou de transport régulier : prévient l'équipe. */
+    public static function dossierEquipe(\App\Models\VoyageGroupe|\App\Models\TransportRegulier $dossier, string $titre, string $texte): void
+    {
+        $email = Setting::get('email_reception') ?: config('mail.from.address');
+        if (! $email) {
+            return;
+        }
+        try {
+            $mail = new \App\Mail\InfoDossierTransport($dossier, $titre, $texte, true);
+            config('mail.en_file') ? Mail::to($email)->queue($mail) : Mail::to($email)->send($mail);
+        } catch (Throwable $e) {
+            report($e);
+            JournalEmails::echec((string) $email, 'InfoDossierTransport', $e);
+        }
     }
 
     /** Nouvelle demande de transport privé : prévient l'équipe (adresse de réception des messages du site). */

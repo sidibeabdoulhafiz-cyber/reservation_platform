@@ -13,6 +13,11 @@ class SitemapController extends Controller
         $urls = [
             ['loc' => route('home'), 'changefreq' => 'daily', 'priority' => '1.0', 'lastmod' => now()->toAtomString()],
             ['loc' => route('organisateurs'), 'changefreq' => 'monthly', 'priority' => '0.6'],
+            ['loc' => route('groupe.demande'), 'changefreq' => 'monthly', 'priority' => '0.8'],
+            ['loc' => route('regulier.scolaire'), 'changefreq' => 'monthly', 'priority' => '0.8'],
+            ['loc' => route('regulier.personnel'), 'changefreq' => 'monthly', 'priority' => '0.8'],
+            ...collect(\App\Support\TransportGroupe::DESTINATIONS)->keys()
+                ->map(fn ($slug) => ['loc' => route('groupe.destination', $slug), 'changefreq' => 'monthly', 'priority' => '0.7'])->all(),
             ['loc' => route('contact'), 'changefreq' => 'yearly', 'priority' => '0.4'],
             ['loc' => route('confidentialite'), 'changefreq' => 'yearly', 'priority' => '0.2'],
         ];

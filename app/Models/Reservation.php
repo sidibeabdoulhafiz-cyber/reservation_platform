@@ -13,7 +13,7 @@ class Reservation extends Model
     protected $fillable = [
         'ref', 'user_id', 'type', 'depart_id', 'zone_id', 'type_billet_id',
         'quantite', 'passagers', 'prix_unitaire', 'prix_initial', 'promotion_id', 'montant', 'statut', 'expire_at',
-        'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement',
+        'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement', 'voyage_groupe_id',
     ];
 
     protected function casts(): array
@@ -67,6 +67,36 @@ class Reservation extends Model
         return $this->belongsTo(ReservationVip::class);
     }
 
+    /** Pour un paiement de voyage de groupe : le voyage payé. */
+    public function voyageGroupe(): BelongsTo
+    {
+        return $this->belongsTo(VoyageGroupe::class);
+    }
+
+    /** Paiement d'un transport sur devis (privé ou groupe) : ni place de car, ni billet QR. */
+    public function estPaiementDeDossier(): bool
+    {
+        return in_array($this->type, [ReservationType::Vip, ReservationType::Groupe], true);
+    }
+
+    /** Page du dossier payé (transport privé ou voyage de groupe). */
+    public function lienDossier(): ?string
+    {
+        return match ($this->type) {
+            ReservationType::Vip => $this->reservationVip ? route('vip.suivi', $this->reservationVip) : null,
+            ReservationType::Groupe => $this->voyageGroupe?->urlSuivi(),
+            default => null,
+        };
+    }
+
+    /** Référence et trajet du dossier payé. */
+    public function resumeDossier(): ?string
+    {
+        $d = $this->type === ReservationType::Groupe ? $this->voyageGroupe : $this->reservationVip;
+
+        return $d ? $d->ref.' · '.$d->trajet() : null;
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -115,7 +145,7 @@ class Reservation extends Model
             return (int) $this->depart?->max_par_commande ?: 8;
         }
 
-        if ($this->type === ReservationType::Vip) {
+        if ($this->estPaiementDeDossier()) {
             return 1;
         }
 
@@ -130,6 +160,17 @@ class Reservation extends Model
             return 'Transport privé'.($vip?->categorie ? ' '.$vip->categorie->nom : '').' · '
                 .match ($this->nature_paiement) { 'acompte' => 'acompte', 'solde' => 'solde', default => 'paiement' }
                 .($vip?->evenement ? ' · '.$vip->evenement->titre : '');
+        }
+
+        if ($this->type === ReservationType::Groupe) {
+            $g = $this->voyageGroupe;
+            $nature = match ($this->nature_paiement) {
+                'acompte' => 'acompte',
+                'solde' => 'solde',
+                default => 'paiement',
+            };
+
+            return 'Voyage de groupe'.($g ? ' '.$g->ville_depart.' → '.$g->ville_arrivee : '').' · '.$nature;
         }
 
         if ($this->type === ReservationType::Transport) {

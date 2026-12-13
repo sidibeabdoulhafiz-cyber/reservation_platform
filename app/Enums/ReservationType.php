@@ -9,6 +9,7 @@ enum ReservationType: string implements HasLabel
     case Transport = 'transport';
     case Billet = 'billet';
     case Vip = 'vip';
+    case Groupe = 'groupe';
 
     public function getLabel(): string
     {
@@ -16,6 +17,7 @@ enum ReservationType: string implements HasLabel
             self::Transport => 'Place en véhicule',
             self::Billet => 'Billet d\'événement',
             self::Vip => 'Transport privé (VIP)',
+            self::Groupe => 'Voyage de groupe',
         };
     }
 
@@ -25,6 +27,7 @@ enum ReservationType: string implements HasLabel
             self::Transport => 'TR',
             self::Billet => 'EV',
             self::Vip => 'VP',
+            self::Groupe => 'VG',
         };
     }
 }

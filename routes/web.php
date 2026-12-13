@@ -24,6 +24,13 @@ Route::get('/evenements/acces/{jeton}', Create::class)->middleware('throttle:60,
 Route::get('/evenements/{evenement}', Create::class)->name('evenements.show');
 Route::get('/organisateurs', Organisateurs::class)->name('organisateurs');
 Route::get('/transport-prive', \App\Livewire\Vip\Demande::class)->name('vip.demande');
+// Voyages de groupe de ville en ville et transport régulier (scolaire, universitaire, personnel) : pages indexables + suivi par lien secret.
+Route::get('/voyage-de-groupe', \App\Livewire\Groupes\Demande::class)->name('groupe.demande');
+Route::get('/voyage-de-groupe/suivi/{voyageGroupe}', \App\Livewire\Groupes\Suivi::class)->middleware('throttle:60,1')->name('groupe.suivi');
+Route::get('/voyage-de-groupe/{destination}', \App\Livewire\Groupes\Demande::class)->where('destination', 'abidjan-[a-z-]+')->name('groupe.destination');
+Route::get('/transport-scolaire', \App\Livewire\Regulier\Demande::class)->name('regulier.scolaire');
+Route::get('/transport-du-personnel', \App\Livewire\Regulier\Demande::class)->name('regulier.personnel');
+Route::get('/transport-regulier/suivi/{transportRegulier}', \App\Livewire\Regulier\Suivi::class)->middleware('throttle:60,1')->name('regulier.suivi');
 Route::get('/contact', Contact::class)->name('contact');
 Route::view('/confidentialite', 'pages.confidentialite')->name('confidentialite');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
@@ -40,6 +47,8 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'Disallow: /mes-reservations',
     'Disallow: /profile',
     'Disallow: /captures/',
+    'Disallow: /voyage-de-groupe/suivi/',
+    'Disallow: /transport-regulier/suivi/',
     '',
     'Sitemap: '.route('sitemap'),
 ]), 200, ['Content-Type' => 'text/plain; charset=UTF-8']))->name('robots');

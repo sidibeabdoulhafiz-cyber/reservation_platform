@@ -5,8 +5,11 @@
         $evt = $r->depart?->evenement ?? $r->typeBillet?->evenement;
         $ordre = ['payer' => 1, 'attendre' => 2, 'billets' => 3, 'close' => 0];
         $pos = $ordre[$etape];
-        $estVip = $r->type === \App\Enums\ReservationType::Vip;
-        $vip = $estVip ? $r->reservationVip : null;
+        // Paiement d'un transport sur devis (privé ou voyage de groupe) : ni billet QR ni place de car.
+        $estVip = $r->estPaiementDeDossier();
+        $estGroupe = $r->type === \App\Enums\ReservationType::Groupe;
+        $nomDossier = $estGroupe ? 'voyage de groupe' : 'transport privé';
+        $lienDossier = $r->lienDossier();
     @endphp
 
     <a href="{{ route('reservations.index') }}" class="back noprint"><x-ico name="arrow-left" size="18" /> Mes réservations</a>
@@ -32,9 +35,9 @@
     <header class="hero noprint">
         @if ($estVip && $etape === 'billets')
             <h1>Paiement reçu, merci !</h1>
-            <p>Votre transport privé est confirmé. Retrouvez le détail et votre chauffeur sur votre réservation.</p>
+            <p>Votre {{ $nomDossier }} est confirmé. Retrouvez le détail et votre chauffeur sur votre réservation.</p>
         @elseif ($etape === 'payer')
-            <h1>{{ $estVip ? 'Payez votre transport privé' : 'Payez pour confirmer vos places' }}</h1>
+            <h1>{{ $estVip ? 'Payez votre '.$nomDossier : 'Payez pour confirmer vos places' }}</h1>
             @if (\App\Services\SasPay::actif())
                 <p>Payez en ligne par Wave, Orange Money, MTN, Moov ou carte bancaire. Vos billets arrivent automatiquement dès le paiement confirmé.</p>
             @else
@@ -59,7 +62,7 @@
                 <div class="mono muted">{{ $r->ref }}</div>
                 <h2 style="margin:2px 0 0">{{ $estVip ? $r->libelleOffre() : $evt?->titre }}</h2>
                 @if ($estVip)
-                    <div class="hint" style="margin:2px 0 0">{{ $vip?->ref }} · {{ $vip?->trajet() }}</div>
+                    <div class="hint" style="margin:2px 0 0">{{ $r->resumeDossier() }}</div>
                 @elseif ($r->type !== \App\Enums\ReservationType::Transport)
                     <div class="hint" style="margin:2px 0 0">{{ $r->typeBillet?->nom }}@if ($r->typeBillet?->libelleValidite()) · {{ $r->typeBillet->libelleValidite() }}@endif</div>
                 @endif
@@ -213,7 +216,7 @@
 
         <p class="hint noprint" style="text-align:center">
             Vous avez changé d’avis ?
-            <button type="button" class="linklike" wire:click="annuler" wire:confirm="{{ $estVip ? 'Annuler ce paiement ? Votre demande de transport privé reste active.' : 'Annuler cette réservation et libérer les places ?' }}">{{ $estVip ? 'Annuler ce paiement' : 'Annuler la réservation' }}</button>
+            <button type="button" class="linklike" wire:click="annuler" wire:confirm="{{ $estVip ? 'Annuler ce paiement ? Votre demande de '.$nomDossier.' reste active.' : 'Annuler cette réservation et libérer les places ?' }}">{{ $estVip ? 'Annuler ce paiement' : 'Annuler la réservation' }}</button>
         </p>
     @elseif ($etape === 'attendre')
         <section class="panel wait" wire:poll.8s.visible>
@@ -224,7 +227,9 @@
             </div>
         </section>
     @elseif ($etape === 'billets' && $estVip)
-        <a class="cta" href="{{ route('vip.suivi', $vip) }}">Voir mon transport privé</a>
+        @if ($lienDossier)
+            <a class="cta" href="{{ $lienDossier }}">Voir mon {{ $nomDossier }}</a>
+        @endif
     @elseif ($etape === 'billets')
         <div class="actions noprint">
             <a class="btn btn-ghost" href="{{ route('reservations.imprimer', $r) }}" target="_blank"><x-ico name="printer" size="18" /> Imprimer / PDF</a>
@@ -270,8 +275,8 @@
     @else
         <div class="panel" style="text-align:center">
             <p>{{ $estVip ? 'Ce paiement n’est plus actif.' : 'Les places ont été libérées.' }}</p>
-            @if ($estVip && $vip)
-                <a class="btn" href="{{ route('vip.suivi', $vip) }}">Voir mon transport privé</a>
+            @if ($estVip && $lienDossier)
+                <a class="btn" href="{{ $lienDossier }}">Voir mon {{ $nomDossier }}</a>
             @endif
             @if ($evt)
                 <a class="btn" href="{{ $evt->urlPublique() }}">Réserver à nouveau</a>

@@ -4,7 +4,8 @@
         $voyages = $this->aVenir;
         $passes = $this->historique;
         $prives = $this->transportsPrives;
-        $rien = $aFaire->isEmpty() && $voyages->isEmpty() && $passes->isEmpty() && $prives->isEmpty();
+        $dossiers = $this->dossiersTransport;
+        $rien = $aFaire->isEmpty() && $voyages->isEmpty() && $passes->isEmpty() && $prives->isEmpty() && $dossiers->isEmpty();
     @endphp
 
     <header class="mr-head">
@@ -55,6 +56,23 @@
                         <span>{{ $v->depart_at->locale('fr')->translatedFormat('D j M · H\hi') }} · {{ $v->statut->getLabel() }}</span>
                     </span>
                     <span class="todo-go">{{ $v->peutPayer() ? 'Payer' : 'Voir' }} <x-ico name="arrow-right" size="16" /></span>
+                </a>
+            @endforeach
+        </section>
+    @endif
+
+    {{-- Voyages de groupe et transport régulier --}}
+    @if ($dossiers->isNotEmpty())
+        <section class="mr-sec">
+            <h2 class="mr-title"><span class="dot vip"></span> Groupes et contrats</h2>
+            @foreach ($dossiers as $d)
+                <a href="{{ $d['url'] }}" class="todo" wire:key="{{ $d['cle'] }}">
+                    <span class="todo-ico"><x-ico :name="$d['ico']" size="22" /></span>
+                    <span class="todo-txt">
+                        <b>{{ $d['titre'] }}</b>
+                        <span>{{ $d['detail'] }}</span>
+                    </span>
+                    <span class="todo-go">{{ $d['action'] }} <x-ico name="arrow-right" size="16" /></span>
                 </a>
             @endforeach
         </section>

@@ -20,7 +20,7 @@ class MyReservations extends Component
     {
         // Les paiements de transport privé sont présentés avec leur réservation VIP (section dédiée).
         return Auth::user()->reservations()
-            ->where('type', '!=', \App\Enums\ReservationType::Vip->value)
+            ->whereNotIn('type', [\App\Enums\ReservationType::Vip->value, \App\Enums\ReservationType::Groupe->value])
             ->with(['zone', 'depart.evenement', 'depart.tarifs', 'typeBillet.evenement', 'billets'])
             ->latest('id')
             ->limit(100)
@@ -59,6 +59,22 @@ class MyReservations extends Component
             ->latest('depart_at')->limit(30)->get()
             ->sortBy(fn ($v) => $v->statut->estFinal() || $v->depart_at->isPast() ? 1 : 0)
             ->values();
+    }
+
+    /** Voyages de groupe et contrats de transport régulier demandés avec ce compte. */
+    #[Computed]
+    public function dossiersTransport(): Collection
+    {
+        $groupes = \App\Models\VoyageGroupe::query()->where('user_id', Auth::id())->latest('aller_at')->limit(20)->get()
+            ->map(fn ($g) => ['ico' => 'users', 'titre' => 'Voyage de groupe · '.$g->ville_depart.' → '.$g->ville_arrivee,
+                'detail' => $g->aller_at->locale('fr')->translatedFormat('D j M · H\hi').' · '.$g->statut->getLabel(),
+                'url' => $g->urlSuivi(), 'action' => $g->peutPayer() ? 'Payer' : 'Voir', 'cle' => 'g-'.$g->id]);
+        $reguliers = \App\Models\TransportRegulier::query()->where('user_id', Auth::id())->latest('id')->limit(20)->get()
+            ->map(fn ($t) => ['ico' => 'bus', 'titre' => 'Transport régulier · '.$t->etablissement,
+                'detail' => $t->effectif.' personnes · '.$t->statut->getLabel(),
+                'url' => $t->urlSuivi(), 'action' => 'Voir', 'cle' => 't-'.$t->id]);
+
+        return $groupes->concat($reguliers)->values();
     }
 
     /** Le prochain voyage confirmé, mis en avant en haut de page. */

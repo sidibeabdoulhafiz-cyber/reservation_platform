@@ -81,6 +81,9 @@ class ValidatePayment
             if ($reservation->type === ReservationType::Vip) {
                 // Transport privé : pas de billet QR ; la réservation VIP passe « confirmée ».
                 app(\App\Actions\Vip\GererReservationVip::class)->apresPaiement($reservation);
+            } elseif ($reservation->type === ReservationType::Groupe) {
+                // Voyage de groupe : pas de billet QR ; le voyage passe « confirmé ».
+                app(\App\Actions\Groupes\GererVoyageGroupe::class)->apresPaiement($reservation);
             } else {
                 $this->emettreBillets($reservation);
             }

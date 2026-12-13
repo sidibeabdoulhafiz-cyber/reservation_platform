@@ -162,6 +162,19 @@
                 @guest
                     <a href="{{ route('home') }}#comment-ca-marche">Comment ça marche ?</a>
                 @endguest
+                @if (in_array($role, ['visiteur', 'client'], true))
+                    <details class="menu-user menu-offres">
+                        <summary @class(['on' => request()->routeIs('groupe.*', 'regulier.*', 'vip.*')])>Nos offres <x-ico name="chevron-down" size="16" /></summary>
+                        <div class="menu-pop">
+                            <a href="{{ route('groupe.demande') }}"><x-ico name="route" size="18" /> Voyage de groupe</a>
+                            <a href="{{ route('regulier.scolaire') }}"><x-ico name="bus" size="18" /> Transport scolaire</a>
+                            <a href="{{ route('regulier.personnel') }}"><x-ico name="users" size="18" /> Transport du personnel</a>
+                            @if (\App\Support\TransportVip::actif())
+                                <a href="{{ route('vip.demande') }}"><x-ico name="crown" size="18" /> Transport privé VIP</a>
+                            @endif
+                        </div>
+                    </details>
+                @endif
             </div>
 
             <div class="nav-user">
@@ -248,6 +261,15 @@
                 @else
                     <a href="{{ route('register') }}">Créer un compte</a>
                 @endauth
+            </div>
+            <div class="foot-col">
+                <h4>Nos services</h4>
+                <a href="{{ route('groupe.demande') }}">Voyage de groupe en car</a>
+                <a href="{{ route('regulier.scolaire') }}">Transport scolaire à Abidjan</a>
+                <a href="{{ route('regulier.personnel') }}">Transport du personnel</a>
+                @if (\App\Support\TransportVip::actif())
+                    <a href="{{ route('vip.demande') }}">Transport privé VIP</a>
+                @endif
             </div>
             <div class="foot-col">
                 <h4>Organisateurs</h4>

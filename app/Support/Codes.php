@@ -27,6 +27,24 @@ final class Codes
         return $ref;
     }
 
+    public static function groupe(): string
+    {
+        do {
+            $ref = 'GRP-'.self::bloc(6);
+        } while (\App\Models\VoyageGroupe::where('ref', $ref)->exists());
+
+        return $ref;
+    }
+
+    public static function regulier(): string
+    {
+        do {
+            $ref = 'REG-'.self::bloc(6);
+        } while (\App\Models\TransportRegulier::where('ref', $ref)->exists());
+
+        return $ref;
+    }
+
     public static function billet(string $prefix): string
     {
         do {

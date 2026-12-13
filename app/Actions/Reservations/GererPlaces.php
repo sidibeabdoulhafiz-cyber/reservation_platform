@@ -25,7 +25,7 @@ class GererPlaces
     public function ajuster(Reservation $reservation, int $delta): void
     {
         // Transport privé : aucune place de car ni quota de billets (le véhicule entier est réservé à part).
-        if ($delta === 0 || $reservation->type === ReservationType::Vip) {
+        if ($delta === 0 || in_array($reservation->type, [ReservationType::Vip, ReservationType::Groupe], true)) {
             return;
         }
 

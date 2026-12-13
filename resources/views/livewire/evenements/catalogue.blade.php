@@ -406,6 +406,18 @@
     </div>
 
     <div wire:ignore>
+    {{-- Nos autres services : groupes et transport régulier (liens utiles aussi pour le référencement) --}}
+    <section id="services" class="svc-sec svc-accueil" aria-labelledby="titre-services">
+        <h2 id="titre-services" class="sec-title" data-anim>Groupes, écoles et entreprises</h2>
+        <p class="sec-lead" data-anim>CotaTrans transporte aussi vos groupes de ville en ville et vos équipes au quotidien à Abidjan.</p>
+        <div class="svc-cartes">
+            <a class="svc-carte" href="{{ route('groupe.demande') }}" data-anim><x-ico name="route" size="24" /><div><b>Voyage de groupe</b><small>Location de car avec chauffeur : Abidjan – Yamoussoukro, Bouaké, San-Pédro… Devis gratuit.</small></div></a>
+            <a class="svc-carte" href="{{ route('regulier.scolaire') }}" data-anim><x-ico name="bus" size="24" /><div><b>Transport scolaire</b><small>Ramassage des élèves et étudiants matin et soir, dans toutes les communes d’Abidjan.</small></div></a>
+            <a class="svc-carte" href="{{ route('regulier.personnel') }}" data-anim><x-ico name="users" size="24" /><div><b>Transport du personnel</b><small>Vos employés à l’heure chaque jour, en car avec chauffeur, au forfait mensuel.</small></div></a>
+        </div>
+    </section>
+    @include('livewire.groupes.partials.styles')
+
     {{-- 5. Avantages --}}
     <section id="avantages" class="sec">
         <h2 class="sec-title" data-anim>Pourquoi CotaTrans ?</h2>

@@ -107,10 +107,26 @@ final class TransportVip
             ->filter(fn (ReservationVip $v) => $v->debutOccupation()->lt($fin) && $v->finOccupation()->gt($debut));
     }
 
+    /** Voyages de groupe (non terminés ni annulés) où ce véhicule ou ce chauffeur est affecté et qui chevauchent le créneau. */
+    private static function groupesQuiChevauchent(string $colonne, int $id, CarbonInterface $debut, CarbonInterface $fin, ?int $ignorer): Collection
+    {
+        return \App\Models\VoyageGroupe::query()
+            ->whereIn('statut', \App\Enums\StatutVoyageGroupe::occupants())
+            ->whereHas('affectations', fn ($query) => $query->where($colonne, $id))
+            ->when($ignorer, fn ($query) => $query->whereKeyNot($ignorer))
+            ->where('aller_at', '<', $fin->copy()->addMinutes(30))
+            ->where('aller_at', '>', $debut->copy()->subDays(30))
+            ->get()
+            ->filter(fn ($g) => $g->debutOccupation()->lt($fin) && $g->finOccupation()->gt($debut))
+            ->values();
+    }
+
     /** Ce qui empêche d'affecter ce véhicule sur ce créneau (liste vide = libre). */
-    public static function conflitsVehicule(Vehicule $vehicule, CarbonInterface $debut, CarbonInterface $fin, ?int $ignorerVip = null): array
+    public static function conflitsVehicule(Vehicule $vehicule, CarbonInterface $debut, CarbonInterface $fin, ?int $ignorerVip = null, ?int $ignorerGroupe = null): array
     {
         return [
+            ...self::groupesQuiChevauchent('vehicule_id', $vehicule->id, $debut, $fin, $ignorerGroupe)
+                ->map(fn ($g) => 'déjà pris par le voyage de groupe '.$g->ref.' ('.$g->aller_at->format('d/m H:i').')')->all(),
             ...self::vipQuiChevauchent('vehicule_id', $vehicule->id, $debut, $fin, $ignorerVip)
                 ->map(fn ($v) => 'déjà pris par la course privée '.$v->ref.' ('.$v->depart_at->format('d/m H:i').')')->all(),
             ...self::departsQuiChevauchent('vehicule_id', $vehicule->id, $debut, $fin)
@@ -118,9 +134,11 @@ final class TransportVip
         ];
     }
 
-    public static function conflitsConducteur(User $conducteur, CarbonInterface $debut, CarbonInterface $fin, ?int $ignorerVip = null): array
+    public static function conflitsConducteur(User $conducteur, CarbonInterface $debut, CarbonInterface $fin, ?int $ignorerVip = null, ?int $ignorerGroupe = null): array
     {
         return [
+            ...self::groupesQuiChevauchent('conducteur_id', $conducteur->id, $debut, $fin, $ignorerGroupe)
+                ->map(fn ($g) => 'conduit déjà le voyage de groupe '.$g->ref.' ('.$g->aller_at->format('d/m H:i').')')->all(),
             ...self::vipQuiChevauchent('conducteur_id', $conducteur->id, $debut, $fin, $ignorerVip)
                 ->map(fn ($v) => 'conduit déjà la course privée '.$v->ref.' ('.$v->depart_at->format('d/m H:i').')')->all(),
             ...self::departsQuiChevauchent('conducteur_id', $conducteur->id, $debut, $fin)

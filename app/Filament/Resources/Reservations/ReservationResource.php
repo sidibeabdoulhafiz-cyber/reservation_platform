@@ -42,14 +42,15 @@ class ReservationResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'depart.evenement', 'typeBillet', 'billets', 'reservationVip.evenement']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'depart.evenement', 'typeBillet', 'billets', 'reservationVip.evenement', 'voyageGroupe']))
             ->columns([
                 TextColumn::make('ref')->label('Référence')->searchable()->copyable(),
                 TextColumn::make('user.name')->label('Client')->searchable(),
                 TextColumn::make('type')->badge(),
                 TextColumn::make('evenement')->label('Événement')
                     ->state(fn (Reservation $record) => $record->evenement()?->titre)
-                    ->description(fn (Reservation $record) => $record->reservationVip ? 'Transport privé '.$record->reservationVip->ref.' · '.$record->nature_paiement : $record->zone?->nom),
+                    ->description(fn (Reservation $record) => $record->reservationVip ? 'Transport privé '.$record->reservationVip->ref.' · '.$record->nature_paiement
+                        : ($record->voyageGroupe ? 'Voyage de groupe '.$record->voyageGroupe->ref.' · '.$record->nature_paiement : $record->zone?->nom)),
                 TextColumn::make('quantite')->label('Passagers')
                     ->description(fn (Reservation $record) => Str::limit(implode(', ', $record->nomsPassagers()), 60))
                     ->tooltip(fn (Reservation $record) => implode("\n", $record->nomsPassagers())),
@@ -81,6 +82,9 @@ class ReservationResource extends Resource
                 SelectFilter::make('vip')->label('Transport privé')->searchable()
                     ->options(fn () => \App\Models\ReservationVip::query()->latest('id')->limit(200)->pluck('ref', 'id')->all())
                     ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn (Builder $q, $id) => $q->where('reservation_vip_id', $id))),
+                SelectFilter::make('groupe')->label('Voyage de groupe')->searchable()
+                    ->options(fn () => \App\Models\VoyageGroupe::query()->latest('id')->limit(200)->pluck('ref', 'id')->all())
+                    ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn (Builder $q, $id) => $q->where('voyage_groupe_id', $id))),
                 \Filament\Tables\Filters\TernaryFilter::make('remboursement_a_faire')->label('Remboursement à faire'),
             ])
             ->recordActions([
