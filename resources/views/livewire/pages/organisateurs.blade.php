@@ -1,6 +1,5 @@
 <div class="page-form">
     <section class="form-intro">
-        <p class="kicker">Organisateurs · Devis gratuit</p>
         <h1>Un meilleur transport, c’est plus de public à votre événement</h1>
         <p class="lead-txt">Concert, festival, match, journée rétro ou sortie : CotaTrans organise l’aller-retour de votre public, de la vente des places jusqu’au contrôle à la montée.</p>
         <p class="lead-txt"><b>Pourquoi nous confier le transport ?</b> Beaucoup de participants renoncent à venir à cause d’un mauvais transport : trop cher, trop loin, pas de retour sûr. CotaTrans règle ce problème pour vous, et votre public est plus nombreux.</p>

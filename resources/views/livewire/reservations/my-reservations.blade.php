@@ -9,7 +9,6 @@
     @endphp
 
     <header class="mr-head">
-        <p class="kicker">Bonjour {{ \Illuminate\Support\Str::of(auth()->user()->name)->before(' ') }}</p>
         <h1>Mes réservations</h1>
     </header>
 

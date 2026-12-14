@@ -10,7 +10,6 @@
 
     <div class="page-form">
         <section class="form-intro">
-            <p class="kicker">Voyage de groupe · Devis gratuit</p>
             @if ($dest)
                 <h1>Location de car Abidjan – {{ $dest['ville'] }} pour votre groupe</h1>
                 <p class="lead-txt">Vous partez à plusieurs vers {{ $dest['ville'] }}, {{ $dest['phrase'] }} ? CotaTrans met à votre disposition un car ou un minicar avec chauffeur, rien que pour votre groupe. Environ {{ $dest['km'] }} km et {{ $dest['duree'] }} de route au départ d’Abidjan.</p>

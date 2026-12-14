@@ -1,6 +1,5 @@
 <div class="page-form">
     <section class="form-intro">
-        <p class="kicker">Contact</p>
         <h1>Une question ? Écrivez-nous.</h1>
         <p class="lead-txt">Réservation, paiement, horaires de départ, arrêt : l’équipe CotaTrans vous répond rapidement.</p>
         <ul class="perks">

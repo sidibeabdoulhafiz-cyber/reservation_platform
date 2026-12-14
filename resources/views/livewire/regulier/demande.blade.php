@@ -6,7 +6,6 @@
     <div class="page-form">
         <section class="form-intro">
             @if ($personnel)
-                <p class="kicker">Entreprises · Devis gratuit</p>
                 <h1>Transport du personnel à Abidjan</h1>
                 <p class="lead-txt">Vos employés arrivent à l’heure, reposés, sans dépendre des gbakas ni des taxis. CotaTrans organise le ramassage quotidien de votre personnel, matin et soir, dans toutes les communes d’Abidjan.</p>
                 <ul class="perks">
@@ -16,7 +15,6 @@
                     <li><x-ico name="wallet" /> <span><b>Forfait mensuel</b> et facture au nom de l’entreprise</span></li>
                 </ul>
             @else
-                <p class="kicker">Écoles et universités · Devis gratuit</p>
                 <h1>Transport scolaire et universitaire à Abidjan</h1>
                 <p class="lead-txt">Écoles, collèges, lycées, universités et grandes écoles : confiez le ramassage de vos élèves et étudiants à CotaTrans. Des cars avec chauffeur, matin et soir, dans toutes les communes d’Abidjan.</p>
                 <ul class="perks">

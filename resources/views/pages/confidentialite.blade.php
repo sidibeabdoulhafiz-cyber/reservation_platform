@@ -1,6 +1,5 @@
 <x-layouts.site title="Confidentialité et cookies" description="Comment CotaTrans protège vos données personnelles et utilise les cookies : réservation, paiement, billets, mesure d’audience.">
     <article class="medium legal">
-        <p class="kicker">Vos données</p>
         <h1>Confidentialité et cookies</h1>
         <p class="lead-txt">CotaTrans collecte uniquement les informations nécessaires pour organiser votre transport et vous envoyer vos billets.</p>
 

@@ -71,11 +71,15 @@
     @endphp
     <script type="application/ld+json">{!! json_encode(array_merge(request()->routeIs('home') ? $ldBase : [], $jsonld ?? []), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
     <script>document.documentElement.classList.add('js');</script>
+    <script>
+        // Largeur de la barre de défilement (ordinateur) : garde les bandes pleine largeur bien centrées.
+        (function () { var f = function () { var d = document.documentElement; d.style.setProperty('--sbw', (innerWidth - d.clientWidth) + 'px'); }; addEventListener('DOMContentLoaded', f); addEventListener('resize', f); })();
+    </script>
     <script src="{{ asset('js/cotatrans-carrousel.js') }}?v={{ @filemtime(public_path('js/cotatrans-carrousel.js')) }}"></script>
     @livewireStyles
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Outfit:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/cotatrans.css') }}?v={{ @filemtime(public_path('css/cotatrans.css')) }}">
     @stack('head')
 </head>
@@ -144,10 +148,10 @@
         </div>
         <script>try { if (localStorage.getItem('ct_annonce') === '{{ $annonceCle }}') document.currentScript.previousElementSibling.style.display = 'none'; } catch (e) {}</script>
     @endif
-    <header class="site-top">
+    <header class="site-top" x-data="{ s: false }" x-init="s = scrollY > 8" @scroll.window.passive="s = scrollY > 8" :class="{ scrolled: s }">
         <nav class="nav" aria-label="Navigation principale">
             <a href="{{ $accueilRole }}" class="brand" aria-label="CotaTrans, accueil">
-                <img src="{{ asset('images/logo-horizontal-blanc.svg') }}" alt="CotaTrans" width="148" height="42">
+                <img src="{{ asset('images/logo-horizontal.svg') }}" alt="CotaTrans" width="148" height="42">
             </a>
 
             <div class="nav-main">

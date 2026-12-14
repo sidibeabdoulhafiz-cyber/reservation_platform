@@ -44,7 +44,7 @@ class Lot27CarrouselUneTest extends TestCase
 
     public function test_sans_diapositive_la_banniere_de_presentation_reste(): void
     {
-        $this->get('/')->assertOk()->assertSee('Zéro stress, zéro retard.')->assertDontSee('class="hc-piste"', false);
+        $this->get('/')->assertOk()->assertSeeText('Zéro stress, zéro retard.')->assertDontSee('class="hc-piste"', false);
     }
 
     public function test_carrousel_evenement_et_libre_et_masquages_automatiques(): void
@@ -61,7 +61,7 @@ class Lot27CarrouselUneTest extends TestCase
 
         $html = $this->get('/')->assertOk()->getContent();
         $this->assertStringContainsString('class="hc-piste"', $html);
-        $this->assertStringContainsString('Zéro stress, zéro retard.', $html);   // présentation gardée en 1re diapositive
+        $this->assertStringContainsString('Zéro stress, zéro retard.', strip_tags($html));   // présentation gardée en 1re diapositive
         $this->assertStringContainsString('La soirée de l’année', $html);
         $this->assertStringContainsString('Réserver mon transport', $html);
         $this->assertStringContainsString(route('evenements.show', $e), $html);
