@@ -99,6 +99,11 @@ class Settings extends Page
             'carrousel_delai' => (int) Setting::get('carrousel_delai', 6),
             ...collect([...array_keys(self::RESEAUX), ...self::TEXTES])->mapWithKeys(fn ($k) => [$k => Setting::get($k, '')])->all(),
             'mode_paiement' => Setting::get('mode_paiement', 'saspay'),
+            'jour_j_actif' => \App\Support\PaiementJourJ::actif(),
+            'jour_j_places_max' => \App\Support\PaiementJourJ::placesMax(),
+            'jour_j_compte_seuil' => \App\Support\PaiementJourJ::compteDansSeuil(),
+            'decor_noel' => \App\Support\Fetes::mode('decor_noel'),
+            'decor_nouvel_an' => \App\Support\Fetes::mode('decor_nouvel_an'),
             'vip_actif' => (string) Setting::get('vip_actif', '1') === '1',
             'vip_validation_requise' => (string) Setting::get('vip_validation_requise', '1') === '1',
             'vip_acompte_pct' => (int) Setting::get('vip_acompte_pct', 0),
@@ -198,6 +203,26 @@ class Settings extends Page
                             ->default('saspay'),
                     ])->columnSpanFull(),
 
+                Section::make('Payer le jour J')->columns(2)
+                    ->description('Le client garde ses places sans payer, reçoit ses billets QR et paie à la montée. L’agent voit le montant à encaisser quand il scanne le billet. Ces réservations ne comptent dans les ventes qu’une fois encaissées.')
+                    ->schema([
+                        Toggle::make('jour_j_actif')->label('Proposer « Payer le jour J »'),
+                        Toggle::make('jour_j_compte_seuil')->label('Compter ces places pour maintenir le départ')
+                            ->helperText('Désactivé : seules les places déjà payées comptent, et un départ réservé surtout « jour J » peut être annulé automatiquement.'),
+                        TextInput::make('jour_j_places_max')->label('Places maximum par client et par départ')->numeric()->minValue(1)->maxValue(100)->required()
+                            ->helperText('Évite qu’une personne bloque un car entier sans payer.'),
+                    ])->columnSpanFull(),
+
+                Section::make('Décors de fête')->columns(2)
+                    ->description('Affichés sur la page d’accueil seulement. « Automatique » : le décor apparaît et disparaît tout seul aux dates indiquées.')
+                    ->schema([
+                        Select::make('decor_noel')->label('Noël : neige et rennes qui défilent')->selectablePlaceholder(false)->required()
+                            ->options(['auto' => 'Automatique (du 15 au 31 décembre)', 'oui' => 'Activé', 'non' => 'Désactivé']),
+                        Select::make('decor_nouvel_an')->label('Nouvel An : écran « Bonne année » et animations')->selectablePlaceholder(false)->required()
+                            ->options(['auto' => 'Automatique (du 1er au 7 janvier)', 'oui' => 'Activé', 'non' => 'Désactivé'])
+                            ->helperText('S’il est affiché, il remplace le décor de Noël.'),
+                    ])->columnSpanFull(),
+
                 Section::make('Transport privé (VIP)')->columns(2)
                     ->description('Catégories, tarifs et réservations : menu « Transport VIP ». L’encart « Besoin de plus de confort ? » n’apparaît que si une catégorie est disponible.')
                     ->schema([
@@ -268,6 +293,12 @@ class Settings extends Page
         Setting::set('carrousel_delai', (string) max(3, min(20, (int) ($data['carrousel_delai'] ?? 6))));
         foreach ([...array_keys(self::RESEAUX), ...self::TEXTES] as $cle) {
             Setting::set($cle, trim((string) ($data[$cle] ?? '')));
+        }
+        Setting::set('jour_j_actif', ! empty($data['jour_j_actif']) ? '1' : '0');
+        Setting::set('jour_j_compte_seuil', ! empty($data['jour_j_compte_seuil']) ? '1' : '0');
+        Setting::set('jour_j_places_max', (string) max(1, min(100, (int) ($data['jour_j_places_max'] ?? 10))));
+        foreach (['decor_noel', 'decor_nouvel_an'] as $cle) {
+            Setting::set($cle, in_array($data[$cle] ?? null, ['oui', 'non'], true) ? $data[$cle] : 'auto');
         }
         Setting::set('vip_actif', ! empty($data['vip_actif']) ? '1' : '0');
         Setting::set('vip_validation_requise', ! empty($data['vip_validation_requise']) ? '1' : '0');

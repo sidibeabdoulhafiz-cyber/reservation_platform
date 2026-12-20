@@ -13,7 +13,7 @@ class Reservation extends Model
     protected $fillable = [
         'ref', 'user_id', 'type', 'depart_id', 'zone_id', 'type_billet_id',
         'quantite', 'passagers', 'prix_unitaire', 'prix_initial', 'promotion_id', 'montant', 'statut', 'expire_at',
-        'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement', 'voyage_groupe_id',
+        'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement', 'voyage_groupe_id', 'jour_j_at',
     ];
 
     protected function casts(): array
@@ -29,6 +29,7 @@ class Reservation extends Model
             'prix_initial' => 'integer',
             'montant' => 'integer',
             'expire_at' => 'datetime',
+            'jour_j_at' => 'datetime',
         ];
     }
 
@@ -49,6 +50,34 @@ class Reservation extends Model
         }
 
         return $liste;
+    }
+
+    /** Le client paiera à la montée et rien n'est encore encaissé. */
+    public function aEncaisser(): bool
+    {
+        return $this->jour_j_at !== null && $this->statut === ReservationStatus::APayer;
+    }
+
+    /** Billets utilisables : réservation payée, ou à payer le jour J. */
+    public function billetsDisponibles(): bool
+    {
+        return $this->statut === ReservationStatus::Payee || $this->aEncaisser();
+    }
+
+    /** Passagers attendus dans le car : réservations payées et réservations à payer le jour J. */
+    public function scopeAttendues(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->where(fn ($q) => $q->where($q->qualifyColumn('statut'), ReservationStatus::Payee->value)
+            ->orWhere(fn ($w) => $w->whereNotNull($w->qualifyColumn('jour_j_at'))
+                ->whereIn($w->qualifyColumn('statut'), [ReservationStatus::APayer->value, ReservationStatus::EnVerification->value])));
+    }
+
+    /** Fin du contrôle du départ : après, une réservation jamais encaissée expire. */
+    public function limiteJourJ(): ?\Illuminate\Support\Carbon
+    {
+        $d = $this->depart;
+
+        return $d ? ($d->retour_at ?? $d->depart_at)->copy()->addHours(24) : null;
     }
 
     public function getRouteKeyName(): string

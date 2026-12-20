@@ -38,7 +38,7 @@ class RefusePayment
 
             $reservation->update([
                 'statut' => ReservationStatus::APayer,
-                'expire_at' => now()->addMinutes((int) Setting::get('delai_paiement_min', 30)),
+                'expire_at' => $reservation->jour_j_at ? $reservation->limiteJourJ() : now()->addMinutes((int) Setting::get('delai_paiement_min', 30)),
             ]);
 
             Audit::noter('paiement.refuse', 'Paiement refusé pour la réservation '.$reservation->ref, $lockedPaiement, [

@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Trajet;
 
-use App\Enums\ReservationStatus;
 use App\Models\Reservation;
 use App\Support\Repere;
 use Illuminate\Support\Collection;
@@ -25,13 +24,13 @@ class MonTrajet extends Component
     #[Url(as: 'r')]
     public string $ref = '';
 
-    /** Réservations payées dont le voyage n'est pas terminé. */
+    /** Réservations payées ou à payer le jour J dont le voyage n'est pas terminé. */
     #[Computed]
     public function trajets(): Collection
     {
         return Auth::user()->reservations()
             ->with(['depart.evenement', 'depart.vehicule', 'depart.conducteur', 'depart.controleur', 'depart.tarifs.zone', 'zone'])
-            ->where('statut', ReservationStatus::Payee->value)
+            ->attendues()
             ->whereNotNull('depart_id')
             ->whereHas('depart', fn ($q) => $q->where('statut', '!=', 'annule')
                 ->where(fn ($q) => $q->where('retour_at', '>', now())

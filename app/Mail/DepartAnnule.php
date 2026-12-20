@@ -17,7 +17,7 @@ class DepartAnnule extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: 'Départ annulé : vous serez remboursé ('.$this->reservation->ref.')');
+        return new Envelope(subject: ($this->reservation->remboursement_a_faire ? 'Départ annulé : vous serez remboursé (' : 'Départ annulé (').$this->reservation->ref.')');
     }
 
     public function content(): Content

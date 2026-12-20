@@ -1,7 +1,7 @@
 <x-mail::message>
-# C’est confirmé, bon voyage !
+# {{ $r->aEncaisser() ? 'Vos places sont réservées !' : 'C’est confirmé, bon voyage !' }}
 
-Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, votre paiement est validé. Voici {{ $r->billets->count() > 1 ? 'vos '.$r->billets->count().' billets' : 'votre billet' }} pour **{{ $evt?->titre }}**.
+Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, {{ $r->aEncaisser() ? 'vos places sont gardées et vous payez à la montée.' : 'votre paiement est validé.' }} Voici {{ $r->billets->count() > 1 ? 'vos '.$r->billets->count().' billets' : 'votre billet' }} pour **{{ $evt?->titre }}**.
 
 <x-mail::panel>
 **Événement :** {{ $evt?->titre }} · {{ $evt?->debut_at?->locale('fr')->translatedFormat('l j F à H\hi') }}<br>
@@ -11,6 +11,9 @@ Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, votre pa
 **Votre arrêt :** {{ $r->zone?->nom }}{{ $arret?->heure() ? ' · passage vers '.$arret->heure() : '' }}{{ $arret?->point_rdv ? ' · '.$arret->point_rdv : '' }}<br>
 @endif
 **Réservation :** {{ $r->ref }}
+@if ($r->aEncaisser())
+<br>**À payer à la montée :** {{ number_format((int) $r->montant, 0, ',', ' ') }} FCFA, en espèces ou par mobile money
+@endif
 </x-mail::panel>
 
 <x-mail::table>

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\ReservationStatus;
 use App\Models\Reservation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
@@ -14,7 +13,7 @@ class CalendrierController extends Controller
     public function __invoke(Reservation $reservation): Response
     {
         Gate::authorize('view', $reservation);
-        abort_unless($reservation->statut === ReservationStatus::Payee && $reservation->depart, 404);
+        abort_unless($reservation->billetsDisponibles() && $reservation->depart, 404);
 
         $depart = $reservation->depart->load(['evenement', 'tarifs']);
         $evt = $depart->evenement;

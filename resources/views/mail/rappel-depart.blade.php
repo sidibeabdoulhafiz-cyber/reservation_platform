@@ -14,6 +14,9 @@ Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, voici le
 **Retour :** départ de {{ $evt?->lieu }} vers {{ $r->depart->retour_at->format('H\hi') }}<br>
 @endif
 **Passagers :** {{ $r->billets->pluck('nom_passager')->filter()->implode(', ') ?: $r->quantite }}
+@if ($r->aEncaisser())
+<br>**À payer à la montée :** {{ number_format((int) $r->montant, 0, ',', ' ') }} FCFA, en espèces ou par mobile money
+@endif
 </x-mail::panel>
 
 Merci d’être au point de rendez-vous **10 minutes avant** l’heure de passage, avec votre QR code (à l’écran ou imprimé). Un QR code par passager, contrôlé à l’aller et au retour.

@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\ReservationStatus;
 use App\Models\Reservation;
 use App\Support\Notifier;
 use Illuminate\Console\Command;
@@ -39,7 +38,7 @@ class EnvoyerRappels extends Command
     {
         return Reservation::query()
             ->with(['user', 'zone', 'billets', 'depart.tarifs', 'depart.evenement'])
-            ->where('statut', ReservationStatus::Payee->value)
+            ->attendues()
             ->whereNull($colonne)
             ->whereHas('depart', fn (Builder $q) => $q->whereBetween('depart_at', [$debut, $fin]))
             ->get();

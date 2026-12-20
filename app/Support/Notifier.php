@@ -67,6 +67,13 @@ final class Notifier
         Alertes::envoyer($reservation->user, 'Billets confirmés', 'Votre paiement est validé, vos billets sont prêts.', route('reservations.show', $reservation));
     }
 
+    /** Le client paiera à la montée : il reçoit déjà ses billets, avec le montant à prévoir. */
+    public static function placesReserveesJourJ(Reservation $reservation): void
+    {
+        self::envoyer($reservation, new BilletsConfirmes($reservation));
+        Alertes::envoyer($reservation->user, 'Places réservées', 'Vos billets sont prêts. Prévoyez '.number_format((int) $reservation->montant, 0, ',', ' ').' FCFA à la montée.', route('reservations.show', $reservation));
+    }
+
     public static function paiementRefuse(Reservation $reservation, string $motif): void
     {
         self::envoyer($reservation, new PaiementRefuse($reservation, $motif));
@@ -82,7 +89,7 @@ final class Notifier
     public static function departAnnule(Reservation $reservation): void
     {
         self::envoyer($reservation, new \App\Mail\DepartAnnule($reservation));
-        Alertes::envoyer($reservation->user, 'Départ annulé', 'Votre départ est annulé, vous serez remboursé.', route('reservations.show', $reservation));
+        Alertes::envoyer($reservation->user, 'Départ annulé', $reservation->remboursement_a_faire ? 'Votre départ est annulé, vous serez remboursé.' : 'Votre départ est annulé. Vous n’avez rien à payer.', route('reservations.show', $reservation));
     }
 
     public static function rappelDepart(Reservation $reservation, string $moment): void

@@ -36,6 +36,10 @@ class CancelReservation
             $locked->billets()->update([
                 'statut' => BilletStatus::Annule,
             ]);
+            // Jour J jamais encaissé : les sièges redeviennent libres pour les autres clients.
+            if ($locked->jour_j_at && $locked->statut !== ReservationStatus::Payee) {
+                $locked->billets()->update(['siege' => null]);
+            }
 
             $locked->update([
                 'statut' => ReservationStatus::Annulee,

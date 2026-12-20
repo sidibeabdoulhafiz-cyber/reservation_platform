@@ -48,6 +48,16 @@ class ExpireReservations extends Command
                     return;
                 }
 
+                // Paiement le jour J : si le départ a été repoussé, la réservation reste valable jusqu'à la nouvelle date.
+                if ($reservation->jour_j_at) {
+                    if ($reservation->limiteJourJ()?->isFuture()) {
+                        $reservation->update(['expire_at' => $reservation->limiteJourJ()]);
+
+                        return;
+                    }
+                    $reservation->billets()->update(['statut' => \App\Enums\BilletStatus::Annule->value, 'siege' => null]);
+                }
+
                 $places->liberer($reservation);
                 $reservation->update([
                     'statut' => ReservationStatus::Expiree,

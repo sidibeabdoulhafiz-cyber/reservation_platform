@@ -81,9 +81,19 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Outfit:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('css/cotatrans.css') }}?v={{ @filemtime(public_path('css/cotatrans.css')) }}">
+    @php
+        // Décor de fête : page d'accueil seulement (Réglages > Décors de fête).
+        $fete = request()->routeIs('home') ? \App\Support\Fetes::enCours() : null;
+    @endphp
+    @if ($fete)
+        <link rel="stylesheet" href="{{ asset('css/fetes.css') }}?v={{ @filemtime(public_path('css/fetes.css')) }}">
+    @endif
     @stack('head')
 </head>
-<body>
+<body @class(['fete-'.$fete => $fete])>
+    @if ($fete === 'nouvel-an')
+        @include('partials.fete-ouverture')
+    @endif
     @php
         $user = auth()->user();
         $estAccueil = request()->routeIs('home');
@@ -152,6 +162,9 @@
         <nav class="nav" aria-label="Navigation principale">
             <a href="{{ $accueilRole }}" class="brand" aria-label="CotaTrans, accueil">
                 <img src="{{ asset('images/logo-horizontal.svg') }}" alt="CotaTrans" width="148" height="42">
+                @if ($fete === 'noel')
+                    <span class="fete-bonnet noprint" aria-hidden="true"><svg viewBox="0 0 46 36" width="30" height="24"><path d="M6 27C8 9 24-1 38 9c5 4 5 11 3 14-3-4-6-6-9-5 2 3 3 6 3 9Z" fill="#d62839"/><path d="M27 13c4 2 6 7 8 14h-8Z" fill="#a51424"/><rect x="2" y="25" width="37" height="9" rx="4.5" fill="#fff" stroke="#dfe7f0"/><circle cx="41" cy="24" r="5" fill="#fff" stroke="#dfe7f0"/></svg></span>
+                @endif
             </a>
 
             <div class="nav-main">
@@ -220,6 +233,9 @@
             </div>
         </nav>
     </header>
+    @if ($fete)
+        @include('partials.fete-bande')
+    @endif
 
     <main id="contenu">
         <div class="wrap">
@@ -237,7 +253,13 @@
             ->filter(fn ($r) => filled($r['url']))->values();
         $telContact = \App\Models\Setting::get('contact_tel');
     @endphp
+    @if ($fete === 'noel')
+        @include('partials.fete-scene')
+    @endif
     <footer class="site-foot">
+        @if ($fete)
+            <div class="fete-pied" aria-hidden="true"></div>
+        @endif
         <div class="in">
             <div class="foot-brand">
                 <img src="{{ asset('images/logo-horizontal-blanc.svg') }}" alt="CotaTrans" width="134" height="38" loading="lazy">

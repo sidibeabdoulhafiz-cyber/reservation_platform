@@ -333,8 +333,11 @@
 
                     <ul class="reassure">
                         <li><x-ico name="wallet" size="17" /> {{ \App\Services\SasPay::actif() ? 'Wave, Orange Money, MTN, Moov ou carte' : 'Paiement Mobile Money (Wave)' }}</li>
+                        @if ($transport && \App\Support\PaiementJourJ::actif())
+                            <li><x-ico name="check-circle" size="17" /> Payez maintenant ou le jour J, à la montée</li>
+                        @endif
                         <li><x-ico name="qr" size="17" /> Un billet QR par passager</li>
-                        <li><x-ico name="clock" size="17" /> Places bloquées {{ (int) \App\Models\Setting::get('delai_paiement_min', 30) }} min pour payer</li>
+                        <li><x-ico name="clock" size="17" /> Places bloquées {{ (int) \App\Models\Setting::get('delai_paiement_min', 30) }} min, le temps de choisir et de payer</li>
                     </ul>
                 </div>
 

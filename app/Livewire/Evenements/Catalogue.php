@@ -115,6 +115,7 @@ class Catalogue extends Component
         return Auth::user()->reservations()
             ->with(['depart.evenement', 'typeBillet.evenement', 'zone'])
             ->whereIn('statut', [ReservationStatus::APayer->value, ReservationStatus::EnVerification->value])
+            ->where(fn ($q) => $q->whereNull('jour_j_at')->orWhere('statut', ReservationStatus::EnVerification->value))
             ->latest('id')
             ->get();
     }

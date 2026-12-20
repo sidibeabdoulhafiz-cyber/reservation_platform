@@ -84,6 +84,15 @@ class ScanBillet
                 return $this->entree($billet, $acteur, $departId);
             }
 
+            // Paiement le jour J : pas de montée avant l'encaissement.
+            $r = $billet->reservation;
+            if ($r?->aEncaisser()) {
+                return $this->resultat('a_encaisser', 'À encaisser avant la montée : '.number_format((int) $r->montant, 0, ',', ' ').' FCFA pour '.$r->quantite.' place'.($r->quantite > 1 ? 's' : '').' ('.$r->ref.').', $billet, $sens);
+            }
+            if ($r?->jour_j_at && $r->statut === \App\Enums\ReservationStatus::EnVerification) {
+                return $this->resultat('non_paye', 'Le client a envoyé un reçu, pas encore validé par l’équipe. Contactez CotaTrans avant la montée.', $billet, $sens);
+            }
+
             if ($sens === 'aller') {
                 if ($billet->aller_scanne_at) {
                     return $this->resultat('utilise', 'Aller déjà contrôlé'.$this->le($billet->aller_scanne_at).'.', $billet, $sens);

@@ -2,7 +2,7 @@
 <x-mail::message>
 # Plus qu’une étape, {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }} !
 
-Votre réservation pour **{{ $evt?->titre }}** est enregistrée. Vos places sont bloquées{{ $r->expire_at ? ' jusqu’à '.$r->expire_at->format('H\hi') : '' }} : payez maintenant pour les confirmer.
+Votre réservation pour **{{ $evt?->titre }}** est enregistrée. Vos places sont bloquées{{ $r->expire_at ? ' jusqu’à '.$r->expire_at->format('H\hi') : '' }} : choisissez votre paiement pour les confirmer.
 
 <x-mail::panel>
 **Réservation :** {{ $r->ref }}<br>
@@ -17,6 +17,10 @@ Votre réservation pour **{{ $evt?->titre }}** est enregistrée. Vos places sont
 Payer et envoyer mon reçu
 </x-mail::button>
 
+@if (\App\Support\PaiementJourJ::refus($r) === null)
+Vous préférez payer à la montée ? Ouvrez votre réservation et choisissez **« Payer le jour J »**.
+
+@endif
 Passé ce délai, les places sont automatiquement libérées.
 
 À très vite à bord,<br>

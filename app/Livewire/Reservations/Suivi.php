@@ -31,6 +31,9 @@ class Suivi extends Component
 
     public $capture = null;
 
+    /** Réservation « jour J » : le client veut finalement payer avant le départ. */
+    public bool $payerAvant = false;
+
     public function mount(Reservation $reservation): void
     {
         $this->authorize('view', $reservation);
@@ -57,7 +60,7 @@ class Suivi extends Component
     public function etape(): string
     {
         return match ($this->reservation->statut) {
-            ReservationStatus::APayer => 'payer',
+            ReservationStatus::APayer => $this->reservation->aEncaisser() && ! $this->payerAvant ? 'jourj' : 'payer',
             ReservationStatus::EnVerification => 'attendre',
             ReservationStatus::Payee => 'billets',
             default => 'close',
@@ -105,6 +108,27 @@ class Suivi extends Component
         } finally {
             $verrou->release();
         }
+    }
+
+    /** Garde les places et émet les billets : le client paiera à la montée. */
+    public function choisirJourJ(\App\Actions\Reservations\ChoisirJourJ $choisir, \App\Services\SasPay $saspay): void
+    {
+        $reservation = $this->reservation;
+        $this->authorize('submitProof', $reservation);
+        // Un paiement en ligne vient peut-être de réussir : dans ce cas la réservation est déjà payée.
+        if ($reservation->saspay_session_id) {
+            rescue(fn () => $saspay->verifier($reservation), report: false);
+        }
+        if ($reservation->fresh()->statut === ReservationStatus::APayer) {
+            Notifier::placesReserveesJourJ($choisir->handle($reservation, auth()->user()));
+        }
+        unset($this->reservation, $this->etape);
+    }
+
+    public function payerAvantLeDepart(): void
+    {
+        $this->payerAvant = true;
+        unset($this->etape);
     }
 
     public function submitProof(SubmitPaymentProof $submit): void

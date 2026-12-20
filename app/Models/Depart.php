@@ -56,7 +56,7 @@ class Depart extends Model
 
     public function prevenirPassagers(string $titre, string $texte, ?int $zoneId = null): void
     {
-        Reservation::with('user')->where('depart_id', $this->id)->where('statut', 'payee')
+        Reservation::with('user')->where('depart_id', $this->id)->attendues()
             ->when($zoneId, fn ($q) => $q->where('zone_id', $zoneId))->get()
             ->each(fn (Reservation $r) => \App\Support\Notifier::infoTrajet($r, $titre, $texte));
     }

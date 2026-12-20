@@ -42,7 +42,7 @@ class ReservationResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'depart.evenement', 'typeBillet', 'billets', 'reservationVip.evenement', 'voyageGroupe']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'depart.evenement', 'typeBillet', 'billets', 'paiements.verificateur', 'reservationVip.evenement', 'voyageGroupe']))
             ->columns([
                 TextColumn::make('ref')->label('Référence')->searchable()->copyable(),
                 TextColumn::make('user.name')->label('Client')->searchable(),
@@ -63,7 +63,19 @@ class ReservationResource extends Resource
                     ->formatStateUsing(fn ($state) => number_format((int) $state, 0, ',', ' ').' FCFA')
                     ->description(fn (Reservation $record) => $record->remiseUnitaire() > 0 ? 'Promo −'.number_format($record->remiseUnitaire() * $record->quantite, 0, ',', ' ').' F' : null)
                     ->sortable(),
-                TextColumn::make('statut')->badge(),
+                TextColumn::make('statut')->badge()
+                    ->description(function (Reservation $record) {
+                        if (! $record->jour_j_at) {
+                            return null;
+                        }
+                        $p = $record->paiements->first(fn ($p) => str_starts_with((string) $p->fournisseur, 'jour_j_'));
+
+                        return match (true) {
+                            $p !== null => 'Encaissé à la montée · '.(\App\Actions\Reservations\EncaisserJourJ::MOYENS[substr($p->fournisseur, 7)] ?? '').' · '.$p->verificateur?->name,
+                            $record->aEncaisser() => 'Paiement le jour J',
+                            default => null,
+                        };
+                    }),
                 TextColumn::make('created_at')->label('Créée le')->dateTime('d/m/Y H:i')->sortable(),
                 TextColumn::make('updated_at')->label('Modifiée le')->dateTime('d/m/Y H:i')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])
@@ -85,6 +97,7 @@ class ReservationResource extends Resource
                 SelectFilter::make('groupe')->label('Voyage de groupe')->searchable()
                     ->options(fn () => \App\Models\VoyageGroupe::query()->latest('id')->limit(200)->pluck('ref', 'id')->all())
                     ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn (Builder $q, $id) => $q->where('voyage_groupe_id', $id))),
+                \Filament\Tables\Filters\TernaryFilter::make('jour_j_at')->label('Paiement le jour J')->nullable(),
                 \Filament\Tables\Filters\TernaryFilter::make('remboursement_a_faire')->label('Remboursement à faire'),
             ])
             ->recordActions([

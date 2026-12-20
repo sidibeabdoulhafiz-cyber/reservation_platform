@@ -88,7 +88,10 @@ class SasPay
         // La page SasPay se ferme en même temps que la réservation : personne ne peut payer une place déjà libérée.
         // Au moins 15 minutes pour payer ; la réservation est prolongée d'autant si besoin.
         $fin = $r->expire_at && $r->expire_at->gt(now()->addMinutes(15)) ? $r->expire_at : now()->addMinutes(15);
-        if (! $r->expire_at || $r->expire_at->lt($fin)) {
+        if ($r->jour_j_at) {
+            // Réservation à payer le jour J : ses places sont gardées jusqu'au voyage, la page de paiement reste courte.
+            $fin = now()->addMinutes(30);
+        } elseif (! $r->expire_at || $r->expire_at->lt($fin)) {
             $r->forceFill(['expire_at' => $fin])->save();
         }
 

@@ -111,12 +111,15 @@
                                 <p><x-ico name="pin" size="15" /> {{ $evt?->lieu }}</p>
                             @endif
                             <p><x-ico name="users" size="15" /> {{ implode(', ', $r->nomsPassagers()) }}</p>
+                            @if ($r->aEncaisser())
+                                <p><x-ico name="wallet" size="15" /> <b>{{ number_format($r->montant, 0, ',', ' ') }} FCFA à payer à la montée</b></p>
+                            @endif
                         </div>
                     </div>
                     @if ($r->depart)
                         @php
                             $etape = $r->depart->arrive_at ? 3 : ($r->depart->enRoute() ? 2 : 1);
-                            $etapes = ['Réservé', 'Payé', 'En route', 'Arrivé'];
+                            $etapes = ['Réservé', $r->aEncaisser() ? 'À payer' : 'Payé', 'En route', 'Arrivé'];
                         @endphp
                         <div class="trip-prog" role="img" aria-label="Avancement : {{ $etapes[$etape] }}">
                             <div class="trip-prog-rail"><span style="width: {{ round($etape / 3 * 100) }}%"></span></div>

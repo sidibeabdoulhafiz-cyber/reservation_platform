@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Conducteur;
 
-use App\Enums\ReservationStatus;
 use App\Models\Depart;
 use App\Models\Reservation;
 use App\Support\Audit;
@@ -29,7 +28,7 @@ class Trajet extends Component
     /** Aucun montant ici : uniquement des nombres de places. */
     public function stats(): array
     {
-        $payees = Reservation::where('depart_id', $this->depart->id)->where('statut', ReservationStatus::Payee->value);
+        $payees = Reservation::where('depart_id', $this->depart->id)->attendues();
         $parZone = (clone $payees)->selectRaw('zone_id, sum(quantite) as n')->groupBy('zone_id')->pluck('n', 'zone_id');
 
         return [
@@ -91,7 +90,7 @@ class Trajet extends Component
             $d->forceFill($colonne === 'arrive_at' ? [$colonne => now(), 'pos_lat' => null, 'pos_lng' => null, 'pos_at' => null] : [$colonne => now()])->save();
             Audit::noter($action, "{$titre} : départ {$d->id}", $d);
 
-            Reservation::with('user')->where('depart_id', $d->id)->where('statut', ReservationStatus::Payee->value)->get()
+            Reservation::with('user')->where('depart_id', $d->id)->attendues()->get()
                 ->each(fn (Reservation $r) => Notifier::infoTrajet($r, $titre, $texte));
             $this->depart = $d->load(['evenement', 'vehicule', 'tarifs.zone']);
         } finally {

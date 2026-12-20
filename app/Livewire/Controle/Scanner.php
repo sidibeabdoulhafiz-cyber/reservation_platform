@@ -30,6 +30,10 @@ class Scanner extends Component
 
     public ?array $detail = null;
 
+    /** Réservation à encaisser avant la montée (paiement le jour J) : référence, montant et billet présenté. */
+    #[\Livewire\Attributes\Locked]
+    public ?array $aEncaisser = null;
+
     public function mount(): void
     {
         abort_unless(Auth::user()?->peutScanner(), 403);
@@ -65,8 +69,9 @@ class Scanner extends Component
         return Billet::query()
             ->where('depart_id', (int) $this->departId)
             ->where('statut', '!=', \App\Enums\BilletStatus::Annule->value)
+            ->with('reservation:id,statut,jour_j_at')
             ->orderBy('nom_passager')
-            ->get(['id', 'numero', 'nom_passager', 'siege', 'aller_scanne_at', 'retour_scanne_at']);
+            ->get(['id', 'reservation_id', 'numero', 'nom_passager', 'siege', 'aller_scanne_at', 'retour_scanne_at']);
     }
 
     public function verifier(ScanBillet $scan): void
@@ -97,7 +102,30 @@ class Scanner extends Component
             'retour' => $billet->retour_scanne_at?->format('H:i'),
             'sens' => $resultat['sens'],
         ] : null;
+        $this->aEncaisser = $resultat['statut'] === 'a_encaisser' ? [
+            'ref' => $billet->reservation->ref,
+            'numero' => $billet->numero,
+            'montant' => (int) $billet->reservation->montant,
+            'places' => (int) $billet->reservation->quantite,
+            'client' => $billet->reservation->user?->name,
+        ] : null;
         $this->numero = '';
+    }
+
+    /** L'agent a reçu l'argent : la réservation est payée, puis le billet présenté est contrôlé. */
+    public function encaisser(string $moyen, \App\Actions\Reservations\EncaisserJourJ $encaisser, ScanBillet $scan): void
+    {
+        if (! $this->aEncaisser) {
+            return;
+        }
+        $attente = $this->aEncaisser;
+        try {
+            $encaisser->handle(\App\Models\Reservation::where('ref', $attente['ref'])->firstOrFail(), Auth::user(), $moyen);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->addError('encaisser', collect($e->errors())->flatten()->first());
+        }
+        $this->numero = $attente['numero'];
+        $this->verifier($scan);
     }
 
     public function updatedSens(): void
@@ -105,7 +133,7 @@ class Scanner extends Component
         if (! in_array($this->sens, ScanBillet::SENS, true)) {
             $this->sens = 'aller';
         }
-        $this->reset('statut', 'message', 'detail');
+        $this->reset('statut', 'message', 'detail', 'aEncaisser');
     }
 
     public function render()

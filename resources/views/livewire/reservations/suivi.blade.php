@@ -3,13 +3,15 @@
         $r = $this->reservation;
         $etape = $this->etape;
         $evt = $r->depart?->evenement ?? $r->typeBillet?->evenement;
-        $ordre = ['payer' => 1, 'attendre' => 2, 'billets' => 3, 'close' => 0];
+        $ordre = ['payer' => 1, 'jourj' => 1, 'attendre' => 2, 'billets' => 3, 'close' => 0];
         $pos = $ordre[$etape];
         // Paiement d'un transport sur devis (privé ou voyage de groupe) : ni billet QR ni place de car.
         $estVip = $r->estPaiementDeDossier();
         $estGroupe = $r->type === \App\Enums\ReservationType::Groupe;
         $nomDossier = $estGroupe ? 'voyage de groupe' : 'transport privé';
         $lienDossier = $r->lienDossier();
+        $choixJourJ = $etape === 'payer' && \App\Support\PaiementJourJ::refus($r) === null;
+        $montantTxt = number_format($r->montant, 0, ',', ' ').' FCFA';
     @endphp
 
     <a href="{{ route('reservations.index') }}" class="back noprint"><x-ico name="arrow-left" size="18" /> Mes réservations</a>
@@ -26,7 +28,7 @@
     @if ($etape !== 'close')
         <ol class="progress noprint" aria-label="Avancement">
             <li class="done">Réservé</li>
-            <li @class(['on' => $pos === 1, 'done' => $pos > 1])>Paiement</li>
+            <li @class(['on' => $pos === 1, 'done' => $pos > 1])>{{ $etape === 'jourj' ? 'Payer à bord' : 'Paiement' }}</li>
             <li @class(['on' => $pos === 2, 'done' => $pos > 2])>Vérification</li>
             <li @class(['on' => $pos === 3, 'done' => $pos === 3])>{{ $estVip ? 'Confirmé' : 'Billets' }}</li>
         </ol>
@@ -36,6 +38,12 @@
         @if ($estVip && $etape === 'billets')
             <h1>Paiement reçu, merci !</h1>
             <p>Votre {{ $nomDossier }} est confirmé. Retrouvez le détail et votre chauffeur sur votre réservation.</p>
+        @elseif ($etape === 'jourj')
+            <h1>Vos places sont réservées</h1>
+            <p>Vous payez <b>{{ $montantTxt }}</b> le jour J, à la montée dans le car. Vos billets sont prêts ci-dessous.</p>
+        @elseif ($choixJourJ)
+            <h1>Comment voulez-vous payer ?</h1>
+            <p>Payez maintenant, ou gardez vos places et payez le jour J à la montée dans le car.</p>
         @elseif ($etape === 'payer')
             <h1>{{ $estVip ? 'Payez votre '.$nomDossier : 'Payez pour confirmer vos places' }}</h1>
             @if (\App\Services\SasPay::actif())
@@ -101,12 +109,27 @@
             <div class="alert alert-err" role="alert"><div><strong>Reçu refusé :</strong> {{ $refus->motif_refus }}<br>Envoyez un reçu valide avant la fin du délai.</div></div>
         @endif
 
-        @if ($r->expire_at)
+        @if ($r->expire_at && ! $r->jour_j_at)
             <div class="countdown" x-data="{ fin: {{ $r->expire_at->getTimestamp() * 1000 }}, reste: '', urgent: false, t: null,
                     tick() { const s = Math.max(0, Math.floor((this.fin - Date.now()) / 1000)); this.reste = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); this.urgent = s < 300; if (s === 0) { clearInterval(this.t); $wire.$refresh(); } } }"
                  x-init="tick(); t = setInterval(() => tick(), 1000)" :class="{ urgent }">
                 <x-ico name="clock" size="18" style="vertical-align:-3px" /> {{ $estVip ? 'Délai de paiement :' : 'Places bloquées encore' }} <strong class="mono" x-text="reste"></strong> (jusqu’à {{ $r->expire_at->format('H\hi') }})
             </div>
+        @endif
+
+        <div @class(['choix-paiement' => $choixJourJ && \App\Services\SasPay::actif()])>
+        @if ($choixJourJ)
+            <section class="panel paystep jourj-choix" data-choix-jour-j>
+                <div class="ps-head"><span class="num"><x-ico name="bus" size="18" /></span><h3>Payer le jour J</h3></div>
+                <p>Rien à payer aujourd’hui. Vous réglez <b>{{ $montantTxt }}</b> à l’agent CotaTrans avant de monter, en espèces ou par mobile money.</p>
+                <button type="button" class="cta cta-jourj" wire:click="choisirJourJ" wire:loading.attr="disabled" wire:target="choisirJourJ">
+                    <span wire:loading.remove wire:target="choisirJourJ">Réserver et payer le jour J</span>
+                    <span wire:loading wire:target="choisirJourJ">Réservation…</span>
+                </button>
+                <p class="hint">Vous recevez vos billets QR tout de suite. Si vous changez d’avis, annulez depuis cette page pour laisser la place à quelqu’un d’autre.</p>
+                @error('jour_j') <p class="err" role="alert">{{ $message }}</p> @enderror
+                @error('places') <p class="err" role="alert">{{ $message }}</p> @enderror
+            </section>
         @endif
 
         @if (\App\Services\SasPay::actif())
@@ -213,6 +236,7 @@
             </button>
         </form>
         @endif
+        </div>
 
         <p class="hint noprint" style="text-align:center">
             Vous avez changé d’avis ?
@@ -230,7 +254,22 @@
         @if ($lienDossier)
             <a class="cta" href="{{ $lienDossier }}">Voir mon {{ $nomDossier }}</a>
         @endif
-    @elseif ($etape === 'billets')
+    @elseif ($etape === 'billets' || $etape === 'jourj')
+        @if ($etape === 'jourj')
+            <section class="panel noprint jourj-rappel" @if ($r->saspay_session_id) wire:poll.10s.visible="verifierPaiementEnLigne" @endif>
+                <x-ico name="wallet" size="24" />
+                <div>
+                    <h3>{{ $montantTxt }} à payer à la montée</h3>
+                    <p class="hint" style="margin:0">En espèces ou par mobile money, pour {{ $r->quantite > 1 ? 'les '.$r->quantite.' places' : 'votre place' }} en une fois.</p>
+                </div>
+                @if (\App\Services\SasPay::actif())
+                    <button type="button" class="btn btn-ghost btn-sm" wire:click="payerEnLigne" wire:loading.attr="disabled">Payer maintenant</button>
+                @else
+                    <button type="button" class="btn btn-ghost btn-sm" wire:click="payerAvantLeDepart">Payer maintenant</button>
+                @endif
+                @error('paiement_en_ligne') <p class="err" role="alert">{{ $message }}</p> @enderror
+            </section>
+        @endif
         <div class="actions noprint">
             <a class="btn btn-ghost" href="{{ route('reservations.imprimer', $r) }}" target="_blank"><x-ico name="printer" size="18" /> Imprimer / PDF</a>
             @if ($r->depart)
@@ -256,10 +295,17 @@
         @endif
 
         <div class="billets">
-            @foreach ($r->billets as $billet)
+            @foreach ($r->billets->where('statut', '!=', \App\Enums\BilletStatus::Annule) as $billet)
                 <x-billet :billet="$billet" :reservation="$r" wire:key="b-{{ $billet->id }}" />
             @endforeach
         </div>
+
+        @if ($etape === 'jourj')
+            <p class="hint noprint" style="text-align:center">
+                Vous ne venez plus ?
+                <button type="button" class="linklike" wire:click="annuler" wire:confirm="Annuler cette réservation et libérer les places ?">Annuler la réservation</button>
+            </p>
+        @endif
 
         @if ($evt)
             <div class="panel noprint invite">
@@ -285,6 +331,14 @@
     @endif
 
     <style>
+        @media (min-width: 720px) { .choix-paiement { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; } .choix-paiement > .panel { margin: 0 0 16px; } }
+        .choix-paiement { display: grid; }
+        .choix-paiement .jourj-choix { order: 2; }
+        .cta-jourj { background: var(--brand); }
+        .cta-jourj:hover { background: var(--brand-deep); }
+        .jourj-rappel { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 16px; border: 1.5px solid var(--accent); background: var(--accent-soft); }
+        .jourj-rappel > div { flex: 1 1 200px; }
+        .jourj-rappel h3 { margin: 0 0 2px; }
         .back { display: inline-block; color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px; margin-bottom: 14px; }
         .progress { display: flex; list-style: none; padding: 0; margin: 0 0 18px; gap: 4px; }
         .progress li { flex: 1; text-align: center; font: 600 11px var(--body); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding-top: 10px; border-top: 4px solid var(--line); }

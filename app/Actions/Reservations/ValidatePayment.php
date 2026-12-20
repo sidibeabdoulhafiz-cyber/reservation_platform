@@ -108,8 +108,16 @@ class ValidatePayment
         });
     }
 
-    private function emettreBillets(Reservation $reservation): void
+    /** Émet les billets manquants. Une réservation « à payer le jour J » a déjà les siens : ils sont gardés (même QR code). */
+    public function emettreBillets(Reservation $reservation): void
     {
+        $deja = $reservation->billets()->where('statut', '!=', BilletStatus::Annule->value)->orderBy('id')->get();
+        $deja->slice((int) $reservation->quantite)->each(fn (Billet $b) => $b->update(['statut' => BilletStatus::Annule, 'siege' => null]));
+        $aEmettre = (int) $reservation->quantite - $deja->count();
+        if ($aEmettre < 1) {
+            return;
+        }
+
         $prefixe = $reservation->type->prefixBillet();
         $sieges = [];
 
@@ -125,13 +133,13 @@ class ValidatePayment
             $depart = $reservation->depart()->lockForUpdate()->first();
             $capacite = (int) ($depart?->places_total ?? 0);
 
-            for ($s = 1; $s <= $capacite && count($sieges) < $reservation->quantite; $s++) {
+            for ($s = 1; $s <= $capacite && count($sieges) < $aEmettre; $s++) {
                 if (! isset($occupes[$s])) {
                     $sieges[] = $s;
                 }
             }
 
-            if (count($sieges) < $reservation->quantite) {
+            if (count($sieges) < $aEmettre) {
                 throw ValidationException::withMessages([
                     'places' => 'Impossible d\'attribuer assez de sièges sur ce véhicule.',
                 ]);
@@ -140,12 +148,12 @@ class ValidatePayment
 
         $noms = $reservation->nomsPassagers();
 
-        for ($i = 0; $i < $reservation->quantite; $i++) {
+        for ($i = $deja->count(); $i < $reservation->quantite; $i++) {
             $reservation->billets()->create([
                 'numero' => Codes::billet($prefixe),
                 'depart_id' => $reservation->depart_id,
                 'type_billet_id' => $reservation->type_billet_id,
-                'siege' => $sieges[$i] ?? null,
+                'siege' => $sieges[$i - $deja->count()] ?? null,
                 'nom_passager' => $noms[$i] ?? $reservation->user?->name,
                 'statut' => BilletStatus::Valide,
             ]);

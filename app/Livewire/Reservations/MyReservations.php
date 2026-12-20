@@ -31,7 +31,7 @@ class MyReservations extends Component
     public function aFinaliser(): Collection
     {
         return $this->reservations
-            ->filter(fn (Reservation $r) => in_array($r->statut, [ReservationStatus::APayer, ReservationStatus::EnVerification], true))
+            ->filter(fn (Reservation $r) => ! $r->aEncaisser() && in_array($r->statut, [ReservationStatus::APayer, ReservationStatus::EnVerification], true))
             ->values();
     }
 
@@ -39,7 +39,7 @@ class MyReservations extends Component
     public function aVenir(): Collection
     {
         return $this->reservations
-            ->filter(fn (Reservation $r) => $r->statut === ReservationStatus::Payee && $this->dateFin($r)?->isFuture())
+            ->filter(fn (Reservation $r) => $r->billetsDisponibles() && $this->dateFin($r)?->isFuture())
             ->sortBy(fn (Reservation $r) => $this->dateDepart($r))
             ->values();
     }

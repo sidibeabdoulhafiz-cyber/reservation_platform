@@ -50,6 +50,20 @@
         </div>
     @endif
 
+    @error('encaisser') <p class="err" role="alert">{{ $message }}</p> @enderror
+    @if ($aEncaisser)
+        <section class="panel encaisser" aria-label="Encaissement">
+            <h2>Encaisser {{ number_format($aEncaisser['montant'], 0, ',', ' ') }} FCFA</h2>
+            <p>{{ $aEncaisser['client'] }} · {{ $aEncaisser['places'] }} place{{ $aEncaisser['places'] > 1 ? 's' : '' }} · <span class="mono">{{ $aEncaisser['ref'] }}</span>. Touchez un bouton seulement après avoir reçu l’argent.</p>
+            <div class="encaisser-btns">
+                @foreach (\App\Actions\Reservations\EncaisserJourJ::MOYENS as $cle => $libelle)
+                    <button type="button" class="btn btn-lg" wire:click="encaisser('{{ $cle }}')" wire:loading.attr="disabled" wire:target="encaisser"
+                            wire:confirm="Confirmez-vous avoir reçu {{ number_format($aEncaisser['montant'], 0, ',', ' ') }} FCFA ({{ mb_strtolower($libelle) }}) ?">Reçu : {{ mb_strtolower($libelle) }}</button>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
     <div id="lecteur" class="lecteur" aria-label="Caméra" wire:ignore></div>
     <p class="hint" id="camera-aide" wire:ignore>Vise le QR code du billet. La caméra fonctionne sur localhost ou en HTTPS ; sinon, saisis le numéro.</p>
 
@@ -75,7 +89,7 @@
                     @php $ok = $sens === 'retour' ? $b->retour_scanne_at : $b->aller_scanne_at; @endphp
                     <li style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
                         <span>{{ $b->nom_passager ?: 'Passager' }}@if ($b->siege) <small class="muted">· siège {{ $b->siege }}</small>@endif</span>
-                        <span class="badge {{ $ok ? 'payee' : 'a_payer' }}">{{ $ok ? 'À bord' : 'Attendu' }}</span>
+                        <span class="badge {{ $ok ? 'payee' : 'a_payer' }}">{{ $ok ? 'À bord' : ($b->reservation?->aEncaisser() ? 'À encaisser' : 'Attendu') }}</span>
                     </li>
                 @endforeach
             </ul>
@@ -92,6 +106,10 @@
         .sens button.on.retour { border-color: var(--accent); background: var(--accent); }
         .sens button.on.retour small { color: #fff3ea; }
         .resultat { margin: 0 0 16px; }
+        .encaisser { border: 2px solid var(--accent); margin-bottom: 16px; }
+        .encaisser h2 { margin: 0 0 6px; }
+        .encaisser p { margin: 0 0 14px; }
+        .encaisser-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
         .res-msg { font-size: 1.15rem; display: block; }
         .res-pax { font: 700 1.3rem var(--display); color: var(--fg); margin-top: 6px; }
         .res-meta { color: var(--muted); font-size: 14px; margin-top: 2px; }

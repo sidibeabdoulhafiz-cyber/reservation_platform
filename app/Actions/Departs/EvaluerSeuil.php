@@ -9,10 +9,12 @@ use App\Models\Depart;
 use App\Models\Reservation;
 use App\Support\Audit;
 use App\Support\Notifier;
+use App\Support\PaiementJourJ;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Règle du propriétaire : le voyage est maintenu si au moins X % des places sont vendues (payées),
+ * Règle du propriétaire : le voyage est maintenu si au moins X % des places sont vendues (payées, et à payer le jour J
+ * si le réglage le prévoit),
  * sinon il est annulé et tous les clients payeurs sont à rembourser.
  * Aucun argent n'est déplacé ici : on marque « remboursement à faire », l'administrateur rembourse puis le confirme.
  */
@@ -29,7 +31,7 @@ class EvaluerSeuil
             }
 
             $payees = Reservation::query()->where('depart_id', $d->id)
-                ->where('statut', ReservationStatus::Payee->value);
+                ->when(PaiementJourJ::compteDansSeuil(), fn ($q) => $q->attendues(), fn ($q) => $q->where('statut', ReservationStatus::Payee->value));
             $vendues = (int) (clone $payees)->sum('quantite');
             $seuil = (int) config('cotatrans.seuil_maintien_pourcent', 50);
 
@@ -52,14 +54,14 @@ class EvaluerSeuil
                     'expire_at' => null,
                     'remboursement_a_faire' => $etaitPayee,
                 ]);
-                if ($etaitPayee) {
+                if ($etaitPayee || $r->jour_j_at) {
                     $aNotifier->push($r);
                 }
             }
 
             $d->update(['statut' => 'annule', 'annule_at' => now(), 'seuil_evalue_at' => now()]);
             Audit::noter('depart.annule_seuil', "Départ {$d->id} annulé : {$vendues}/{$d->places_total} places vendues (seuil {$seuil} %).", $d, [
-                'vendues' => $vendues, 'total' => $d->places_total, 'a_rembourser' => $aNotifier->count(),
+                'vendues' => $vendues, 'total' => $d->places_total, 'a_rembourser' => $aNotifier->where('remboursement_a_faire', true)->count(),
             ]);
 
             DB::afterCommit(fn () => $aNotifier->each(fn (Reservation $r) => Notifier::departAnnule($r)));

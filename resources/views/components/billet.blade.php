@@ -1,4 +1,4 @@
-@props(['billet', 'reservation' => null])
+@props(['billet', 'reservation' => null, 'rang' => null])
 
 @php
     $reservation ??= $billet->reservation;
@@ -24,6 +24,9 @@
                 @endif
             </div>
             <dl class="infos">
+                @if ($reservation?->aEncaisser())
+                    <div class="a-payer"><dt>À payer à la montée</dt><dd>{{ number_format((int) $reservation->montant, 0, ',', ' ') }} FCFA{{ $reservation->quantite > 1 ? ' pour les '.$reservation->quantite.' places' : '' }}</dd></div>
+                @endif
                 <div><dt>Passager</dt><dd>{{ $billet->nom_passager ?: 'Passager' }}</dd></div>
                 @if ($billet->depart)
                     <div class="legs" aria-label="Contrôles">
@@ -51,4 +54,7 @@
             </dl>
         </div>
     </div>
+    @if ($rang)
+        <p class="billet-rang">{{ $rang }}</p>
+    @endif
 </article>
