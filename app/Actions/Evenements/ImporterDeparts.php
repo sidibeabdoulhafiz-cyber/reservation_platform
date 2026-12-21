@@ -64,10 +64,11 @@ class ImporterDeparts
                     'commune_depart' => $commune,
                     'vehicule_id' => $vehicule?->id,
                     'depart_at' => $departAt,
+                    'retour_apres_min' => (int) ($reglages['retour_apres_min'] ?? 0),
                     'retour_at' => ! empty($reglages['retour_apres_h']) ? $debut->copy()->addHours((int) $reglages['retour_apres_h']) : null,
                     'places_total' => max(1, (int) ($vehicule?->capacite ?: ($reglages['places'] ?? 30))),
                     'places_reservees' => 0,
-                    'max_par_commande' => 8,
+                    'max_par_commande' => 10,
                     'statut' => 'ferme',
                 ]);
 

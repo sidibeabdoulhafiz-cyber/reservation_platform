@@ -50,7 +50,8 @@ final class AjoutDepuisBibliotheque
                     TimePicker::make('heure')->label('Heure au 1er arrêt')->seconds(false)->required()
                         ->default(fn () => $evenement()->debut_at?->copy()->subHours(2)->format('H:i'))
                         ->helperText('Les autres arrêts suivent avec les écarts enregistrés.'),
-                    TimePicker::make('retour')->label('Heure du retour')->seconds(false)
+                    Select::make('retour_apres_min')->label('Retour')->options(\App\Models\Depart::RETOURS)->default(30)->selectablePlaceholder(false)->live(),
+                    TimePicker::make('retour')->label('Heure du retour')->seconds(false)->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => ! (int) $get('retour_apres_min'))
                         ->helperText('Facultatif : départ du lieu de l’événement.'),
                     Select::make('vehicule_id')->label('Véhicule')->options(fn () => Vehicule::where('actif', true)->orderBy('nom')->pluck('nom', 'id'))
                         ->placeholder('À choisir plus tard'),
@@ -75,7 +76,7 @@ final class AjoutDepuisBibliotheque
                         continue;
                     }
                     $creer->handle($i, $e, [
-                        'depart_at' => $departAt, 'retour_at' => $retourAt, 'vehicule_id' => $data['vehicule_id'] ?? null,
+                        'depart_at' => $departAt, 'retour_at' => $retourAt, 'retour_apres_min' => (int) ($data['retour_apres_min'] ?? 0), 'vehicule_id' => $data['vehicule_id'] ?? null,
                         'places' => (int) ($data['places'] ?? 30), 'statut' => $data['statut'] ?? 'ouvert',
                     ]);
                     $n++;

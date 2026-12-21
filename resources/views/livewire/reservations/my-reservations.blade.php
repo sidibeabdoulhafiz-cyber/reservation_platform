@@ -104,8 +104,8 @@
                             @if ($r->depart)
                                 <p><x-ico name="clock" size="15" /> {{ $quand->locale('fr')->translatedFormat('l') }} · passage vers <b>{{ $arret?->heure() ?? $quand->format('H\hi') }}</b></p>
                                 <p><x-ico name="pin" size="15" /> {{ $r->zone?->nom }}{{ $arret?->point_rdv ? ' · '.$arret->point_rdv : '' }}</p>
-                                @if ($r->depart->retour_at)
-                                    <p><x-ico name="flag" size="15" /> Retour vers {{ $r->depart->retour_at->format('H\hi') }}</p>
+                                @if ($r->depart->retourTexte())
+                                    <p><x-ico name="flag" size="15" /> Retour {{ $r->depart->retour_at ? 'vers ' : '' }}{{ $r->depart->retourTexte('H\hi') }}</p>
                                 @endif
                             @else
                                 <p><x-ico name="pin" size="15" /> {{ $evt?->lieu }}</p>

@@ -28,6 +28,8 @@ final class Notifier
 
     public static function reservationCreee(Reservation $reservation): void
     {
+        Alertes::envoyer($reservation->user, 'Places réservées', 'Il reste à payer '.number_format((int) $reservation->montant, 0, ',', ' ').' FCFA pour recevoir vos billets'
+            .($reservation->expire_at ? ', avant '.$reservation->expire_at->format('H\hi') : '').'.', route('reservations.show', $reservation), ['tag' => 'resa-'.$reservation->id]);
         if (! self::actif('mail_reservation_creee')) {
             return;
         }
@@ -36,6 +38,8 @@ final class Notifier
 
     public static function paiementRecu(Paiement $paiement): void
     {
+        $r = $paiement->reservation;
+        Alertes::envoyer($r?->user, 'Reçu bien arrivé', 'Nous vérifions votre paiement. Vos billets arrivent juste après.', $r ? route('reservations.show', $r) : null, ['tag' => 'resa-'.$r?->id]);
         if (! self::actif('mail_paiement_recu')) {
             return;
         }
@@ -64,14 +68,39 @@ final class Notifier
         }
 
         self::envoyer($reservation, new BilletsConfirmes($reservation));
-        Alertes::envoyer($reservation->user, 'Billets confirmés', 'Votre paiement est validé, vos billets sont prêts.', route('reservations.show', $reservation));
+        self::vehiculeAPrevoir($reservation);
+        Alertes::envoyer($reservation->user, '🎟️ Vos billets sont prêts', 'Paiement validé'.self::rendezVous($reservation).' Touchez pour les ouvrir.', route('reservations.show', $reservation), ['tag' => 'resa-'.$reservation->id]);
+    }
+
+    /** Un groupe a payé mais n'a pas encore de véhicule : l'équipe est prévenue tout de suite. */
+    private static function vehiculeAPrevoir(Reservation $reservation): void
+    {
+        $d = $reservation->renfort_at ? $reservation->depart : null;
+        if (! $d) {
+            return;
+        }
+        $titre = 'Véhicule supplémentaire à prévoir : '.$d->nom;
+        $texte = $reservation->quantite.' personne(s) ont payé et n’ont pas de véhicule ('.$d->evenement?->titre.', '.$d->depart_at->locale('fr')->translatedFormat('l j F à H\hi').', réservation '.$reservation->ref.').';
+        \App\Models\User::where('role', 'admin')->where('actif', true)->get()->each(fn ($u) => Alertes::envoyer($u, $titre, $texte, url('/admin')));
+
+        $email = Setting::get('email_reception') ?: config('mail.from.address');
+        if (! $email) {
+            return;
+        }
+        try {
+            $mail = new \App\Mail\VehiculeAPrevoir($titre, $texte);
+            config('mail.en_file') ? Mail::to($email)->queue($mail) : Mail::to($email)->send($mail);
+        } catch (Throwable $e) {
+            report($e);
+            JournalEmails::echec((string) $email, 'VehiculeAPrevoir', $e, $reservation->id);
+        }
     }
 
     /** Le client paiera à la montée : il reçoit déjà ses billets, avec le montant à prévoir. */
     public static function placesReserveesJourJ(Reservation $reservation): void
     {
         self::envoyer($reservation, new BilletsConfirmes($reservation));
-        Alertes::envoyer($reservation->user, 'Places réservées', 'Vos billets sont prêts. Prévoyez '.number_format((int) $reservation->montant, 0, ',', ' ').' FCFA à la montée.', route('reservations.show', $reservation));
+        Alertes::envoyer($reservation->user, 'Places réservées', 'Vos billets sont prêts. Prévoyez '.number_format((int) $reservation->montant, 0, ',', ' ').' FCFA à la montée.', route('reservations.show', $reservation), ['tag' => 'resa-'.$reservation->id]);
     }
 
     public static function paiementRefuse(Reservation $reservation, string $motif): void
@@ -80,20 +109,39 @@ final class Notifier
         Alertes::envoyer($reservation->user, 'Reçu non validé', 'Envoyez un nouveau reçu pour confirmer vos places.', route('reservations.show', $reservation));
     }
 
-    public static function infoTrajet(Reservation $reservation, string $titre, string $texte): void
+    public static function infoTrajet(Reservation $reservation, string $titre, string $texte, array $push = []): void
     {
         self::envoyer($reservation, new \App\Mail\InfoTrajet($reservation, $titre, $texte));
-        Alertes::envoyer($reservation->user, $titre, ucfirst($texte), route('reservations.show', $reservation));
+        Alertes::envoyer($reservation->user, $titre, ucfirst($texte), $push['url'] ?? route('reservations.show', $reservation), $push);
     }
 
     public static function departAnnule(Reservation $reservation): void
     {
         self::envoyer($reservation, new \App\Mail\DepartAnnule($reservation));
+        if ($reservation->renfort_at) {
+            Alertes::envoyer($reservation->user, 'Réservation annulée', 'Aucun véhicule supplémentaire n’a pu être trouvé.'.($reservation->remboursement_a_faire ? ' Vous serez remboursé à 100 %.' : ''), route('reservations.show', $reservation));
+
+            return;
+        }
         Alertes::envoyer($reservation->user, 'Départ annulé', $reservation->remboursement_a_faire ? 'Votre départ est annulé, vous serez remboursé.' : 'Votre départ est annulé. Vous n’avez rien à payer.', route('reservations.show', $reservation));
+    }
+
+    /** « : rendez-vous samedi 26 décembre à 18h00, Siporex. » pour les notifications ; « . » si ce n'est pas un trajet en car. */
+    private static function rendezVous(Reservation $r): string
+    {
+        $d = $r->depart;
+        if (! $d) {
+            return '.';
+        }
+        $arret = $d->tarifs->firstWhere('zone_id', $r->zone_id);
+
+        return ' : rendez-vous '.$d->depart_at->locale('fr')->translatedFormat('l j F').' à '.($arret?->heure() ?? $d->depart_at->format('H\hi')).', '.($arret?->point_rdv ?: $r->zone?->nom).'.';
     }
 
     public static function rappelDepart(Reservation $reservation, string $moment): void
     {
+        Alertes::envoyer($reservation->user, $moment === 'veille' ? '🚌 C’est demain !' : '⏰ Votre car passe bientôt',
+            ucfirst(ltrim(self::rendezVous($reservation), ' :')).' Soyez là 10 minutes avant : le car n’attend pas.', route('trajet', ['r' => $reservation->ref]));
         if (! self::actif($moment === 'veille' ? 'mail_rappel_veille' : 'mail_rappel_depart')) {
             return;
         }

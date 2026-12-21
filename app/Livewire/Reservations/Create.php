@@ -46,6 +46,9 @@ class Create extends Component
 
     public int $maxQte = 1;
 
+    /** Places libres dans le véhicule choisi : au-delà, le groupe aura un véhicule supplémentaire. */
+    public int $reste = 0;
+
     /** Identification du passager non connecté : « inscription » ou « connexion ». */
     public string $mode = 'inscription';
 
@@ -260,9 +263,20 @@ class Create extends Component
             : (int) ($this->typeBillet?->placesRestantes() ?? 0);
     }
 
+    /** Une commande plus grande que les places restantes est acceptée (véhicule supplémentaire). */
+    #[Computed]
+    public function renfort(): bool
+    {
+        return $this->canal === 'transport' && (bool) $this->depart?->accepteRenfort();
+    }
+
     #[Computed]
     public function maxPossible(): int
     {
+        if ($this->renfort) {
+            return $this->maxParCommande;
+        }
+
         return max(0, min($this->maxParCommande, $this->restant));
     }
 
@@ -522,7 +536,7 @@ class Create extends Component
                 'name' => 'Transport aller-retour',
                 'price' => (int) $prixMin,
                 'priceCurrency' => 'XOF',
-                'availability' => $this->departs->contains(fn ($d) => $d->placesRestantes() > 0) ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
+                'availability' => $this->departs->contains(fn ($d) => $d->placesRestantes() > 0 || $d->accepteRenfort()) ? 'https://schema.org/InStock' : 'https://schema.org/SoldOut',
                 'url' => $evt->urlPublique(),
                 'validFrom' => $evt->created_at?->toIso8601String(),
             ] : null,
@@ -565,10 +579,11 @@ class Create extends Component
             unset($this->typeBillet);
         }
 
-        unset($this->prixUnitaire, $this->maxParCommande, $this->restant, $this->maxPossible);
+        unset($this->prixUnitaire, $this->maxParCommande, $this->restant, $this->renfort, $this->maxPossible);
         $this->quantite = max(1, min($this->quantite, max(1, $this->maxPossible)));
         $this->ajusterPassagers();
         $this->prixU = $this->prixUnitaire;
         $this->maxQte = max(1, $this->maxPossible);
+        $this->reste = $this->restant;
     }
 }

@@ -33,7 +33,7 @@ Voir `DEPLOIEMENT.md`. Après une mise à jour qui ajoute des tables, lancez `ph
 
 ## Règle des 50 % et remboursements
 - 24 h avant chaque départ, le site vérifie les places payées. 50 % ou plus : le voyage est maintenu. Moins : il est annulé, les clients reçoivent un e-mail.
-- Réservations → filtre **Remboursement à faire** : remboursez chaque client vous-même (Wave), puis cliquez **Marquer remboursé**. Le site ne rembourse jamais automatiquement.
+- Réservations → filtre **Remboursement à faire** : remboursez chaque client vous-même (Wave), puis cliquez **Marquer remboursé**. La liste avec noms et numéros est sur le tableau de bord (section Remboursements), à imprimer ou en Excel. Le site ne rembourse jamais automatiquement.
 - Le serveur doit faire tourner la tâche planifiée (`php artisan schedule:run` chaque minute).
 
 ## Conducteurs
@@ -51,9 +51,9 @@ Quand vous modifiez l'heure d'un départ ou le point/heure de ramassage d'un arr
 ## Alertes et notifications sur téléphone
 - La cloche en haut du site affiche les alertes non lues. Réglages → « Alertes… » les coupe pour tout le monde ; chaque client peut les couper sur sa page Alertes.
 - **Activer les notifications sur l'appareil (Web Push)** — à faire une fois sur le serveur :
-  1. `composer require minishlink/web-push`
-  2. `vendor/bin/web-push generate-vapid-keys` puis copiez les deux clés dans le `.env` : `VAPID_PUBLIC_KEY=...` et `VAPID_PRIVATE_KEY=...` (ne les partagez jamais, ne les mettez jamais sur GitHub).
-  3. `php artisan config:clear`
+  1. `php artisan notifications:activer` : crée les deux clés dans le `.env` (une seule fois ; ne les partagez jamais, ne les mettez jamais sur GitHub).
+  2. `php artisan optimize:clear` puis `php artisan optimize`.
+- Suivi du car : le conducteur touche « Je pars maintenant » et **garde la page ouverte**. Chaque passager voit une notification qui reste affichée (« Votre car arrive dans 4 min ») et se met à jour seule. L'arrêt doit avoir une position GPS dans le départ.
 - Les navigateurs demandent la permission au client. Sur iPhone, l'application doit d'abord être installée sur l'écran d'accueil.
 
 ## Paiement en ligne SasPay

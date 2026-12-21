@@ -29,6 +29,7 @@ class CalendrierController extends Controller
         $lieu = trim(($reservation->zone?->nom ?? '').($arret?->point_rdv ? ' · '.$arret->point_rdv : ''));
         $description = 'Ramassage CotaTrans pour '.$evt->titre.' ('.$evt->lieu.'). '
             .$reservation->quantite.' passager(s). Présente le QR code de chaque billet à l’agent de bord. '
+            .($depart->retour_apres_min ? 'Retour : '.$depart->retourTexte().'. ' : '')
             .'Billets : '.route('reservations.show', $reservation);
 
         $ics = implode("\r\n", [

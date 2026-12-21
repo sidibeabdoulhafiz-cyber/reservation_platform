@@ -12,11 +12,10 @@
             <input type="checkbox" wire:click="basculer" @checked($actives)> Recevoir mes alertes
         </label>
 
-        @if ($pushDispo && $actives)
-            <p style="margin:10px 0 6px"><button type="button" class="btn" id="btn-push" data-cle="{{ $clePublique }}" style="display:none">Activer les notifications sur cet appareil</button></p>
-        @endif
         <p><small>Les notifications sur l’appareil demandent votre permission dans le navigateur. Sur iPhone, installez d’abord l’application (Partager puis « Sur l’écran d’accueil »). Sinon, vos alertes restent visibles ici.</small></p>
     </div>
+
+    <x-activer-push wire:key="push" />
 
     <p><button type="button" class="btn" wire:click="toutLire">Tout marquer comme lu</button></p>
 
@@ -29,8 +28,4 @@
     @empty
         <p>Aucune alerte pour le moment.</p>
     @endforelse
-
-    @if ($pushDispo)
-        <script src="{{ asset('js/cotatrans-push.js') }}?v={{ @filemtime(public_path('js/cotatrans-push.js')) }}" defer></script>
-    @endif
 </div>

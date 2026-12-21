@@ -13,7 +13,7 @@ class Reservation extends Model
     protected $fillable = [
         'ref', 'user_id', 'type', 'depart_id', 'zone_id', 'type_billet_id',
         'quantite', 'passagers', 'prix_unitaire', 'prix_initial', 'promotion_id', 'montant', 'statut', 'expire_at',
-        'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement', 'voyage_groupe_id', 'jour_j_at',
+        'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement', 'voyage_groupe_id', 'jour_j_at', 'renfort_at',
     ];
 
     protected function casts(): array
@@ -30,6 +30,7 @@ class Reservation extends Model
             'montant' => 'integer',
             'expire_at' => 'datetime',
             'jour_j_at' => 'datetime',
+            'renfort_at' => 'datetime',
         ];
     }
 
@@ -70,6 +71,12 @@ class Reservation extends Model
         $query->where(fn ($q) => $q->where($q->qualifyColumn('statut'), ReservationStatus::Payee->value)
             ->orWhere(fn ($w) => $w->whereNotNull($w->qualifyColumn('jour_j_at'))
                 ->whereIn($w->qualifyColumn('statut'), [ReservationStatus::APayer->value, ReservationStatus::EnVerification->value])));
+    }
+
+    /** Passagers qui ont leur place dans le véhicule du départ (sans les groupes qui attendent un véhicule supplémentaire). */
+    public function scopeDansLeVehicule(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->whereNull($query->qualifyColumn('renfort_at'));
     }
 
     /** Fin du contrôle du départ : après, une réservation jamais encaissée expire. */

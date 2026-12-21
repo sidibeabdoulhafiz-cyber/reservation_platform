@@ -26,7 +26,8 @@ final class Alertes
             && filled(config('cotatrans.vapid.public')) && filled(config('cotatrans.vapid.private'));
     }
 
-    public static function envoyer(?User $user, string $titre, string $texte, ?string $url = null): void
+    /** @param  array{tag?: string, fixe?: bool, sonne?: bool, ttl?: int}  $options  voir pousser() */
+    public static function envoyer(?User $user, string $titre, string $texte, ?string $url = null, array $options = []): void
     {
         if (! $user || ! ($user->alertes_actives ?? true) || ! self::actives()) {
             return;
@@ -34,43 +35,69 @@ final class Alertes
 
         try {
             Alerte::create(['user_id' => $user->id, 'titre' => $titre, 'texte' => $texte, 'url' => $url]);
-            self::push($user, $titre, $texte, $url);
         } catch (Throwable $e) {
             report($e);
         }
+        self::pousser([['user' => $user, 'titre' => $titre, 'texte' => $texte, 'url' => $url, ...$options]]);
     }
 
-    private static function push(User $user, string $titre, string $texte, ?string $url): void
+    /**
+     * Notifications sur les appareils, sans rien ajouter à la page « Alertes ». Une panne ne bloque jamais la suite.
+     * tag : remplace la notification du même tag ; fixe : reste affichée ; sonne : false = mise à jour sans bruit ; ttl : secondes.
+     *
+     * @param  list<array{user: User, titre: string, texte: string, url?: ?string, tag?: string, fixe?: bool, sonne?: bool, ttl?: int}>  $envois
+     */
+    public static function pousser(array $envois): void
     {
-        if (! self::pushDisponible()) {
+        $envois = array_filter($envois, fn (array $e) => $e['user']->alertes_actives ?? true);
+        if (! $envois || ! self::actives() || ! self::pushDisponible()) {
             return;
         }
 
-        $abonnements = PushAbonnement::where('user_id', $user->id)->get();
-        if ($abonnements->isEmpty()) {
-            return;
-        }
-
-        $web = new \Minishlink\WebPush\WebPush(['VAPID' => [
-            'subject' => config('app.url'),
-            'publicKey' => config('cotatrans.vapid.public'),
-            'privateKey' => config('cotatrans.vapid.private'),
-        ]]);
-        $charge = json_encode(['titre' => $titre, 'texte' => $texte, 'url' => $url ?: url('/alertes')]);
-
-        foreach ($abonnements as $a) {
-            $web->queueNotification(\Minishlink\WebPush\Subscription::create([
-                'endpoint' => $a->endpoint,
-                'publicKey' => $a->cle_p256dh,
-                'authToken' => $a->cle_auth,
-            ]), $charge);
-        }
-
-        foreach ($web->flush() as $rapport) {
-            // Abonnement expiré (404/410) : on le supprime, sans jamais afficher « envoyé » à tort.
-            if ($rapport->isSubscriptionExpired()) {
-                PushAbonnement::where('empreinte', hash('sha256', $rapport->getEndpoint()))->delete();
+        try {
+            $abonnements = PushAbonnement::whereIn('user_id', array_map(fn (array $e) => $e['user']->id, $envois))->get()->groupBy('user_id');
+            if ($abonnements->isEmpty()) {
+                return;
             }
+            $client = app()->bound('cotatrans.push.client') ? app('cotatrans.push.client') : new \GuzzleHttp\Client(['timeout' => 5, 'connect_timeout' => 3, 'http_errors' => false]);
+            $web = new \Minishlink\WebPush\WebPush(['VAPID' => [
+                'subject' => config('app.url'),
+                'publicKey' => config('cotatrans.vapid.public'),
+                'privateKey' => config('cotatrans.vapid.private'),
+            ]], [], $client);
+            $web->setReuseVAPIDHeaders(true);
+
+            foreach ($envois as $e) {
+                $sonne = $e['sonne'] ?? true;
+                $charge = json_encode(array_filter([
+                    'titre' => $e['titre'], 'texte' => $e['texte'], 'url' => ($e['url'] ?? null) ?: url('/alertes'),
+                    'tag' => $e['tag'] ?? null, 'fixe' => $e['fixe'] ?? false, 'sonne' => $sonne,
+                ], fn ($v) => $v !== null));
+                // « topic » : un téléphone éteint ne reçoit que la dernière mise à jour, pas toutes les précédentes.
+                $options = ['urgency' => 'high', 'TTL' => $e['ttl'] ?? 86400] + (isset($e['tag']) ? ['topic' => $e['tag']] : []);
+                foreach ($abonnements->get($e['user']->id, []) as $a) {
+                    // iPhone affiche une nouvelle bannière à chaque envoi : il ne reçoit que les étapes importantes.
+                    if (! $sonne && str_contains($a->endpoint, 'push.apple.com')) {
+                        continue;
+                    }
+                    try {
+                        $web->queueNotification(\Minishlink\WebPush\Subscription::create([
+                            'endpoint' => $a->endpoint, 'publicKey' => $a->cle_p256dh, 'authToken' => $a->cle_auth,
+                        ]), $charge, $options);
+                    } catch (Throwable $ex) {
+                        report($ex);
+                    }
+                }
+            }
+
+            foreach ($web->flush() as $rapport) {
+                // Abonnement expiré (404/410) : on le supprime, sans jamais afficher « envoyé » à tort.
+                if ($rapport->isSubscriptionExpired()) {
+                    PushAbonnement::where('empreinte', hash('sha256', $rapport->getEndpoint()))->delete();
+                }
+            }
+        } catch (Throwable $e) {
+            report($e);
         }
     }
 }

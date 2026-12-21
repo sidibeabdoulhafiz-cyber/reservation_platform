@@ -7,10 +7,13 @@ use App\Filament\Resources\Departs\DepartResource;
 use App\Filament\Resources\Evenements\EvenementResource;
 use App\Filament\Resources\Messages\MessageResource;
 use App\Filament\Resources\Paiements\PaiementResource;
+use App\Filament\Resources\Reservations\ReservationResource;
 use App\Models\Depart;
 use App\Models\Evenement;
 use App\Models\Message;
 use App\Models\Paiement;
+use App\Models\Reservation;
+use App\Support\Renfort;
 use Filament\Widgets\Widget;
 
 /** « À faire maintenant » : ce qui attend une action de l'équipe, en un coup d'œil. */
@@ -59,11 +62,19 @@ class AFaire extends Widget
                 'couleur' => '#dc2626',
                 'icone' => 'heroicon-o-truck',
             ],
+            [
+                'n' => (int) Reservation::where('remboursement_a_faire', true)->whereNull('rembourse_at')->sum('quantite'),
+                'titre' => 'Personnes à rembourser',
+                'aide' => 'Détail dans « Remboursements »',
+                'url' => ReservationResource::getUrl('index', ['filters' => ['remboursement_a_faire' => ['value' => '1']]]),
+                'couleur' => '#dc2626',
+                'icone' => 'heroicon-o-arrow-uturn-left',
+            ],
         ];
 
         return [
             'taches' => $taches,
-            'toutBon' => collect($taches)->sum('n') === 0,
+            'toutBon' => collect($taches)->sum('n') === 0 && Renfort::aPrevoir()->isEmpty(),
         ];
     }
 }

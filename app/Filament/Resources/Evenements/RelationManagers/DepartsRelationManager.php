@@ -36,7 +36,7 @@ class DepartsRelationManager extends RelationManager
                 TextColumn::make('commune_depart')->label('Départ')->state(fn (Depart $record) => $record->nom)->weight('bold')
                     ->description(fn (Depart $record) => $record->itineraire?->nom),
                 TextColumn::make('depart_at')->label('Aller')->dateTime('d/m/Y H:i'),
-                TextColumn::make('retour_at')->label('Retour')->dateTime('d/m/Y H:i')->placeholder('—'),
+                TextColumn::make('retour_at')->label('Retour')->state(fn (\App\Models\Depart $record) => $record->retourTexte('d/m/Y H:i'))->placeholder('—'),
                 TextColumn::make('vehicule.nom')->label('Véhicule')->placeholder('—'),
                 TextColumn::make('tarifs_count')->label('Arrêts')->counts('tarifs'),
                 TextColumn::make('places_reservees')->label('Remplissage')

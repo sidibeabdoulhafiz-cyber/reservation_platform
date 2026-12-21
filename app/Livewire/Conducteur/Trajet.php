@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Conducteur;
 
+use App\Actions\Departs\SuivreApproche;
 use App\Models\Depart;
 use App\Models\Reservation;
 use App\Support\Audit;
@@ -28,7 +29,7 @@ class Trajet extends Component
     /** Aucun montant ici : uniquement des nombres de places. */
     public function stats(): array
     {
-        $payees = Reservation::where('depart_id', $this->depart->id)->attendues();
+        $payees = Reservation::where('depart_id', $this->depart->id)->attendues()->dansLeVehicule();
         $parZone = (clone $payees)->selectRaw('zone_id, sum(quantite) as n')->groupBy('zone_id')->pluck('n', 'zone_id');
 
         return [
@@ -71,6 +72,9 @@ class Trajet extends Component
             return;
         }
         $d->forceFill(['pos_lat' => round((float) $lat, 7), 'pos_lng' => round((float) $lng, 7), 'pos_at' => now()])->saveQuietly();
+        // Après la réponse au conducteur : son téléphone n'attend pas l'envoi des notifications.
+        $id = $d->id;
+        defer(fn () => app(SuivreApproche::class)->handle($id), 'approche-'.$id);
     }
 
     private function agir(string $colonne, string $action, string $titre, string $texte): void
@@ -87,11 +91,16 @@ class Trajet extends Component
             if ($d->{$colonne} !== null || $d->statut === 'annule') {
                 return;
             }
+            if ($colonne === 'parti_at') {
+                $d->tarifs()->update(['car_passe_at' => null]);
+            }
             $d->forceFill($colonne === 'arrive_at' ? [$colonne => now(), 'pos_lat' => null, 'pos_lng' => null, 'pos_at' => null] : [$colonne => now()])->save();
             Audit::noter($action, "{$titre} : départ {$d->id}", $d);
 
-            Reservation::with('user')->where('depart_id', $d->id)->attendues()->get()
-                ->each(fn (Reservation $r) => Notifier::infoTrajet($r, $titre, $texte));
+            Reservation::with('user')->where('depart_id', $d->id)->attendues()->dansLeVehicule()->get()
+                ->each(fn (Reservation $r) => Notifier::infoTrajet($r, $titre, $texte, [
+                    'url' => route('trajet', ['r' => $r->ref]), 'tag' => 'car-'.$d->id.'-'.$r->zone_id, 'fixe' => $colonne === 'parti_at',
+                ]));
             $this->depart = $d->load(['evenement', 'vehicule', 'tarifs.zone']);
         } finally {
             $verrou->release();

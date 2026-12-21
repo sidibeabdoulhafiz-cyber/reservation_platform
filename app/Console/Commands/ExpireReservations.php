@@ -67,6 +67,10 @@ class ExpireReservations extends Command
             });
         }
 
+        // Des places se sont peut-être libérées : les groupes en attente d'un véhicule les prennent s'ils tiennent.
+        \App\Support\Renfort::enAttente()->distinct()->pluck('depart_id')
+            ->each(fn ($id) => rescue(fn () => app(\App\Actions\Departs\GererRenfort::class)->absorber((int) $id)));
+
         $this->info($n.' réservation(s) expirée(s).');
 
         return self::SUCCESS;

@@ -65,6 +65,9 @@ class ReservationResource extends Resource
                     ->sortable(),
                 TextColumn::make('statut')->badge()
                     ->description(function (Reservation $record) {
+                        if ($record->renfort_at) {
+                            return 'Véhicule supplémentaire à prévoir';
+                        }
                         if (! $record->jour_j_at) {
                             return null;
                         }
@@ -109,8 +112,7 @@ class ReservationResource extends Resource
                     ->modalDescription('À faire seulement après avoir réellement remboursé le client (Wave ou autre). Rien n\'est envoyé automatiquement.')
                     ->visible(fn (Reservation $record) => (bool) $record->remboursement_a_faire && ! $record->rembourse_at)
                     ->action(function (Reservation $record) {
-                        $record->update(['rembourse_at' => now(), 'remboursement_a_faire' => false]);
-                        \App\Support\Audit::noter('reservation.remboursee', 'Remboursement confirmé : '.$record->ref, $record, ['montant' => (int) $record->montant]);
+                        app(\App\Actions\Reservations\MarquerRembourse::class)->handle($record, auth()->user());
                         Notification::make()->title('Remboursement noté')->success()->send();
                     }),
                 Action::make('annuler')

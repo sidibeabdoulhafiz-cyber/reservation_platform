@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 class CreerDepartDepuisItineraire
 {
     /**
-     * @param  array{depart_at: Carbon, retour_at?: ?Carbon, vehicule_id?: ?int, places?: ?int, statut?: string, max_par_commande?: int, intervalle_min?: int}  $r
+     * @param  array{depart_at: Carbon, retour_at?: ?Carbon, retour_apres_min?: ?int, vehicule_id?: ?int, places?: ?int, statut?: string, max_par_commande?: int, intervalle_min?: int}  $r
      */
     public function handle(Itineraire $itineraire, Evenement $evenement, array $r): Depart
     {
@@ -29,9 +29,10 @@ class CreerDepartDepuisItineraire
                 'vehicule_id' => $vehicule?->id,
                 'depart_at' => $departAt,
                 'retour_at' => $r['retour_at'] ?? null,
+                'retour_apres_min' => $r['retour_apres_min'] ?? null,
                 'places_total' => max(1, (int) ($r['places'] ?? null ?: $vehicule?->capacite ?: 30)),
                 'places_reservees' => 0,
-                'max_par_commande' => (int) ($r['max_par_commande'] ?? 8),
+                'max_par_commande' => (int) ($r['max_par_commande'] ?? 10),
                 'statut' => in_array($r['statut'] ?? 'ouvert', ['ouvert', 'ferme'], true) ? $r['statut'] ?? 'ouvert' : 'ferme',
             ]);
 

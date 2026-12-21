@@ -52,7 +52,7 @@ class CopierDepartsVersJour
 
         return DB::transaction(function () use ($d, $decalage, $quand) {
             $d->loadMissing('tarifs');
-            $copie = $d->replicate(['places_reservees', 'seuil_evalue_at', 'annule_at', 'parti_at', 'arrive_at', 'tarifs_count']);
+            $copie = $d->replicate(['places_reservees', 'seuil_evalue_at', 'annule_at', 'parti_at', 'arrive_at', 'tarifs_count', 'renfort_de_id']);
             $copie->depart_at = $quand;
             $copie->retour_at = $d->retour_at?->copy()->addDays($decalage);
             $copie->places_reservees = 0;

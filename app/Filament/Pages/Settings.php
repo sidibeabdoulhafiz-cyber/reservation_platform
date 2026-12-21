@@ -102,6 +102,8 @@ class Settings extends Page
             'jour_j_actif' => \App\Support\PaiementJourJ::actif(),
             'jour_j_places_max' => \App\Support\PaiementJourJ::placesMax(),
             'jour_j_compte_seuil' => \App\Support\PaiementJourJ::compteDansSeuil(),
+            'renfort_actif' => \App\Support\Renfort::actif(),
+            'renfort_heures_min' => \App\Support\Renfort::heuresMin(),
             'decor_noel' => \App\Support\Fetes::mode('decor_noel'),
             'decor_nouvel_an' => \App\Support\Fetes::mode('decor_nouvel_an'),
             'decor_mails' => (string) Setting::get('decor_mails', '1') === '1',
@@ -214,6 +216,14 @@ class Settings extends Page
                             ->helperText('Évite qu’une personne bloque un car entier sans payer.'),
                     ])->columnSpanFull(),
 
+                Section::make('Véhicule supplémentaire')->columns(2)
+                    ->description('Une commande plus grande que les places restantes est acceptée au lieu d’être refusée : le client paie, et le tableau de bord vous demande d’ajouter un véhicule. Sans véhicule, vous annulez et remboursez.')
+                    ->schema([
+                        Toggle::make('renfort_actif')->label('Accepter les commandes au-delà des places restantes'),
+                        TextInput::make('renfort_heures_min')->label('Jusqu’à combien d’heures avant le départ')->numeric()->minValue(0)->maxValue(720)->required()->suffix('h')
+                            ->helperText('Plus près du départ, un véhicule complet n’accepte plus personne : vous n’auriez pas le temps d’en trouver un autre.'),
+                    ])->columnSpanFull(),
+
                 Section::make('Décors de fête')->columns(2)
                     ->description('Affichés sur la page d’accueil, et en bannière dans certains e-mails. « Automatique » : le décor apparaît et disparaît tout seul aux dates indiquées.')
                     ->schema([
@@ -300,6 +310,8 @@ class Settings extends Page
         Setting::set('jour_j_actif', ! empty($data['jour_j_actif']) ? '1' : '0');
         Setting::set('jour_j_compte_seuil', ! empty($data['jour_j_compte_seuil']) ? '1' : '0');
         Setting::set('jour_j_places_max', (string) max(1, min(100, (int) ($data['jour_j_places_max'] ?? 10))));
+        Setting::set('renfort_actif', ! empty($data['renfort_actif']) ? '1' : '0');
+        Setting::set('renfort_heures_min', (string) max(0, min(720, (int) ($data['renfort_heures_min'] ?? 24))));
         foreach (['decor_noel', 'decor_nouvel_an'] as $cle) {
             Setting::set($cle, in_array($data[$cle] ?? null, ['oui', 'non'], true) ? $data[$cle] : 'auto');
         }

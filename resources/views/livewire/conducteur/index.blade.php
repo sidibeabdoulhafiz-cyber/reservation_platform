@@ -1,6 +1,6 @@
 @php
     $departs = $this->departs;
-    $termine = fn ($d) => $d->arrive_at || ($d->retour_at ?? $d->depart_at->copy()->addHours(8))->isPast();
+    $termine = fn ($d) => $d->arrive_at || ($d->retour_at ?? $d->depart_at->copy()->addHours($d->retour_apres_min ? 14 : 8))->isPast();
     $actifs = $departs->reject($termine)->values();
     $passes = $departs->filter($termine)->values();
     $prochain = $actifs->first();

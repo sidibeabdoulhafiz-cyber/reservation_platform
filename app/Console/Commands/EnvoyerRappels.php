@@ -15,8 +15,12 @@ class EnvoyerRappels extends Command
 
     public function handle(): int
     {
-        // J-1 : départs dans 20 h à 28 h.
-        $veille = $this->aRappeler('rappel_veille_at', now()->addHours(20), now()->addHours(28));
+        // La veille, à partir de 9 h : départs de demain. On attend que la règle des 50 % soit passée (24 h avant),
+        // pour ne jamais donner rendez-vous à un client dont le départ serait annulé une heure plus tard.
+        $veille = now()->hour >= 9
+            ? $this->aRappeler('rappel_veille_at', now()->addDay()->startOfDay(), now()->addDay()->endOfDay())
+                ->filter(fn (Reservation $r) => $r->depart->seuil_evalue_at || $r->depart->depart_at->lte(now()->addHours(23)))
+            : collect();
         foreach ($veille as $r) {
             Notifier::rappelDepart($r, 'veille');
             $r->forceFill(['rappel_veille_at' => now()])->save();
@@ -37,8 +41,8 @@ class EnvoyerRappels extends Command
     private function aRappeler(string $colonne, $debut, $fin)
     {
         return Reservation::query()
-            ->with(['user', 'zone', 'billets', 'depart.tarifs', 'depart.evenement'])
-            ->attendues()
+            ->with(['user', 'zone', 'billets', 'depart.tarifs', 'depart.evenement', 'depart.vehicule'])
+            ->attendues()->dansLeVehicule()   // un groupe sans véhicule est prévenu dès qu'il en a un
             ->whereNull($colonne)
             ->whereHas('depart', fn (Builder $q) => $q->whereBetween('depart_at', [$debut, $fin]))
             ->get();

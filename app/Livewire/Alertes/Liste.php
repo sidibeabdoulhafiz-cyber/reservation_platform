@@ -30,8 +30,6 @@ class Liste extends Component
             'alertes' => Alerte::where('user_id', Auth::id())->latest()->limit(50)->get(),
             'actives' => (bool) Auth::user()->alertes_actives,
             'globalActif' => Alertes::actives(),
-            'pushDispo' => Alertes::pushDisponible(),
-            'clePublique' => config('cotatrans.vapid.public'),
         ]);
     }
 }

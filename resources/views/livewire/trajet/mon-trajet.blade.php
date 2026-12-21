@@ -32,6 +32,7 @@
                     <p class="mt-ref">Réservation <b class="mono">{{ $data['ref'] }}</b></p>
                     <p class="mt-titre" x-text="titre">{{ $data['etat'] === 'arrive' ? 'Votre car est arrivé' : 'Passage vers '.$data['heureArret'] }}</p>
                     <p class="mt-sous" x-text="sousTitre"></p>
+                    <p class="mt-sous mt-moi" x-show="texteCar" x-text="texteCar" x-cloak></p>
                 </div>
                 <button type="button" class="mt-rafraichir" wire:click="$refresh" aria-label="Actualiser (mis à jour à {{ $data['majA'] }})" title="Mis à jour à {{ $data['majA'] }}">
                     <span wire:loading.class="tourne" wire:target="$refresh">↻</span>
@@ -41,6 +42,9 @@
                 <div class="mt-plein" :style="'width:' + (progres * 100) + '%'"></div>
                 <span class="mt-bus" :style="'left:' + (progres * 100) + '%'"><x-ico name="bus" size="14" /></span>
             </div>
+
+            <button type="button" class="mt-dist" x-show="data.etat !== 'arrive' && !suitMoi && data.arret.lat !== null" x-on:click="meLocaliser()"><x-ico name="pin" size="16" /> Voir la distance entre le car et moi</button>
+            <x-activer-push style="margin:0" />
 
             {{-- 2. Le trajet --}}
             <ol class="mt-ligne">
@@ -136,6 +140,7 @@
         .mt-l-heure { grid-column: 1; font: 700 14px var(--body); color: var(--brand); padding-top: 1px; }
         .mt-l-txt { grid-column: 3; display: grid; padding-left: 6px; }
         .mt-l-txt small { color: var(--muted); font-size: 13.5px; }
+        .mt-dist { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border-radius: 14px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font: 600 14.5px var(--body); cursor: pointer; }
         .mt-moi { color: #1a8f3c !important; font-weight: 600; }
         .mt-principal { width: 100%; justify-content: center; }
         .mt-pied { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 2px; }

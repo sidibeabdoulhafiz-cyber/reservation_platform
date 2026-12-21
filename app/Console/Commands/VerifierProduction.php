@@ -36,6 +36,7 @@ class VerifierProduction extends Command
             $this->check(filled(config('mail.mailers.lws.host')) && ! str_contains((string) config('mail.mailers.lws.host'), '<'), 'Boîte LWS configurée (LWS_MAIL_HOST)', 'Renseignez LWS_MAIL_* dans .env');
         }
         $this->check(! in_array($mailer, ['log', 'array'], true), 'Envoi d’e-mails réel (MAIL_MAILER='.$mailer.')', 'Configure MAIL_MAILER (smtp ou brevo)');
+        $this->check(\App\Support\Alertes::pushDisponible(), 'Notifications sur téléphone activées', 'Lance php artisan notifications:activer');
         $from = (string) config('mail.from.address');
         $this->check($from !== '' && ! str_contains($from, 'example.com'), 'Adresse d’expédition ('.$from.')', 'Renseigne MAIL_FROM_ADDRESS');
 

@@ -40,8 +40,8 @@
                         <div><dt>Point de RDV</dt><dd>{{ $arret->point_rdv }}</dd></div>
                     @endif
                     <div><dt>Départ</dt><dd>{{ $billet->depart->nom }} · {{ $billet->depart->depart_at->locale('fr')->translatedFormat('D j M · H\hi') }}</dd></div>
-                    @if ($billet->depart->retour_at)
-                        <div><dt>Retour</dt><dd>{{ $billet->depart->retour_at->locale('fr')->translatedFormat('D j M · H\hi') }}</dd></div>
+                    @if ($billet->depart->retourTexte())
+                        <div><dt>Retour</dt><dd>{{ $billet->depart->retourTexte('D j M · H\hi') }}</dd></div>
                     @endif
                     @if ($billet->siege)
                         <div><dt>Siège</dt><dd>{{ $billet->siege }}</dd></div>

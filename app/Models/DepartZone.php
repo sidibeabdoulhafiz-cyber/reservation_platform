@@ -30,6 +30,7 @@ class DepartZone extends Model
             'actif' => 'boolean',
             'principal' => 'boolean',
             'ordre' => 'integer',
+            'car_passe_at' => 'datetime',
         ];
     }
 

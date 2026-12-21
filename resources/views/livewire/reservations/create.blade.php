@@ -5,7 +5,7 @@
         $tarif = $this->tarif;
         $prix = $this->prixUnitaire;
         $max = $this->maxPossible;
-        $complet = $this->canal === 'transport' ? ($depart && $this->restant === 0) : ($this->typeBillet && $this->restant === 0);
+        $complet = $this->canal === 'transport' ? ($depart && $this->restant === 0 && ! $this->renfort) : ($this->typeBillet && $this->restant === 0);
         $n = 1;
         $transport = $canal === 'transport';
     @endphp
@@ -27,7 +27,7 @@
                 <li class="fact-date"><x-ico name="calendar" size="17" /> {{ $evt->debut_at->locale('fr')->translatedFormat('l j F Y · H\hi') }}</li>
                 <li><x-ico name="pin" size="17" /> {{ $evt->lieu }}, {{ $evt->ville }}</li>
                 @if ($depart)
-                    <li><x-ico name="bus" size="17" /> Départ {{ $depart->nom }} · {{ $depart->depart_at->format('H\hi') }}@if ($depart->retour_at) · retour {{ $depart->retour_at->format('H\hi') }}@endif</li>
+                    <li><x-ico name="bus" size="17" /> Départ {{ $depart->nom }} · {{ $depart->depart_at->format('H\hi') }}@if ($depart->retourTexte()) · retour {{ $depart->retourTexte('H\hi') }}@endif</li>
                 @endif
             </ul>
             <x-partage :url="$evt->urlPublique()" titre="Partager"
@@ -118,13 +118,14 @@
                                  x-init="$nextTick(() => maj())" :class="{ 'a-gauche': !debut, 'a-droite': !fin }">
                             <div class="chips departs {{ $nbDeparts <= 2 ? 'deux' : '' }}" role="radiogroup" aria-label="Départ" x-ref="c" x-on:scroll.passive="maj()">
                                 @foreach ($this->departs as $d)
-                                    @php $reste = $d->placesRestantes(); $choisi = (int) $depart_id === $d->id; @endphp
+                                    @php $reste = $d->placesRestantes(); $choisi = (int) $depart_id === $d->id; $extra = $reste === 0 && $d->accepteRenfort(); @endphp
                                     <button type="button" class="chip {{ $choisi ? 'on' : '' }}" wire:key="dep-{{ $d->id }}" role="radio" aria-checked="{{ $choisi ? 'true' : 'false' }}"
-                                            wire:click="choisirDepart({{ $d->id }})" x-on:click="$el.parentElement.querySelectorAll('.chip').forEach(e => e.classList.remove('on')); $el.classList.add('on')" @disabled($reste === 0)>
+                                            wire:click="choisirDepart({{ $d->id }})" x-on:click="$el.parentElement.querySelectorAll('.chip').forEach(e => e.classList.remove('on')); $el.classList.add('on')" @disabled($reste === 0 && ! $extra)>
                                         <span>
                                             <b>{{ $d->nom }}</b>
+                                            @if ($d->vehicule)<small>{{ $d->vehicule->nom }}</small>@endif
                                             <small>{{ $d->depart_at->locale('fr')->translatedFormat('D j M · H\hi') }}</small>
-                                            <small @class(['low' => $reste <= 3])>{{ $reste === 0 ? 'Complet' : $reste.' place'.($reste > 1 ? 's' : '').' restante'.($reste > 1 ? 's' : '') }}</small>
+                                            <small @class(['low' => $reste <= 3])>{{ $reste === 0 ? ($extra ? 'Complet · autre véhicule possible' : 'Complet') : $reste.' place'.($reste > 1 ? 's' : '').' restante'.($reste > 1 ? 's' : '').' sur '.$d->places_total }}</small>
                                         </span>
                                     </button>
                                 @endforeach
@@ -141,6 +142,15 @@
                     @if ($depart?->vehicule)
                         <div wire:key="v3d-{{ $depart->id }}-{{ $depart->vehicule->id }}">
                             <x-vehicule-3d :vehicule="$depart->vehicule" />
+                        </div>
+                    @endif
+
+                    @if ($depart)
+                        @php $rempli = $depart->places_total > 0 ? min(100, (int) round($depart->places_reservees / $depart->places_total * 100)) : 0; @endphp
+                        <div class="places-car" role="status">
+                            <div><x-ico name="bus" size="18" /> <span>{{ $depart->vehicule?->nom ?? 'Départ '.$depart->nom }}</span>
+                                <b>{{ $this->restant === 0 ? 'Complet' : $this->restant.' place'.($this->restant > 1 ? 's' : '').' restante'.($this->restant > 1 ? 's' : '').' sur '.$depart->places_total }}</b></div>
+                            <span class="places-jauge" aria-hidden="true"><i style="width:{{ $rempli }}%"></i></span>
                         </div>
                     @endif
 
@@ -217,6 +227,16 @@
                             @endif
                         </span>
                     </div>
+                    @if ($transport && $depart && ! $complet)
+                        <p class="places-apres" x-show="qte <= $wire.reste" @if ($quantite > $this->restant) style="display:none" @endif
+                           x-text="$wire.reste - qte > 0 ? 'Après votre réservation, il restera ' + ($wire.reste - qte) + ' place' + ($wire.reste - qte > 1 ? 's' : '') + ' dans ce véhicule.' : 'Vous prenez les dernières places de ce véhicule.'"></p>
+                        <div class="renfort-note" role="status" x-show="qte > $wire.reste" @if ($quantite <= $this->restant) style="display:none" @endif>
+                            <x-ico name="bus" size="20" />
+                            <span><b>Votre commande est acceptée.</b>
+                                <span x-text="$wire.reste === 0 ? 'Ce véhicule est complet.' : 'Il ne reste que ' + $wire.reste + ' place' + ($wire.reste > 1 ? 's' : '') + ' dans ce véhicule.'"></span>
+                                Un autre véhicule sera mis à la disposition de votre groupe, qui voyagera ensemble. Si nous n’en trouvons pas, vous êtes remboursé à 100 %.</span>
+                        </div>
+                    @endif
 
                     <ol class="pax-list" wire:ignore>
                         <template x-for="(nom, i) in noms" :key="i">
@@ -312,7 +332,7 @@
                             <li>
                                 <span class="leg-tag ret">Retour</span>
                                 <div>
-                                    <b>{{ $depart->retour_at ? $depart->retour_at->locale('fr')->translatedFormat('D j M · H\hi') : 'Après l’événement' }}</b>
+                                    <b @if ($depart->retour_apres_min || ! $depart->retour_at) style="text-transform:none" @endif>{{ $depart->retourTexte('D j M · H\hi') ?? 'Après l’événement' }}</b>
                                     <small>{{ $evt->lieu }} → {{ $tarif?->zone?->nom ?? 'votre arrêt' }}</small>
                                 </div>
                             </li>
@@ -335,6 +355,9 @@
                         <li><x-ico name="wallet" size="17" /> {{ \App\Services\SasPay::actif() ? 'Wave, Orange Money, MTN, Moov ou carte' : 'Paiement Mobile Money (Wave)' }}</li>
                         @if ($transport && \App\Support\PaiementJourJ::actif())
                             <li><x-ico name="check-circle" size="17" /> Payez maintenant ou le jour J, à la montée</li>
+                        @endif
+                        @if ($transport)
+                            <li><x-ico name="shield" size="17" /> Départ annulé par CotaTrans : remboursé à 100 %</li>
                         @endif
                         <li><x-ico name="qr" size="17" /> Un billet QR par passager</li>
                         <li><x-ico name="clock" size="17" /> Places bloquées {{ (int) \App\Models\Setting::get('delai_paiement_min', 30) }} min, le temps de choisir et de payer</li>
@@ -414,6 +437,15 @@
         .pax-input { display: flex; gap: 8px; }
         .pax-del { flex: none; width: 54px; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
         .pax-del:hover { color: var(--err); border-color: var(--err); }
+        .places-car { display: grid; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 0 0 22px; }
+        .places-car > div { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .places-car .ico { color: var(--brand); }
+        .places-car b { margin-left: auto; color: var(--accent-dark); }
+        .places-jauge { height: 8px; border-radius: 99px; background: var(--brand-soft); overflow: hidden; }
+        .places-jauge i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+        .places-apres { margin: -4px 0 14px; color: var(--muted); font-size: 14.5px; }
+        .renfort-note { display: flex; gap: 12px; align-items: flex-start; background: var(--accent-soft); border: 1px solid #ffd9b8; border-radius: 16px; padding: 12px 14px; margin: 0 0 16px; font-size: 14.5px; }
+        .renfort-note .ico { flex: none; color: var(--accent-dark); }
         .add-pax { display: inline-flex; align-items: center; gap: 8px; border: 1.5px dashed var(--line-strong); background: none; color: var(--brand); font: 600 15px var(--body); border-radius: 99px; padding: 10px 16px; min-height: 46px; cursor: pointer; width: 100%; justify-content: center; }
         .add-pax:hover { border-color: var(--brand); background: var(--brand-soft); }
 .ident { margin-top: 4px; padding: 22px; border: 2px solid var(--accent); border-radius: var(--r-lg); background: linear-gradient(#fff, #fff) padding-box; box-shadow: 0 0 0 6px var(--accent-soft); transition: box-shadow .3s; }

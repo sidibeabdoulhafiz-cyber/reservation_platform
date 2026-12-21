@@ -23,7 +23,7 @@
         <li>
             <span class="t-tag ret">Retour</span>
             <div class="t-body">
-                <b>{{ $depart->retour_at ? $depart->retour_at->locale('fr')->translatedFormat('l j F · H\hi') : 'Après l’événement' }}</b>
+                <b @if ($depart->retour_apres_min || ! $depart->retour_at) style="text-transform:none" @endif>{{ $depart->retourTexte() ?? 'Après l’événement' }}</b>
                 <span><x-ico name="pin" size="15" /> {{ $evt?->lieu }}</span>
                 @unless ($compact)
                     <span class="t-to"><x-ico name="flag" size="15" /> {{ $r->zone?->nom }}</span>

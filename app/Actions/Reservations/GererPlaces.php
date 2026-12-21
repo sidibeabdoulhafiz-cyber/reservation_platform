@@ -2,7 +2,9 @@
 
 namespace App\Actions\Reservations;
 
+use App\Enums\BilletStatus;
 use App\Enums\ReservationType;
+use App\Models\Billet;
 use App\Models\Depart;
 use App\Models\Reservation;
 use App\Models\TypeBillet;
@@ -29,6 +31,11 @@ class GererPlaces
             return;
         }
 
+        // Groupe qui attend un véhicule supplémentaire : il ne prend aucune place dans le véhicule du départ.
+        if ($reservation->renfort_at) {
+            return;
+        }
+
         if ($reservation->type === ReservationType::Transport) {
             $this->ajusterDepart((int) $reservation->depart_id, $delta);
 
@@ -36,6 +43,21 @@ class GererPlaces
         }
 
         $this->ajusterTypeBillet((int) $reservation->type_billet_id, $delta);
+    }
+
+    /** @return list<int> les $n premiers sièges libres du véhicule */
+    public function siegesLibres(Depart $depart, int $n): array
+    {
+        // Un billet annulé ne garde pas son siège : sa place a déjà été remise en vente.
+        Billet::where('depart_id', $depart->id)->where('statut', BilletStatus::Annule->value)->whereNotNull('siege')->update(['siege' => null]);
+        $pris = Billet::where('depart_id', $depart->id)->whereNotNull('siege')->lockForUpdate()->pluck('siege')->all();
+        $libres = array_slice(array_values(array_diff(range(1, max(1, (int) $depart->places_total)), $pris)), 0, $n);
+
+        if (count($libres) < $n) {
+            throw ValidationException::withMessages(['places' => 'Impossible d\'attribuer assez de sièges sur ce véhicule.']);
+        }
+
+        return $libres;
     }
 
     private function ajusterDepart(int $departId, int $delta): void

@@ -11,15 +11,29 @@ class Depart extends Model
 {
     protected $fillable = [
         'evenement_id', 'itineraire_id', 'vehicule_id', 'depart_at', 'retour_at',
-        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at', 'commune_depart', 'controleur_id',
+        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at', 'commune_depart', 'controleur_id', 'renfort_de_id', 'retour_apres_min',
     ];
+
+    /** Choix du retour dans les formulaires. 0 = heure précise. */
+    public const RETOURS = [30 => '30 minutes après la fin', 60 => '1 heure après la fin', 0 => 'À une heure précise'];
 
     protected static function booted(): void
     {
+        // « Après la fin » remplace l'heure précise : jamais les deux en même temps.
+        static::saving(function (Depart $d) {
+            $d->retour_apres_min = $d->retour_apres_min ?: null;
+            if ($d->retour_apres_min) {
+                $d->retour_at = null;
+            }
+        });
         // Changement d'horaire d'un départ : on prévient les passagers qui ont payé.
         static::updated(function (Depart $d) {
             if ($d->wasChanged('depart_at') && $d->statut === 'ouvert' && $d->depart_at?->isFuture()) {
                 $d->prevenirPassagers('Horaire de départ modifié', 'l’heure de départ a changé : le nouvel horaire est le '.$d->depart_at->translatedFormat('l j F à H\hi').'.');
+            }
+            // Véhicule plus grand : les groupes en attente y montent s'ils tiennent.
+            if ($d->wasChanged('places_total') && $d->placesRestantes() > 0) {
+                \Illuminate\Support\Facades\DB::afterCommit(fn () => app(\App\Actions\Departs\GererRenfort::class)->absorber($d->id));
             }
         });
     }
@@ -36,6 +50,19 @@ class Depart extends Model
         $premier = $this->relationLoaded('tarifs') ? $this->tarifs->first() : $this->tarifs()->with('zone')->first();
 
         return $premier?->zone?->nom ?? 'Départ n°'.$this->id;
+    }
+
+    /** « 30 minutes après la fin du concert » ou « samedi 26 décembre · 23h00 ». Null si rien n'est indiqué. */
+    public function retourTexte(string $format = 'l j F · H\hi'): ?string
+    {
+        if ($this->retour_apres_min) {
+            $duree = $this->retour_apres_min === 60 ? '1 heure' : $this->retour_apres_min.' minutes';
+            $concert = str_contains(mb_strtolower($this->evenement?->categorie.' '.$this->evenement?->titre), 'concert');
+
+            return $duree.' après la fin '.($concert ? 'du concert' : 'de l’événement');
+        }
+
+        return $this->retour_at?->locale('fr')->translatedFormat($format);
     }
 
     /** Le véhicule est en route : position partageable aux passagers. */
@@ -71,6 +98,7 @@ class Depart extends Model
             'max_par_commande' => 'integer',
             'seuil_evalue_at' => 'datetime',
             'annule_at' => 'datetime',
+            'retour_apres_min' => 'integer',
             'parti_at' => 'datetime',
             'arrive_at' => 'datetime',
             'pos_at' => 'datetime',
@@ -116,6 +144,12 @@ class Depart extends Model
     public function scopeOuverts(Builder $query): Builder
     {
         return $query->where('statut', 'ouvert');
+    }
+
+    /** Une commande plus grande que les places restantes est acceptée : l'équipe ajoutera un véhicule. */
+    public function accepteRenfort(): bool
+    {
+        return \App\Support\Renfort::possible($this);
     }
 
     public function placesRestantes(): int

@@ -3,6 +3,7 @@
 namespace App\Livewire\Trajet;
 
 use App\Models\Reservation;
+use App\Support\Approche;
 use App\Support\Repere;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -30,7 +31,7 @@ class MonTrajet extends Component
     {
         return Auth::user()->reservations()
             ->with(['depart.evenement', 'depart.vehicule', 'depart.conducteur', 'depart.controleur', 'depart.tarifs.zone', 'zone'])
-            ->attendues()
+            ->attendues()->dansLeVehicule()
             ->whereNotNull('depart_id')
             ->whereHas('depart', fn ($q) => $q->where('statut', '!=', 'annule')
                 ->where(fn ($q) => $q->where('retour_at', '>', now())
@@ -80,10 +81,11 @@ class MonTrajet extends Component
                 'lng' => $arret?->lng !== null ? (float) $arret->lng : null,
             ],
             'car' => $car,
+            'approche' => $car && $arret ? Approche::pour($d, $arret, Approche::zonesAttendues($d)) : null,
             'carPres' => $car ? Repere::pres($car['lat'], $car['lng']) : null,
             'majA' => now()->format('H\\hi'),
             'evenement' => ['titre' => $d->evenement?->titre, 'lieu' => $d->evenement?->lieu, 'heure' => $d->evenement?->debut_at?->format('H\\hi')],
-            'retour' => $d->retour_at?->format('H\\hi'),
+            'retour' => $d->retourTexte('H\\hi'),
             'vehicule' => [
                 'existe' => (bool) $v,
                 'couleurNom' => $v ? ucfirst($v->couleurNom()) : null,

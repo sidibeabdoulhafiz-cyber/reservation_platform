@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Models\TypeBillet;
 use App\Models\User;
 use App\Support\Codes;
+use App\Support\Renfort;
 use App\Support\Tarification;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,9 @@ class CreateReservation
                 ->where('statut', ReservationStatus::APayer->value)
                 ->where('type', $choix['type'])
                 ->where('quantite', (int) $choix['quantite'])
-                ->where('depart_id', $choix['type'] === ReservationType::Transport->value ? (int) $choix['depart_id'] : null)
+                // Le groupe a pu être placé dans un autre véhicule du même départ.
+                ->when($choix['type'] === ReservationType::Transport->value,
+                    fn ($q) => $q->whereIn('depart_id', Renfort::famille((int) $choix['depart_id'])), fn ($q) => $q->whereNull('depart_id'))
                 ->where('zone_id', $choix['type'] === ReservationType::Transport->value ? (int) $choix['zone_id'] : null)
                 ->where('type_billet_id', $choix['type'] === ReservationType::Transport->value ? null : (int) $choix['type_billet_id'])
                 ->where('created_at', '>=', now()->subSeconds(20))
@@ -93,6 +96,7 @@ class CreateReservation
                 ]);
             }
 
+            $renfort = false;
             $type = ReservationType::from($choix['type']);
             $quantite = (int) $choix['quantite'];
 
@@ -102,6 +106,14 @@ class CreateReservation
                 // Prix recalculé ici, côté serveur (promotion en cours comprise), puis figé dans la réservation.
                 $calcul = Tarification::pour($tarif, $depart);
                 $prix = $calcul['prix'];
+                // Pas assez de places : autre véhicule du même départ s'il y en a un, sinon le groupe attend un véhicule supplémentaire.
+                if ($quantite > $depart->placesRestantes()) {
+                    if ($autre = Renfort::autreVehicule($depart, (int) $tarif->zone_id, (int) $prix, $quantite)) {
+                        $depart = $autre;
+                    } else {
+                        $renfort = $depart->accepteRenfort();
+                    }
+                }
                 $payload = [
                     'depart_id' => $depart->id,
                     'zone_id' => $tarif->zone_id,
@@ -129,6 +141,7 @@ class CreateReservation
                 'prix_unitaire' => $prix,
                 'montant' => $prix * $quantite,
                 'statut' => ReservationStatus::APayer,
+                'renfort_at' => $renfort ? now() : null,
                 'expire_at' => now()->addMinutes((int) Setting::get('delai_paiement_min', 30)),
             ]);
 

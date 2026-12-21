@@ -8,7 +8,7 @@
  *  - En cache : images, logos et icônes du site, ainsi que la page hors connexion.
  * Changer VERSION à chaque modification de ce fichier : les anciens caches sont effacés.
  */
-const VERSION = 'ct-v2';
+const VERSION = 'ct-v3';
 const STATIQUE = VERSION + '-statique';
 const HORS_LIGNE = '/hors-ligne.html';
 const PRECHARGE = [HORS_LIGNE, '/images/logo-horizontal-blanc.svg', '/images/icone-192.png'];
@@ -57,13 +57,29 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
     let d = {};
     try { d = event.data ? event.data.json() : {}; } catch (e) { d = {}; }
-    event.waitUntil(self.registration.showNotification(d.titre || 'CotaTrans', {
-        body: d.texte || '', icon: '/images/icone-192.png', badge: '/images/icone-192.png', data: { url: d.url || '/alertes' },
-    }));
+    const options = {
+        body: d.texte || '', icon: '/images/icone-192.png', badge: '/images/badge-notification.png', lang: 'fr', data: { url: d.url || '/alertes' },
+    };
+    // Suivi du car : même « tag » = la notification déjà affichée est mise à jour au lieu d'en ajouter une autre.
+    if (d.tag) {
+        options.tag = d.tag;
+        options.renotify = d.sonne !== false;
+        options.silent = d.sonne === false;
+        options.timestamp = Date.now();
+    }
+    if (d.sonne !== false) options.vibrate = [200, 100, 200];
+    if (d.fixe) {
+        options.requireInteraction = true;
+        options.actions = [{ action: 'suivre', title: 'Voir le car sur la carte' }];
+    }
+    event.waitUntil(self.registration.showNotification(d.titre || 'CotaTrans', options));
 });
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
     let cible = '/alertes';
     try { const u = new URL(event.notification.data.url, self.location.origin); if (u.origin === self.location.origin) cible = u.href; } catch (e) {}
-    event.waitUntil(clients.openWindow(cible));
+    event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ouvertes) => {
+        const deja = ouvertes.find((c) => c.url === cible);
+        return deja ? deja.focus() : clients.openWindow(cible);
+    }));
 });

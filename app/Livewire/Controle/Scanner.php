@@ -69,6 +69,7 @@ class Scanner extends Component
         return Billet::query()
             ->where('depart_id', (int) $this->departId)
             ->where('statut', '!=', \App\Enums\BilletStatus::Annule->value)
+            ->whereHas('reservation', fn ($q) => $q->dansLeVehicule())
             ->with('reservation:id,statut,jour_j_at')
             ->orderBy('nom_passager')
             ->get(['id', 'reservation_id', 'numero', 'nom_passager', 'siege', 'aller_scanne_at', 'retour_scanne_at']);

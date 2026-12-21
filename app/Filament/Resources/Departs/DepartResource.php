@@ -122,10 +122,13 @@ class DepartResource extends Resource
                 jourParDefaut: fn ($livewire, Get $get) => self::evenementDuFormulaire($livewire, $get)?->debut_at?->format('Y-m-d'),
                 heureParDefaut: fn ($livewire, Get $get) => self::evenementDuFormulaire($livewire, $get)?->debut_at?->copy()->subHours(2)->format('H:i'),
                 aide: 'Date de l’événement pré-remplie. Heure = passage au premier arrêt.'),
-            ...\App\Filament\Support\Dates::jourEtHeure('retour_at', 'Retour',
+            Select::make('retour_apres_min')->label('Retour')->options(Depart::RETOURS)->default(30)->selectablePlaceholder(false)->live()
+                ->afterStateHydrated(fn ($component, $state, string $operation) => $component->state($operation === 'create' ? ($state ?? 30) : (int) $state))
+                ->helperText('Concerts : choisissez « après la fin », l’heure de fin change souvent.'),
+            ...array_map(fn ($c) => $c instanceof \Filament\Forms\Components\Hidden ? $c : $c->visible(fn (Get $get) => ! (int) $get('retour_apres_min')), \App\Filament\Support\Dates::jourEtHeure('retour_at', 'Retour',
                 jourParDefaut: fn ($livewire, Get $get) => (($e = self::evenementDuFormulaire($livewire, $get)) ? ($e->fin_at ?? $e->debut_at)?->format('Y-m-d') : null),
                 obligatoire: false,
-                aide: 'Heure de départ du lieu de l’événement (facultatif).'),
+                aide: 'Heure de départ du lieu de l’événement (facultatif).')),
             TextInput::make('places_total')->label('Places totales')->numeric()->minValue(1)->required()
                 ->rules([
                     fn (Get $get) => function (string $attribute, $value, $fail) use ($get) {
@@ -135,7 +138,8 @@ class DepartResource extends Resource
                         }
                     },
                 ]),
-            TextInput::make('max_par_commande')->label('Maximum par commande')->numeric()->minValue(1)->maxValue(8)->default(8)->required(),
+            TextInput::make('max_par_commande')->label('Maximum par commande')->numeric()->minValue(1)->maxValue(100)->default(10)->required()
+                ->helperText('Un groupe plus grand que les places restantes est accepté : il vous est demandé d’ajouter un véhicule.'),
             Select::make('statut')->options([
                 'ouvert' => 'Ouvert',
                 'ferme' => 'Fermé',
@@ -257,7 +261,7 @@ class DepartResource extends Resource
                 TextColumn::make('evenement.titre')->label('Événement')->searchable(),
                 TextColumn::make('vehicule.nom')->label('Véhicule'),
                 TextColumn::make('depart_at')->label('Heure aller')->dateTime('d/m/Y H:i')->sortable(),
-                TextColumn::make('retour_at')->label('Retour')->dateTime('d/m/Y H:i')->placeholder('—'),
+                TextColumn::make('retour_at')->label('Retour')->state(fn (Depart $record) => $record->retourTexte('d/m/Y H:i'))->placeholder('—'),
                 TextColumn::make('places_reservees')->label('Remplissage')
                     ->formatStateUsing(fn ($state, Depart $record) => $record->places_reservees.' / '.$record->places_total)
                     ->color(fn (Depart $record) => $record->placesRestantes() === 0 ? 'danger' : ($record->placesRestantes() <= 3 ? 'warning' : null)),

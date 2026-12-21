@@ -63,6 +63,10 @@
         @endif
     </header>
 
+    @if ($etape !== 'close')
+        <x-activer-push />
+    @endif
+
     {{-- Résumé : trajet, passagers, montant --}}
     <section class="panel resume noprint">
         <div class="rhead">
@@ -80,6 +84,19 @@
 
         @if ($r->type === \App\Enums\ReservationType::Transport)
             <x-trajet :reservation="$r" class="resume-trajet" />
+            @if ($etape !== 'close')
+                @php $placesR = (int) $r->depart?->placesRestantes(); @endphp
+                <div class="alert" role="status" style="margin:14px 0 0">
+                    @if ($r->renfort_at)
+                        <b>Un véhicule supplémentaire pour votre groupe.</b> Le premier véhicule n’avait plus assez de places : un autre sera mis à votre disposition. {{ $r->statut === \App\Enums\ReservationStatus::Payee ? 'Nous vous prévenons dès qu’il est affecté.' : 'Payez pour le confirmer.' }}
+                    @elseif ($r->depart && $r->depart->depart_at->isFuture())
+                        <b>{{ $placesR > 0 ? 'Il reste '.$placesR.' place'.($placesR > 1 ? 's' : '').' dans votre véhicule'.($placesR > 1 ? ' : invitez vos proches.' : '.') : 'Votre véhicule est complet.' }}</b>
+                    @endif
+                    @if ($r->depart?->depart_at->isFuture())
+                        <br>Remboursement garanti : si CotaTrans doit annuler le départ, vous êtes remboursé à 100 %.
+                    @endif
+                </div>
+            @endif
         @endif
 
         <div class="rbody">

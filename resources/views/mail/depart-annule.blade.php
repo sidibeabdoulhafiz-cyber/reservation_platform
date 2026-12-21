@@ -1,7 +1,11 @@
 <x-mail::message>
-# Votre départ est annulé
+# {{ $r->renfort_at ? 'Votre réservation est annulée' : 'Votre départ est annulé' }}
 
-Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, le départ lié à **{{ $r->depart?->evenement?->titre }}** (réservation {{ $r->ref }}) n’a pas atteint {{ $seuil }} % de places vendues. Il est donc annulé.
+Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, @if ($r->renfort_at)
+nous n’avons pas trouvé de véhicule supplémentaire pour votre groupe (**{{ $r->depart?->evenement?->titre }}**, réservation {{ $r->ref }}).
+@else
+le départ lié à **{{ $r->depart?->evenement?->titre }}** (réservation {{ $r->ref }}) n’a pas atteint {{ $seuil }} % de places vendues. Il est donc annulé.
+@endif
 
 <x-mail::panel>
 @if ($r->remboursement_a_faire)

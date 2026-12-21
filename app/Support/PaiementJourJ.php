@@ -37,6 +37,7 @@ final class PaiementJourJ
             $r->statut !== ReservationStatus::APayer || $r->jour_j_at !== null => 'Cette réservation n’attend plus ce choix.',
             $r->expire_at !== null && $r->expire_at->isPast() => 'Le délai est dépassé : réservez à nouveau.',
             $depart->statut !== 'ouvert' || $depart->depart_at->isPast() => 'Ce départ n’accepte plus de réservation.',
+            $r->renfort_at !== null => 'Un véhicule supplémentaire est réservé pour votre groupe : le paiement se fait maintenant.',
             self::placesPrises($r) + (int) $r->quantite > self::placesMax() => 'Le paiement le jour J est limité à '.self::placesMax().' places par personne et par départ. Payez maintenant pour garder ces places.',
             default => null,
         };

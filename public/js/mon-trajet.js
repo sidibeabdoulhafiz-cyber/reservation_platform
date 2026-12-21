@@ -17,7 +17,7 @@
     window.monTrajet = function (init) {
         return {
             data: init, carte: null, mCar: null, mArret: null, mMoi: null, ligne: null, moi: null, suitMoi: false, montre: null,
-            aCarte: false, progres: 0, titre: '', sousTitre: '', texteMoi: '', lienArret: '#', lienCar: '#', minuteur: null,
+            aCarte: false, progres: 0, titre: '', sousTitre: '', texteMoi: '', texteCar: '', lienArret: '#', lienCar: '#', minuteur: null,
             init() {
                 this.calculer();
                 this.minuteur = setInterval(() => this.calculer(), 30000);
@@ -72,15 +72,18 @@
                     this.sousTitre = m > 0 ? 'Départ du car dans ' + duree(m) + '. Le suivi démarre quand le car part.' : 'Le car va bientôt partir.';
                     this.progres = 0;
                 } else if (c && aCoord) {
-                    const k = km(c, a), cle = 'ct-max:' + d.ref;
+                    // Calcul du serveur (arrêts à faire avant le vôtre compris) : mêmes chiffres que les notifications.
+                    const ap = d.approche || {}, k = ap.km ?? km(c, a), cle = 'ct-max:' + d.ref;
                     let max = 0;
                     try { max = Math.max(parseFloat(localStorage.getItem(cle)) || 0, k); localStorage.setItem(cle, String(max)); } catch (e) { max = k; }
                     this.progres = max > 0 ? Math.min(1, Math.max(0.04, 1 - k / max)) : 0.04;
-                    if (k < 0.15) { this.titre = 'Votre car est à votre arrêt'; this.sousTitre = 'Montez vite : montrez votre QR code au chauffeur.'; this.progres = 1; }
-                    else { this.titre = 'Votre car arrive dans ' + duree(minutes(k, 22)); this.sousTitre = 'À ' + dist(k) + ' de votre arrêt' + pres; }
+                    if (ap.etat === 'passe') { this.titre = 'Votre car a quitté votre arrêt'; this.sousTitre = 'En route vers ' + (d.evenement.lieu || 'l’événement') + pres; this.progres = 1; }
+                    else if (ap.etat === 'sur_place' || k < 0.15) { this.titre = 'Votre car est à votre arrêt'; this.sousTitre = 'Montez vite : montrez votre QR code au chauffeur.'; this.progres = 1; }
+                    else { this.titre = 'Votre car arrive dans ' + duree(ap.minutes || minutes(k, 22)); this.sousTitre = 'À ' + dist(k) + ' de votre arrêt' + (ap.avant ? ', ' + ap.avant + ' arrêt' + (ap.avant > 1 ? 's' : '') + ' avant le vôtre' : '') + pres; }
                 } else if (c) { this.titre = 'Votre car est en route'; this.sousTitre = (d.carPres ? 'Près de ' + d.carPres : 'Position mise à jour toutes les 15 secondes'); this.progres = 0.3; }
                 else { this.titre = 'Votre car est parti'; this.sousTitre = 'Sa position s’affiche dès que le chauffeur la partage.'; this.progres = 0.1; }
 
+                this.texteCar = this.moi && c ? 'Le car est à ' + dist(km(this.moi, c)) + ' de vous.' : '';
                 if (this.moi && aCoord) {
                     const k = km(this.moi, a);
                     this.texteMoi = k < 0.05 ? 'Vous êtes à votre arrêt.' : 'Vous êtes à ' + dist(k) + ' de votre arrêt (' + duree(minutes(k, 4.5)) + ' à pied).';

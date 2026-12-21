@@ -100,7 +100,7 @@ class Lot24ItinerairesTest extends TestCase
         \Livewire\Livewire::test(\App\Filament\Resources\Evenements\RelationManagers\DepartsRelationManager::class, [
             'ownerRecord' => $e, 'pageClass' => \App\Filament\Resources\Evenements\Pages\EditEvenement::class,
         ])->callAction(\Filament\Actions\Testing\TestAction::make('depuisBibliotheque')->table(), [
-            'itineraires' => [$a->id, $b->id], 'jour' => '2027-02-14', 'heure' => '18:00', 'retour' => '01:00', 'places' => 40, 'statut' => 'ouvert',
+            'itineraires' => [$a->id, $b->id], 'jour' => '2027-02-14', 'heure' => '18:00', 'retour_apres_min' => 0, 'retour' => '01:00', 'places' => 40, 'statut' => 'ouvert',
         ])->assertHasNoFormErrors();
 
         $this->assertSame(2, $e->departs()->count());

@@ -121,29 +121,10 @@ class ValidatePayment
         $prefixe = $reservation->type->prefixBillet();
         $sieges = [];
 
-        if ($reservation->type === ReservationType::Transport) {
-            $pris = Billet::query()
-                ->where('depart_id', $reservation->depart_id)
-                ->whereNotNull('siege')
-                ->lockForUpdate()
-                ->pluck('siege')
-                ->all();
-
-            $occupes = array_flip($pris);
+        // Groupe en attente d'un véhicule supplémentaire : billets émis, sièges attribués avec le véhicule.
+        if ($reservation->type === ReservationType::Transport && ! $reservation->renfort_at) {
             $depart = $reservation->depart()->lockForUpdate()->first();
-            $capacite = (int) ($depart?->places_total ?? 0);
-
-            for ($s = 1; $s <= $capacite && count($sieges) < $aEmettre; $s++) {
-                if (! isset($occupes[$s])) {
-                    $sieges[] = $s;
-                }
-            }
-
-            if (count($sieges) < $aEmettre) {
-                throw ValidationException::withMessages([
-                    'places' => 'Impossible d\'attribuer assez de sièges sur ce véhicule.',
-                ]);
-            }
+            $sieges = $depart ? app(GererPlaces::class)->siegesLibres($depart, $aEmettre) : [];
         }
 
         $noms = $reservation->nomsPassagers();

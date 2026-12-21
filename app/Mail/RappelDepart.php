@@ -23,18 +23,28 @@ class RappelDepart extends Mailable
         $heure = $arret?->heure() ?? $r->depart?->depart_at?->format('H\hi');
 
         return new Envelope(subject: $this->moment === 'veille'
-            ? '🚌 Demain : départ à '.$heure.' depuis '.$r->zone?->nom.' · '.$r->evenement()?->titre
+            ? '🚌 Demain '.$heure.' : votre point de rencontre à '.$r->zone?->nom.' · '.$r->evenement()?->titre
             : '⏰ Départ dans 2 h : rendez-vous à '.$heure.' · '.$r->zone?->nom);
     }
 
     public function content(): Content
     {
-        $r = $this->reservation->loadMissing(['zone', 'billets', 'user', 'depart.tarifs', 'depart.evenement']);
+        $r = $this->reservation->loadMissing(['zone', 'billets', 'user', 'depart.tarifs', 'depart.evenement', 'depart.vehicule']);
+        $arret = $r->depart?->tarifs->firstWhere('zone_id', $r->zone_id);
+        $passage = $r->depart?->depart_at?->copy();
+        if ($arret?->heure_ramassage) {
+            $passage?->setTimeFromTimeString((string) $arret->heure_ramassage);
+        }
 
         return new Content(markdown: 'mail.rappel-depart', with: [
             'r' => $r,
             'evt' => $r->evenement(),
-            'arret' => $r->depart?->tarifs->firstWhere('zone_id', $r->zone_id),
+            'arret' => $arret,
+            'heure' => $passage?->format('H\hi'),
+            'presence' => $passage?->copy()->subMinutes(10)->format('H\hi'),
+            'carte' => 'https://www.google.com/maps/search/?api=1&query='.($arret?->lat !== null
+                ? $arret->lat.','.$arret->lng
+                : rawurlencode(implode(', ', array_filter([$arret?->point_rdv, $r->zone?->nom, 'Abidjan'])))),
             'moment' => $this->moment,
         ]);
     }

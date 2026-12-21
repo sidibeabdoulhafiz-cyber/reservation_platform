@@ -4,23 +4,24 @@
     $enRoute = $d->parti_at && ! $d->arrive_at;
 @endphp
 <div class="narrow ct" x-data="{
-        actif: false, etat: '', montre: null, dernier: 0,
+        actif: false, etat: '', montre: null, dernier: 0, point: null, recu: 0, minuteur: null, ecran: null,
+        envoyer() { if (!this.point || Date.now() - this.dernier < 14000) return; this.dernier = Date.now(); $wire.position(this.point.latitude, this.point.longitude); this.etat = 'Position envoyée à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); },
+        async veiller() { try { if (this.actif && 'wakeLock' in navigator && document.visibilityState === 'visible') this.ecran = await navigator.wakeLock.request('screen'); } catch (e) {} },
         demarrer() {
             if (!('geolocation' in navigator)) { this.etat = 'Ce téléphone ne permet pas la localisation.'; return; }
             this.actif = true; this.etat = 'Recherche du GPS…';
             try { localStorage.setItem('ct-partage-{{ $d->id }}', '1'); } catch (e) {}
+            this.veiller();
+            clearInterval(this.minuteur); this.minuteur = setInterval(() => this.envoyer(), 15000);
             this.montre = navigator.geolocation.watchPosition((p) => {
-                if (Date.now() - this.dernier < 15000) return;
-                this.dernier = Date.now();
-                $wire.position(p.coords.latitude, p.coords.longitude);
-                this.etat = 'Position envoyée à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-            }, () => { this.actif = false; this.etat = 'GPS refusé : autorisez la localisation dans le navigateur.'; },
+                this.point = p.coords; this.recu = Date.now(); this.envoyer();
+            }, (err) => { if (err.code !== 1) { if (Date.now() - this.recu < 120000) return; this.point = null; this.etat = 'Signal GPS faible, nouvelle recherche…'; return; } this.arreter(); this.etat = 'GPS refusé : autorisez la localisation dans le navigateur.'; },
             { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
         },
-        arreter() { if (this.montre !== null) navigator.geolocation.clearWatch(this.montre); this.montre = null; this.actif = false; try { localStorage.removeItem('ct-partage-{{ $d->id }}'); } catch (e) {} },
+        arreter() { clearInterval(this.minuteur); this.point = null; if (this.ecran) this.ecran.release().catch(() => {}); this.ecran = null; if (this.montre !== null) navigator.geolocation.clearWatch(this.montre); this.montre = null; this.actif = false; try { localStorage.removeItem('ct-partage-{{ $d->id }}'); } catch (e) {} },
         async partir() { if (!confirm('Prévenir les passagers que vous partez maintenant ?')) return; await $wire.parti(); this.demarrer(); },
         async arriver() { if (!confirm('Prévenir les passagers que vous êtes arrivé ?')) return; await $wire.arrive(); this.arreter(); },
-    }" @if ($enRoute) x-init="(() => { try { if (localStorage.getItem('ct-partage-{{ $d->id }}')) demarrer(); } catch (e) {} })()" @endif>
+    }" x-on:visibilitychange.document="veiller()" @if ($enRoute) x-init="(() => { try { if (localStorage.getItem('ct-partage-{{ $d->id }}')) demarrer(); } catch (e) {} })()" @endif>
     <a href="{{ route('conducteur.index') }}" class="back"><x-ico name="arrow-left" size="18" /> Mes trajets</a>
 
     <header class="ct-tete">
@@ -40,7 +41,7 @@
             <span class="ct-gps-point"></span>
             <div>
                 <b x-text="actif ? 'Position partagée avec les passagers' : 'Position non partagée'">Position non partagée</b>
-                <small x-text="etat || 'Les passagers voient le car approcher de leur arrêt.'"></small>
+                <small x-text="actif ? etat + '. Gardez cette page ouverte.' : (etat || 'Les passagers voient le car approcher de leur arrêt.')"></small>
             </div>
             <button type="button" class="ct-gps-btn" x-show="!actif" x-on:click="demarrer()">Partager</button>
             <button type="button" class="ct-gps-btn off" x-show="actif" x-cloak x-on:click="arreter()">Arrêter</button>
@@ -69,7 +70,7 @@
         @endforelse
         <li class="ct-fin">
             <span class="ct-h">{{ $d->evenement?->debut_at?->format('H\hi') }}</span>
-            <div class="ct-l"><b>{{ $d->evenement?->lieu }}</b><small>Arrivée · retour {{ $d->retour_at?->format('H\hi') ?? 'à préciser' }}</small></div>
+            <div class="ct-l"><b>{{ $d->evenement?->lieu }}</b><small>Arrivée · retour {{ $d->retourTexte('H\hi') ?? 'à préciser' }}</small></div>
         </li>
     </ol>
 

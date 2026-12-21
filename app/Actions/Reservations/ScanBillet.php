@@ -84,6 +84,10 @@ class ScanBillet
                 return $this->entree($billet, $acteur, $departId);
             }
 
+            if ($billet->reservation?->renfort_at) {
+                return $this->resultat('mauvais_depart', 'Ce groupe attend un véhicule supplémentaire : appelez l’équipe CotaTrans avant de le faire monter.', $billet, $sens);
+            }
+
             // Paiement le jour J : pas de montée avant l'encaissement.
             $r = $billet->reservation;
             if ($r?->aEncaisser()) {

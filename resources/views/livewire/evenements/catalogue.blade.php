@@ -244,7 +244,8 @@
                         @php
                             $prix = $evt->prixMin();
                             $places = $evt->departs->sum(fn ($d) => $d->placesRestantes());
-                            $complet = $evt->departs->isNotEmpty() && $places === 0
+                            $extra = $places === 0 && $evt->departs->contains(fn ($d) => $d->accepteRenfort());
+                            $complet = $evt->departs->isNotEmpty() && $places === 0 && ! $extra
                                 && $evt->typesBillets->filter->enVente()->every(fn ($t) => $t->placesRestantes() === 0);
                             $nbArrets = $evt->departs->flatMap->tarifs->pluck('zone_id')->unique()->count();
                             $promo = $complet ? null : $evt->promotionVisible();
@@ -260,6 +261,8 @@
                                 @endif
                                 @if ($complet)
                                     <span class="flag flag-off">Complet</span>
+                                @elseif ($extra)
+                                    <span class="flag flag-hot">Autre véhicule possible</span>
                                 @elseif ($evt->departs->isNotEmpty() && $places <= 10)
                                     <span class="flag flag-hot">Plus que {{ $places }} place{{ $places > 1 ? 's' : '' }}</span>
                                 @endif
@@ -269,6 +272,9 @@
                                 <ul class="evt-meta">
                                     <li><x-ico name="calendar" size="16" /> {{ $evt->debut_at->locale('fr')->translatedFormat('l j F · H\hi') }}</li>
                                     <li><x-ico name="pin" size="16" /> {{ $evt->lieu }}, {{ $evt->ville }}</li>
+                                    @if ($evt->departs->isNotEmpty() && $places > 0)
+                                        <li><x-ico name="bus" size="16" /> {{ $places }} place{{ $places > 1 ? 's' : '' }} restante{{ $places > 1 ? 's' : '' }}{{ $evt->departs->count() > 1 ? ' dans '.$evt->departs->count().' véhicules' : '' }}</li>
+                                    @endif
                                     @if ($nbArrets > 0)
                                         <li><x-ico name="route" size="16" /> {{ $nbArrets }} arrêt{{ $nbArrets > 1 ? 's' : '' }} de ramassage</li>
                                     @endif

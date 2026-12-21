@@ -97,6 +97,7 @@ Route::middleware(['auth', 'code'])->group(function () {
     Route::get('/reservations/{reservation}/agenda.ics', CalendrierController::class)->name('reservations.agenda');
 
     Route::get('/controle', Scanner::class)->name('controle.scanner');
+    Route::get('/remboursements/liste/{depart?}', \App\Http\Controllers\ListeRemboursementsController::class)->name('remboursements.liste');
     Route::get('/departs/{depart}/liste', \App\Http\Controllers\ListePassagersController::class)->name('departs.liste');
     // Retour de la page SasPay : on redemande TOUJOURS le statut à SasPay avant d'afficher « payé ».
     Route::get('/reservations/{reservation}/retour-paiement', function (\App\Models\Reservation $reservation, \App\Services\SasPay $saspay) {

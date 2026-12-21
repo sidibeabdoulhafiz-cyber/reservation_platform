@@ -29,13 +29,14 @@ class RappelsEtAdminTest extends TestCase
 
     public function test_rappels_veille_et_deux_heures_avant_envoyes_une_seule_fois(): void
     {
+        $this->travelTo(now()->addDay()->setTime(10, 0));   // le rappel de la veille part à partir de 9 h
         Mail::fake();
         Storage::fake('local');
         Setting::set('site_ouvert', '1');
         $zone = Zone::create(['nom' => 'Cocody', 'prix_defaut' => 2000, 'actif' => true]);
         $v = Vehicule::create(['nom' => 'Car', 'immatriculation' => 'X', 'capacite' => 20, 'actif' => true]);
         $evt = Evenement::create(['titre' => 'Fête', 'slug' => 'fete', 'lieu' => 'Stade', 'ville' => 'Abidjan', 'debut_at' => now()->addDay()->addHours(2), 'statut' => 'publie']);
-        $demain = Depart::create(['evenement_id' => $evt->id, 'vehicule_id' => $v->id, 'depart_at' => now()->addDay(), 'places_total' => 20, 'places_reservees' => 0, 'max_par_commande' => 8, 'statut' => 'ouvert']);
+        $demain = Depart::create(['evenement_id' => $evt->id, 'vehicule_id' => $v->id, 'depart_at' => now()->addDay(), 'places_total' => 20, 'places_reservees' => 0, 'max_par_commande' => 8, 'statut' => 'ouvert', 'seuil_evalue_at' => now()]);
         $bientot = Depart::create(['evenement_id' => $evt->id, 'vehicule_id' => $v->id, 'depart_at' => now()->addMinutes(100), 'places_total' => 20, 'places_reservees' => 0, 'max_par_commande' => 8, 'statut' => 'ouvert']);
         foreach ([$demain, $bientot] as $d) {
             $d->tarifs()->create(['zone_id' => $zone->id, 'ordre' => 1, 'principal' => true, 'prix' => 2000, 'heure_ramassage' => $d->depart_at->format('H:i'), 'actif' => true]);

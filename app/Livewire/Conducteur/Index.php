@@ -24,7 +24,7 @@ class Index extends Component
     public function departs(): Collection
     {
         return Depart::query()->with(['evenement', 'vehicule', 'tarifs.zone'])
-            ->withSum(['reservations as passagers_payes' => fn ($q) => $q->attendues()], 'quantite')
+            ->withSum(['reservations as passagers_payes' => fn ($q) => $q->attendues()->dansLeVehicule()], 'quantite')
             ->where('conducteur_id', Auth::id())
             ->where('statut', '!=', 'annule')
             ->where('depart_at', '>=', now()->subDays(2))

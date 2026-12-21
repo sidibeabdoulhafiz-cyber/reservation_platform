@@ -57,7 +57,8 @@ final class ImportDocument
                     TextInput::make('avance_min')->label('1er arrêt : minutes avant le début')->numeric()->minValue(0)->default(120)->required()
                         ->helperText('Si l’heure n’est pas dans le document.'),
                     TextInput::make('intervalle_min')->label('Minutes entre deux arrêts')->numeric()->minValue(0)->default(10)->required(),
-                    TextInput::make('retour_apres_h')->label('Retour (heures après le début)')->numeric()->minValue(1)->maxValue(24),
+                    \Filament\Forms\Components\Select::make('retour_apres_min')->label('Retour')->options(\App\Models\Depart::RETOURS)->default(30)->selectablePlaceholder(false)->live(),
+                    TextInput::make('retour_apres_h')->label('Retour (heures après le début)')->visible(fn (\Filament\Schemas\Components\Utilities\Get $get) => ! (int) $get('retour_apres_min'))->numeric()->minValue(1)->maxValue(24),
                     Select::make('vehicule_id')->label('Véhicule')->options(fn () => Vehicule::where('actif', true)->pluck('nom', 'id')),
                     TextInput::make('places')->label('Places par départ')->numeric()->minValue(1)->default(30)->required(),
                 ]),
