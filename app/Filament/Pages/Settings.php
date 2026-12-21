@@ -104,6 +104,7 @@ class Settings extends Page
             'jour_j_compte_seuil' => \App\Support\PaiementJourJ::compteDansSeuil(),
             'decor_noel' => \App\Support\Fetes::mode('decor_noel'),
             'decor_nouvel_an' => \App\Support\Fetes::mode('decor_nouvel_an'),
+            'decor_mails' => (string) Setting::get('decor_mails', '1') === '1',
             'vip_actif' => (string) Setting::get('vip_actif', '1') === '1',
             'vip_validation_requise' => (string) Setting::get('vip_validation_requise', '1') === '1',
             'vip_acompte_pct' => (int) Setting::get('vip_acompte_pct', 0),
@@ -214,13 +215,15 @@ class Settings extends Page
                     ])->columnSpanFull(),
 
                 Section::make('Décors de fête')->columns(2)
-                    ->description('Affichés sur la page d’accueil seulement. « Automatique » : le décor apparaît et disparaît tout seul aux dates indiquées.')
+                    ->description('Affichés sur la page d’accueil, et en bannière dans certains e-mails. « Automatique » : le décor apparaît et disparaît tout seul aux dates indiquées.')
                     ->schema([
                         Select::make('decor_noel')->label('Noël : neige et rennes qui défilent')->selectablePlaceholder(false)->required()
                             ->options(['auto' => 'Automatique (du 15 au 31 décembre)', 'oui' => 'Activé', 'non' => 'Désactivé']),
                         Select::make('decor_nouvel_an')->label('Nouvel An : écran « Bonne année » et animations')->selectablePlaceholder(false)->required()
                             ->options(['auto' => 'Automatique (du 1er au 7 janvier)', 'oui' => 'Activé', 'non' => 'Désactivé'])
                             ->helperText('S’il est affiché, il remplace le décor de Noël.'),
+                        Toggle::make('decor_mails')->label('Ajouter la bannière animée aux e-mails')->columnSpanFull()
+                            ->helperText('Aux mêmes dates que le site, dans les e-mails de réservation, de billets et de rappel. Jamais dans les annulations, les reçus refusés ni les codes.'),
                     ])->columnSpanFull(),
 
                 Section::make('Transport privé (VIP)')->columns(2)
@@ -300,6 +303,7 @@ class Settings extends Page
         foreach (['decor_noel', 'decor_nouvel_an'] as $cle) {
             Setting::set($cle, in_array($data[$cle] ?? null, ['oui', 'non'], true) ? $data[$cle] : 'auto');
         }
+        Setting::set('decor_mails', ! empty($data['decor_mails']) ? '1' : '0');
         Setting::set('vip_actif', ! empty($data['vip_actif']) ? '1' : '0');
         Setting::set('vip_validation_requise', ! empty($data['vip_validation_requise']) ? '1' : '0');
         Setting::set('vip_acompte_pct', (string) max(0, min(90, (int) ($data['vip_acompte_pct'] ?? 0))));

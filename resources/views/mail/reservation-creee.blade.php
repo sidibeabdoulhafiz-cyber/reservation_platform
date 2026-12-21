@@ -1,5 +1,5 @@
 @php $evt = $r->evenement(); $arret = $r->depart?->tarifs->firstWhere('zone_id', $r->zone_id); @endphp
-<x-mail::message>
+<x-mail::message :fete="true">
 # Plus qu’une étape, {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }} !
 
 Votre réservation pour **{{ $evt?->titre }}** est enregistrée. Vos places sont bloquées{{ $r->expire_at ? ' jusqu’à '.$r->expire_at->format('H\hi') : '' }} : choisissez votre paiement pour les confirmer.

@@ -211,13 +211,37 @@ class Lot32JourJBilletsEtFetesTest extends TestCase
         $this->get('/')->assertSee('fete-attelage', false);
     }
 
+    public function test_banniere_de_fete_dans_les_emails_positifs_seulement(): void
+    {
+        $r = $this->jourJ();
+        $rendu = fn ($m) => $m->render();
+
+        $this->travelTo('2026-12-10 10:00');
+        $this->assertStringNotContainsString('images/fetes', $rendu(new BilletsConfirmes($r)));
+        $this->travelTo('2026-12-21 10:00');
+        foreach ([new BilletsConfirmes($r), new \App\Mail\ReservationCreee($r), new \App\Mail\RappelDepart($r, 'veille')] as $m) {
+            $this->assertStringContainsString('images/fetes/mail-noel.gif', $rendu($m));
+        }
+        foreach ([new DepartAnnule($r), new \App\Mail\PaiementRefuse($r, 'Illisible')] as $m) {
+            $this->assertStringNotContainsString('images/fetes', $rendu($m));
+        }
+        $this->travelTo('2027-01-02 10:00');
+        $this->assertStringContainsString('mail-nouvel-an-2027.gif', $rendu(new BilletsConfirmes($r)));
+        $this->travelTo('2028-01-02 10:00');
+        $this->assertStringContainsString('mail-nouvel-an.gif', $rendu(new BilletsConfirmes($r)));
+        $this->assertFileExists(public_path('images/fetes/mail-nouvel-an.gif'));
+        Setting::set('decor_mails', '0');
+        $this->assertStringNotContainsString('images/fetes', $rendu(new BilletsConfirmes($r)));
+    }
+
     public function test_les_reglages_s_enregistrent(): void
     {
         Setting::set('wave_link', 'https://pay.wave.com/m/M_ci_x/c/ci/');
         $this->actingAs(User::factory()->create(['role' => 'admin', 'actif' => true]));
         Livewire::test(Settings::class)->assertSet('data.decor_noel', 'auto')
-            ->set('data.decor_noel', 'non')->set('data.jour_j_actif', false)->set('data.jour_j_places_max', 4)
+            ->set('data.decor_noel', 'non')->set('data.jour_j_actif', false)->set('data.jour_j_places_max', 4)->set('data.decor_mails', false)
             ->call('save')->assertHasNoErrors();
+        $this->assertSame('0', Setting::get('decor_mails'));
         $this->assertSame(['non', '0', '4'], [Setting::get('decor_noel'), Setting::get('jour_j_actif'), Setting::get('jour_j_places_max')]);
     }
 }

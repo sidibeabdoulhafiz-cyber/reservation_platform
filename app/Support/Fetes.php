@@ -33,6 +33,30 @@ final class Fetes
         return now()->year + (now()->month >= 7 ? 1 : 0);
     }
 
+    /**
+     * Bannière animée des e-mails positifs (réservation, billets, rappels), aux mêmes dates que le décor du site.
+     *
+     * @return array{url: string, texte: string}|null
+     */
+    public static function banniereMail(): ?array
+    {
+        $fete = (string) Setting::get('decor_mails', '1') === '1' ? self::enCours() : null;
+        if (! $fete) {
+            return null;
+        }
+
+        // Le GIF du Nouvel An porte l'année si le fichier existe (mail-nouvel-an-2027.gif), sinon la version sans année sert.
+        $fichier = 'images/fetes/mail-'.$fete.'.gif';
+        if ($fete === 'nouvel-an' && is_file(public_path($f = 'images/fetes/mail-nouvel-an-'.self::annee().'.gif'))) {
+            $fichier = $f;
+        }
+
+        return [
+            'url' => asset($fichier),
+            'texte' => $fete === 'noel' ? 'Joyeuses fêtes avec CotaTrans' : 'Bonne année '.self::annee().' avec CotaTrans',
+        ];
+    }
+
     private static function affiche(string $cle, bool $dansLesDates): bool
     {
         return match (self::mode($cle)) {

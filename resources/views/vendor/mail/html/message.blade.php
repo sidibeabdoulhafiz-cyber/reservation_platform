@@ -1,3 +1,4 @@
+@props(['fete' => false])
 @php
     $waNum = preg_replace('/\D/', '', (string) \App\Models\Setting::get('whatsapp_numero'));
     $reseaux = collect(\App\Filament\Pages\Settings::RESEAUX)
@@ -8,7 +9,7 @@
 <x-mail::layout>
 {{-- En-tête --}}
 <x-slot:header>
-<x-mail::header :url="config('app.url')">
+<x-mail::header :url="config('app.url')" :banniere="$fete ? \App\Support\Fetes::banniereMail() : null">
 CotaTrans
 </x-mail::header>
 </x-slot:header>

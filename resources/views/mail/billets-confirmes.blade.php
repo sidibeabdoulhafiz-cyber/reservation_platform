@@ -1,4 +1,4 @@
-<x-mail::message>
+<x-mail::message :fete="true">
 # {{ $r->aEncaisser() ? 'Vos places sont réservées !' : 'C’est confirmé, bon voyage !' }}
 
 Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, {{ $r->aEncaisser() ? 'vos places sont gardées et vous payez à la montée.' : 'votre paiement est validé.' }} Voici {{ $r->billets->count() > 1 ? 'vos '.$r->billets->count().' billets' : 'votre billet' }} pour **{{ $evt?->titre }}**.

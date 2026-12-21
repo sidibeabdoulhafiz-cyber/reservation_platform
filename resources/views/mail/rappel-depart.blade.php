@@ -1,4 +1,4 @@
-<x-mail::message>
+<x-mail::message :fete="true">
 @if ($moment === 'veille')
 # C’est demain !
 @else
