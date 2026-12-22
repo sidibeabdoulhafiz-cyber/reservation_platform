@@ -3,7 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Reservation;
-use App\Support\QrCode;
+use App\Support\PdfBillet;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Attachment;
 use Illuminate\Mail\Mailable;
@@ -26,27 +26,25 @@ class BilletsConfirmes extends Mailable
 
     public function content(): Content
     {
-        $r = $this->reservation->loadMissing(['zone', 'billets', 'depart.evenement', 'depart.tarifs', 'typeBillet.evenement', 'user']);
+        $r = $this->reservation->loadMissing(['zone', 'billets', 'depart.evenement', 'depart.tarifs', 'typeBillet.evenement', 'user', 'billets.depart.evenement', 'billets.typeBillet.evenement']);
 
         return new Content(markdown: 'mail.billets-confirmes', with: [
             'r' => $r,
+            'billets' => $r->billetsActifs(),
+            'proches' => $r->billetsProches(),
             'evt' => $r->evenement(),
             'arret' => $r->depart?->tarifs->firstWhere('zone_id', $r->zone_id),
         ]);
     }
 
-    /** Un QR code PNG par billet, à présenter même sans connexion. */
+    /** Un fichier PDF par passager, à son nom et avec son seul QR code : facile à transférer sans mélanger les billets. */
     public function attachments(): array
     {
-        return $this->reservation->billets
-            ->map(function ($billet) {
-                $png = QrCode::png($billet->numero);
+        $this->reservation->loadMissing(['zone', 'billets.depart.evenement', 'billets.depart.tarifs', 'billets.typeBillet.evenement']);
 
-                return $png === null ? null : Attachment::fromData(fn () => $png, 'billet-'.$billet->numero.'.png')
-                    ->withMime('image/png');
-            })
-            ->filter()
-            ->values()
+        return $this->reservation->billetsActifs()
+            ->map(fn ($billet) => Attachment::fromData(fn () => PdfBillet::pour($billet->setRelation('reservation', $this->reservation)), $billet->nomFichier())
+                ->withMime('application/pdf'))
             ->all();
     }
 }

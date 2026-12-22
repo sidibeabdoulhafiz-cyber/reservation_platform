@@ -61,6 +61,12 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         return $this->role === UserRole::Admin->value;
     }
 
+    /** Appareils où le client a activé les notifications. */
+    public function pushAbonnements(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(PushAbonnement::class);
+    }
+
     public function photoUrl(): ?string
     {
         return $this->photo_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($this->photo_path) : null;
@@ -84,6 +90,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'password' => 'hashed',
             'actif' => 'boolean',
             'alertes_actives' => 'boolean',
+            'offres_refusees_at' => 'datetime',
         ];
     }
 }

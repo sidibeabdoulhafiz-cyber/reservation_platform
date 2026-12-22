@@ -128,3 +128,51 @@ Le chauffeur remplit lui-même, depuis son espace (« Mon profil et mon véhicul
 - **À la une** : cliquez l'étoile dans la liste des événements (ou fiche → Mise en avant) et donnez une position (1 = tout en haut). Les autres événements suivent, les plus récemment créés en premier (modifiable : Réglages → Site → « Ordre des événements »).
 - Réglages → Site : présentation CotaTrans en 1re diapositive (recommandé), secondes par diapositive.
 
+## Billets pour des proches
+- À la réservation, le client choisit **Pour moi** ou **Pour quelqu'un d'autre**. Le nom de chaque proche est obligatoire, son WhatsApp est facultatif.
+- S'il a déjà un billet à son nom pour ce trajet, le site le lui rappelle et demande le nom de l'autre personne. Deux vrais homonymes : ajouter un deuxième prénom.
+- L'e-mail contient **un PDF par passager**, à son nom. Depuis la réservation, le client envoie chaque billet (WhatsApp ou PDF) et peut **masquer** cette partie.
+- Chaque QR code est unique : il ne dépend ni du nom ni du numéro de téléphone.
+
+## Remerciements (menu Plateforme → Remerciements)
+1. **Nouveau remerciement** → choisissez l'événement (ou, depuis la fiche d'un événement : **Remercier les clients**).
+2. Clients : tous ceux qui ont payé, seulement ceux dont le billet a été scanné, ou **choisis dans la liste**.
+3. Relisez le message, puis **M'envoyer un essai**.
+4. Quand : **maintenant**, **à une date choisie** (seul choix si l'événement n'est pas fini ; la liste des clients est faite au moment de l'envoi), ou **un par un** avec le bouton « Envoyer » en face de chaque client.
+5. **Mettre en pause**, **Arrêter** : sur chaque remerciement. **Tout mettre en pause** : en haut de la liste.
+Chaque client ne reçoit qu'un remerciement par événement. Ceux qui cliquent « Ne plus recevoir ces e-mails » sont écartés ; ils reçoivent toujours leurs billets. L'envoi automatique a besoin de la tâche planifiée.
+
+## E-mails partis et restants
+- Visibles sur le tableau de bord, dans **Remerciements** et dans **Suivi des e-mails**.
+- Réglages → E-mails : **E-mails autorisés par jour** (300 pour l'offre gratuite Brevo) et **E-mails gardés pour les billets** (100). Quand il ne reste que cette réserve, les remerciements s'arrêtent seuls et reprennent le lendemain.
+- Avec la clé API Brevo (BREVO_API_KEY), les chiffres sont vérifiés auprès de Brevo ; sinon le site compte lui-même.
+
+## Suivi des e-mails (menu Plateforme)
+Chaque e-mail : la date, à qui (nom et adresse), lequel (code de vérification, billets…), par quel service, et le résultat.
+- **Reçu**, **Reçu et ouvert** : confirmé par Brevo (vérifié toutes les 10 minutes).
+- **Non reçu** : parti, mais l'adresse n'existe pas ou a refusé. Brevo le décompte quand même.
+- **Jamais parti** : refusé dès l'envoi, avec la cause. Non décompté.
+- **Parti, réception non confirmée** : e-mail envoyé par la boîte LWS, qui ne donne pas cette information, ou e-mail ancien.
+Seuls les e-mails passés par Brevo sont retirés du quota Brevo. Le suivi a besoin de BREVO_API_KEY et de la tâche planifiée.
+
+## Avis des clients (menu Plateforme)
+- L'e-mail de remerciement contient des étoiles et un bouton **Donner mon avis**. Le client note, écrit, ajoute une photo s'il veut et envoie. Une fenêtre lui demande ensuite s'il veut afficher son avis sur le site : **Oui** ou **Non**.
+- **Rendre public** : l'avis défile en bas de la page d'accueil (24 au maximum, les derniers choisis). **Garder privé** : il reste visible seulement ici.
+- Sans un **Oui** du client, l'avis reste privé et ne peut pas être publié. Un avis modifié par le client redevient « Nouveau ».
+- Avec 1 ou 2 avis publics, ils restent fixes ; à partir de 3, ils défilent.
+
+## Remerciements et demandes d'avis par notification
+Dans **Remerciements**, « Comment l'envoyer » propose :
+- **Notification et e-mail** : le client reçoit les deux.
+- **Notification, sinon e-mail** : l'e-mail part seulement chez ceux qui n'ont pas activé les notifications. Économise le quota Brevo.
+- **Notification seulement** : aucun e-mail utilisé.
+La programmation, la pause et l'envoi client par client marchent de la même façon pour les deux. Les notifications n'ont pas de limite par jour.
+
+**Automatiser** (en haut de la liste) : à la fin de chaque événement, un remerciement se programme tout seul (par exemple le lendemain à 10 h). Il apparaît dans la liste et peut être corrigé ou annulé. Les événements finis avant l'activation ne sont pas concernés.
+
+## Notification de suivi du car
+Quand le chauffeur a touché « Je suis parti », chaque passager qui attend voit UNE notification qui se met à jour : minutes restantes, distance, image du car qui avance, puis « Votre car est là ! ».
+- Le GPS est celui du téléphone du chauffeur : sa page « Mon trajet » doit rester ouverte.
+- Les minutes sont une estimation (distance et vitesse moyenne en ville), sans les embouteillages.
+- Sur iPhone, le site doit être ajouté à l'écran d'accueil ; seules les étapes importantes arrivent, sans image.
+- Sur le serveur, une seule fois : php artisan notifications:activer

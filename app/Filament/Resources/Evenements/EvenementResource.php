@@ -233,8 +233,9 @@ class EvenementResource extends Resource
                 \Filament\Actions\ActionGroup::make([
                     Action::make('reservations')->label('Voir les réservations')->icon('heroicon-o-ticket')
                         ->url(fn (Evenement $record) => \App\Filament\Resources\Reservations\ReservationResource::getUrl('index', ['filters' => ['evenement' => ['value' => $record->id]]])),
+                    \App\Filament\Resources\Remerciements\RemerciementResource::lien(),
                     ...static::actionsLienPrive(),
-                ])->icon('heroicon-m-key')->tooltip('Réservations et lien privé'),
+                ])->icon('heroicon-m-ellipsis-vertical')->tooltip('Réservations, remerciements et lien privé'),
                 \Filament\Actions\ActionGroup::make([
                     Action::make('carrouselAjouter')->label('Ajouter au carrousel')->icon('heroicon-o-photo')
                         ->visible(fn (Evenement $record) => $record->statut === 'publie' && ! $record->estPrive() && ! $record->diapositives_count)

@@ -66,6 +66,9 @@ class Demande extends Component
     {
         $this->offre = request()->routeIs('regulier.personnel') ? 'personnel' : 'scolaire';
         $this->type_client = $this->offre === 'personnel' ? 'entreprise' : 'ecole';
+        if ($this->offre === 'scolaire' && request()->query('pour') === 'universite') {
+            $this->type_client = 'universite';
+        }
         if ($this->offre === 'personnel') {
             $this->heure_arrivee = '07:45';
             $this->heure_depart = '17:30';

@@ -44,6 +44,33 @@ class MyReservations extends Component
             ->values();
     }
 
+    /** Voyages du client lui-même (seul ou avec des proches). */
+    #[Computed]
+    public function mesVoyages(): Collection
+    {
+        return $this->aVenir->reject->pour_tiers->values();
+    }
+
+    /** Billets achetés uniquement pour d'autres : rangés à part pour ne pas encombrer ses propres voyages. */
+    #[Computed]
+    public function pourProches(): Collection
+    {
+        return $this->aVenir->filter(fn (Reservation $r) => $r->pour_tiers && ! $r->proches_masques_at)->values();
+    }
+
+    #[Computed]
+    public function masquees(): Collection
+    {
+        return $this->aVenir->filter(fn (Reservation $r) => $r->pour_tiers && $r->proches_masques_at)->values();
+    }
+
+    public function basculer(int $id): void
+    {
+        $r = Auth::user()->reservations()->where('pour_tiers', true)->findOrFail($id);
+        $r->forceFill(['proches_masques_at' => $r->proches_masques_at ? null : now()])->save();
+        unset($this->reservations, $this->aVenir, $this->pourProches, $this->masquees);
+    }
+
     #[Computed]
     public function historique(): Collection
     {
@@ -81,7 +108,7 @@ class MyReservations extends Component
     #[Computed]
     public function prochain(): ?Reservation
     {
-        return $this->aVenir->first();
+        return $this->mesVoyages->first() ?? $this->aVenir->first();
     }
 
     public function dateDepart(Reservation $r)

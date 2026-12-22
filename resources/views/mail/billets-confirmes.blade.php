@@ -1,7 +1,7 @@
 <x-mail::message :fete="true">
 # {{ $r->aEncaisser() ? 'Vos places sont réservées !' : 'C’est confirmé, bon voyage !' }}
 
-Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, {{ $r->aEncaisser() ? 'vos places sont gardées et vous payez à la montée.' : 'votre paiement est validé.' }} Voici {{ $r->billets->count() > 1 ? 'vos '.$r->billets->count().' billets' : 'votre billet' }} pour **{{ $evt?->titre }}**.
+Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, {{ $r->aEncaisser() ? 'vos places sont gardées et vous payez à la montée.' : 'votre paiement est validé.' }} Voici {{ $billets->count() > 1 ? 'vos '.$billets->count().' billets' : 'votre billet' }} pour **{{ $evt?->titre }}**.
 
 <x-mail::panel>
 **Événement :** {{ $evt?->titre }} · {{ $evt?->debut_at?->locale('fr')->translatedFormat('l j F à H\hi') }}<br>
@@ -19,12 +19,24 @@ Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, {{ $r->a
 <x-mail::table>
 | Billet | Passager | Siège |
 |:-------|:---------|:-----:|
-@foreach ($r->billets as $b)
+@foreach ($billets as $b)
 | {{ $b->numero }} | {{ $b->nom_passager ?: 'Passager' }} | {{ $b->siege ?: '—' }} |
 @endforeach
 </x-mail::table>
 
-Les QR codes sont en **pièces jointes**. Présentez-les à l’agent de bord au moment de monter, à l’écran ou imprimés. Un QR code par passager, contrôlé à l’aller et au retour.
+{{ $billets->count() > 1 ? 'Chaque passager a **son propre fichier PDF** en pièce jointe, à son nom et avec son QR code.' : 'Votre billet est le **fichier PDF** en pièce jointe, avec votre QR code.' }} Présentez-le {{ $r->depart ? 'à l’agent de bord au moment de monter' : 'à l’entrée' }}, à l’écran ou imprimé.
+
+@if ($proches->isNotEmpty())
+## Envoyez son billet à chacun
+
+Transférez le PDF de la personne, ou touchez son nom pour lui envoyer son billet sur WhatsApp :
+
+@foreach ($proches as $b)
+- [{{ $b->nom_passager ?: 'Passager' }} : envoyer sur WhatsApp]({{ $b->lienWhatsapp() }})
+@endforeach
+
+Chaque QR code est différent et ne passe qu’une fois : n’envoyez pas le même billet à deux personnes.
+@endif
 
 <x-mail::button :url="route('reservations.show', $r)">
 Voir mes billets

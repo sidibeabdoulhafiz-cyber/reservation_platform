@@ -312,10 +312,13 @@
         @endif
 
         <div class="billets">
-            @foreach ($r->billets->where('statut', '!=', \App\Enums\BilletStatus::Annule) as $billet)
-                <x-billet :billet="$billet" :reservation="$r" wire:key="b-{{ $billet->id }}" />
-            @endforeach
+            @if ($sien = $r->billetDuPayeur())
+                <x-billet :billet="$sien" :reservation="$r" wire:key="b-{{ $sien->id }}" />
+            @endif
         </div>
+        @if (($proches = $r->billetsProches())->isNotEmpty())
+            @include('livewire.reservations.billets-proches')
+        @endif
 
         @if ($etape === 'jourj')
             <p class="hint noprint" style="text-align:center">

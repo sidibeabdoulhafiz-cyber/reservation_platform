@@ -182,6 +182,7 @@
     <section class="svc-sec">
         <h2>Nos autres services</h2>
         <div class="svc-autres">
+            <a href="{{ route('services') }}"><x-ico name="sparkle" size="18" /> Tous nos services</a>
             @if ($personnel)
                 <a href="{{ route('regulier.scolaire') }}"><x-ico name="bus" size="18" /> Transport scolaire à Abidjan</a>
             @else

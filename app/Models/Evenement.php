@@ -242,4 +242,10 @@ class Evenement extends Model
     {
         return \Illuminate\Support\Carbon::parse($jour)->locale('fr')->translatedFormat('D j M');
     }
+
+    /** Fini : heure de fin passée, ou 4 h après le début si la fin n'est pas connue. */
+    public function estTermine(): bool
+    {
+        return $this->statut === 'termine' || ($this->fin_at ?? $this->debut_at->copy()->addHours(4))->isPast();
+    }
 }

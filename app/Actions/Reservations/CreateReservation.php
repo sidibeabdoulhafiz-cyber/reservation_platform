@@ -81,6 +81,12 @@ class CreateReservation
                 ->latest('id')
                 ->first();
 
+            // Même commande, mais pour d'autres personnes : ce n'est pas un double clic.
+            if ($doublon && isset($choix['pour_tiers'])
+                && $doublon->passagers !== $this->passagers($choix['passagers'] ?? [], (int) $choix['quantite'], $choix['pour_tiers'] ? null : $user)) {
+                $doublon = null;
+            }
+
             if ($doublon) {
                 return $doublon;
             }
@@ -132,12 +138,15 @@ class CreateReservation
                 ];
             }
 
+            $pourTiers = (bool) ($choix['pour_tiers'] ?? false);
             $reservation = $user->reservations()->create([
                 ...$payload,
                 'ref' => Codes::reservation(),
                 'type' => $type,
                 'quantite' => $quantite,
-                'passagers' => $this->passagers($choix['passagers'] ?? [], $quantite, $user),
+                'passagers' => $this->passagers($choix['passagers'] ?? [], $quantite, $pourTiers ? null : $user),
+                'passagers_tel' => $this->telephones($choix['telephones'] ?? [], $quantite, $pourTiers),
+                'pour_tiers' => $pourTiers,
                 'prix_unitaire' => $prix,
                 'montant' => $prix * $quantite,
                 'statut' => ReservationStatus::APayer,
@@ -215,7 +224,7 @@ class CreateReservation
      *
      * @return list<string>
      */
-    private function passagers(mixed $saisis, int $quantite, User $user): array
+    private function passagers(mixed $saisis, int $quantite, ?User $payeur): array
     {
         $saisis = array_values(is_array($saisis) ? $saisis : []);
         $noms = [];
@@ -223,9 +232,26 @@ class CreateReservation
         for ($i = 0; $i < $quantite; $i++) {
             $nom = trim(strip_tags((string) ($saisis[$i] ?? '')));
             $nom = mb_substr(preg_replace('/\s+/u', ' ', $nom) ?? '', 0, 120);
-            $noms[] = $nom !== '' ? $nom : ($i === 0 ? $user->name : 'Passager '.($i + 1));
+            $noms[] = $nom !== '' ? $nom : ($i === 0 && $payeur ? $payeur->name : 'Passager '.($i + 1));
         }
 
         return $noms;
+    }
+
+    /**
+     * Numéros WhatsApp des invités (facultatifs), un par place. Celui de l'acheteur est sur son compte.
+     *
+     * @return list<?string>|null
+     */
+    private function telephones(mixed $saisis, int $quantite, bool $pourTiers): ?array
+    {
+        $saisis = array_values(is_array($saisis) ? $saisis : []);
+        $tels = [];
+        for ($i = 0; $i < $quantite; $i++) {
+            $tel = preg_replace('/[^\d+]/', '', (string) ($saisis[$i] ?? '')) ?? '';
+            $tels[] = ($i > 0 || $pourTiers) && preg_match('/^\+?\d{8,15}$/', $tel) ? $tel : null;
+        }
+
+        return array_filter($tels) ? $tels : null;
     }
 }

@@ -63,7 +63,7 @@ class SuivreApproche
             Cache::put($cle, ['etat' => 'sur_place'], now()->addHours(12));
             $texte = 'Montez maintenant, le car n’attend pas les retardataires. '.$car.' · '.$nom.'. Préparez votre QR code.';
 
-            return $this->envois($d, $reservations, '🚌 Votre car est là !', $texte, true, true);
+            return $this->envois($d, $reservations, '🚌 Votre car est là !', $texte, true, true, 10);
         }
 
         if ($a['etat'] === 'passe') {
@@ -91,15 +91,17 @@ class SuivreApproche
         $texte = str_repeat('▰', $pleins).str_repeat('▱', 10 - $pleins).' '.Approche::distance($a['km'])."\n"
             .($a['minutes'] <= 5 ? 'Soyez déjà à ' : 'Rendez-vous : ').$nom.' · '.$car."\nMis à jour à ".now()->format('H\hi');
 
-        return $this->envois($d, $reservations, '🚌 Votre car arrive dans '.$a['minutes'].' min', $texte, $sonne, true);
+        return $this->envois($d, $reservations, '🚌 Votre car arrive dans '.$a['minutes'].' min', $texte, $sonne, true, $pleins);
     }
 
-    private function envois(Depart $d, Collection $reservations, string $titre, string $texte, bool $sonne, bool $fixe): array
+    private function envois(Depart $d, Collection $reservations, string $titre, string $texte, bool $sonne, bool $fixe, ?int $avancee = null): array
     {
         return $reservations->filter(fn (Reservation $r) => $r->user)->unique('user_id')->map(fn (Reservation $r) => [
             'user' => $r->user, 'titre' => $titre, 'texte' => $texte, 'url' => route('trajet', ['r' => $r->ref]),
             'tag' => 'car-'.$d->id.'-'.$r->zone_id,   // un suivi par arrêt : le client a pu réserver pour un proche ailleurs
             'fixe' => $fixe, 'sonne' => $sonne, 'ttl' => 180,
+            // Image du car qui avance vers l'arrêt (1 à 10), déjà prête sur le serveur.
+            'image' => $avancee ? '/images/suivi/'.$avancee.'.png' : null, 'bouton' => 'Voir le car sur la carte',
         ])->values()->all();
     }
 }

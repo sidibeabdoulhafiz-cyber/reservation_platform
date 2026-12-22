@@ -14,6 +14,7 @@ class Reservation extends Model
         'ref', 'user_id', 'type', 'depart_id', 'zone_id', 'type_billet_id',
         'quantite', 'passagers', 'prix_unitaire', 'prix_initial', 'promotion_id', 'montant', 'statut', 'expire_at',
         'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement', 'voyage_groupe_id', 'jour_j_at', 'renfort_at',
+        'pour_tiers', 'passagers_tel', 'proches_masques_at',
     ];
 
     protected function casts(): array
@@ -31,6 +32,9 @@ class Reservation extends Model
             'expire_at' => 'datetime',
             'jour_j_at' => 'datetime',
             'renfort_at' => 'datetime',
+            'pour_tiers' => 'boolean',
+            'passagers_tel' => 'array',
+            'proches_masques_at' => 'datetime',
         ];
     }
 
@@ -51,6 +55,24 @@ class Reservation extends Model
         }
 
         return $liste;
+    }
+
+    /** Billets utilisables, dans l'ordre des passagers. */
+    public function billetsActifs(): \Illuminate\Support\Collection
+    {
+        return $this->billets->where('statut', '!=', \App\Enums\BilletStatus::Annule)->sortBy('id')->values();
+    }
+
+    /** Billet de la personne qui a réservé : le premier, sauf si la réservation est entièrement pour quelqu'un d'autre. */
+    public function billetDuPayeur(): ?Billet
+    {
+        return $this->pour_tiers ? null : $this->billetsActifs()->first();
+    }
+
+    /** Billets achetés pour d'autres personnes : ceux que le client doit transmettre. */
+    public function billetsProches(): \Illuminate\Support\Collection
+    {
+        return $this->pour_tiers ? $this->billetsActifs() : $this->billetsActifs()->slice(1)->values();
     }
 
     /** Le client paiera à la montée et rien n'est encore encaissé. */

@@ -182,8 +182,9 @@
                 @endguest
                 @if (in_array($role, ['visiteur', 'client'], true))
                     <details class="menu-user menu-offres">
-                        <summary @class(['on' => request()->routeIs('groupe.*', 'regulier.*', 'vip.*')])>Nos offres <x-ico name="chevron-down" size="16" /></summary>
+                        <summary @class(['on' => request()->routeIs('services', 'groupe.*', 'regulier.*', 'vip.*')])>Nos services <x-ico name="chevron-down" size="16" /></summary>
                         <div class="menu-pop">
+                            <a href="{{ route('services') }}"><x-ico name="sparkle" size="18" /> <b>Tous nos services</b></a>
                             <a href="{{ route('groupe.demande') }}"><x-ico name="route" size="18" /> Voyage de groupe</a>
                             <a href="{{ route('regulier.scolaire') }}"><x-ico name="bus" size="18" /> Transport scolaire</a>
                             <a href="{{ route('regulier.personnel') }}"><x-ico name="users" size="18" /> Transport du personnel</a>
@@ -292,6 +293,7 @@
             </div>
             <div class="foot-col">
                 <h4>Nos services</h4>
+                <a href="{{ route('services') }}">Tous nos services</a>
                 <a href="{{ route('groupe.demande') }}">Voyage de groupe en car</a>
                 <a href="{{ route('regulier.scolaire') }}">Transport scolaire à Abidjan</a>
                 <a href="{{ route('regulier.personnel') }}">Transport du personnel</a>
@@ -320,8 +322,10 @@
     </footer>
 
     @php
-        $ga4 = \App\Models\Setting::get('ga4_id');
-        $pixel = \App\Models\Setting::get('meta_pixel_id');
+        // Pages ouvertes par un lien personnel signé : leur adresse ne part jamais vers la mesure d'audience.
+        $lienPersonnel = request()->routeIs('billet.*', 'offres.*', 'avis');
+        $ga4 = $lienPersonnel ? null : \App\Models\Setting::get('ga4_id');
+        $pixel = $lienPersonnel ? null : \App\Models\Setting::get('meta_pixel_id');
     @endphp
     @php $mesure = (bool) ($ga4 || $pixel); @endphp
     {{-- Consentement cookies : la mesure d'audience n'est chargée qu'après accord. Toujours présent pour « Gérer mes cookies ». --}}

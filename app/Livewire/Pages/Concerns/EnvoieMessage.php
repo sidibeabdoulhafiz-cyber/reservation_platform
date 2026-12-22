@@ -45,6 +45,7 @@ trait EnvoieMessage
                 Mail::to($message->email, $message->nom)->send(new AccuseReception($message));
             }
         } catch (Throwable $e) {
+            \App\Support\JournalEmails::echec((string) $destinataire, 'NouveauMessage', $e);
             report($e); // Le message reste enregistré dans l'admin même si l'e-mail échoue.
         }
 

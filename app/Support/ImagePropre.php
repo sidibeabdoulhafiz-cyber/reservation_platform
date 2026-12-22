@@ -15,7 +15,7 @@ final class ImagePropre
 {
     private const COTE_MAX = 1800;
 
-    public static function stocker(UploadedFile $fichier, string $dossier, string $disque = 'local', string $champ = 'capture'): string
+    public static function stocker(UploadedFile $fichier, string $dossier, string $disque = 'local', string $champ = 'capture', int $coteMax = self::COTE_MAX): string
     {
         $source = @imagecreatefromstring((string) file_get_contents($fichier->getRealPath()));
 
@@ -29,7 +29,7 @@ final class ImagePropre
 
         $l = imagesx($source);
         $h = imagesy($source);
-        $echelle = min(1, self::COTE_MAX / max($l, $h));
+        $echelle = min(1, $coteMax / max($l, $h));
 
         $sortie = imagecreatetruecolor(max(1, (int) round($l * $echelle)), max(1, (int) round($h * $echelle)));
         imagefill($sortie, 0, 0, imagecolorallocate($sortie, 255, 255, 255));

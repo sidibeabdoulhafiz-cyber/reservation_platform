@@ -31,6 +31,16 @@ Route::get('/voyage-de-groupe/{destination}', \App\Livewire\Groupes\Demande::cla
 Route::get('/transport-scolaire', \App\Livewire\Regulier\Demande::class)->name('regulier.scolaire');
 Route::get('/transport-du-personnel', \App\Livewire\Regulier\Demande::class)->name('regulier.personnel');
 Route::get('/transport-regulier/suivi/{transportRegulier}', \App\Livewire\Regulier\Suivi::class)->middleware('throttle:60,1')->name('regulier.suivi');
+// Billet d'une personne, par lien signé envoyé sur WhatsApp ou par e-mail (sans compte).
+Route::get('/billet/{billet}', [\App\Http\Controllers\BilletPersonnelController::class, 'page'])->whereNumber('billet')->middleware('throttle:60,1')->name('billet.public');
+Route::get('/billet/{billet}/pdf', [\App\Http\Controllers\BilletPersonnelController::class, 'pdf'])->whereNumber('billet')->middleware('throttle:60,1')->name('billet.pdf');
+// Avis d'un client après son voyage, par lien signé.
+Route::get('/avis/{user}/{evenement:id}', [\App\Http\Controllers\AvisController::class, 'page'])->whereNumber(['user', 'evenement'])->withoutScopedBindings()->middleware('throttle:60,1')->name('avis');
+Route::post('/avis/{user}/{evenement:id}', [\App\Http\Controllers\AvisController::class, 'enregistrer'])->whereNumber(['user', 'evenement'])->withoutScopedBindings()->middleware('throttle:10,1');
+Route::post('/avis/{user}/{evenement:id}/accord', [\App\Http\Controllers\AvisController::class, 'accord'])->whereNumber(['user', 'evenement'])->withoutScopedBindings()->middleware('throttle:20,1')->name('avis.accord');
+Route::view('/nos-services', 'pages.services')->name('services');
+Route::get('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'page'])->whereNumber('user')->middleware('throttle:30,1')->name('offres.refuser');
+Route::post('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'changer'])->whereNumber('user')->middleware('throttle:30,1');
 Route::get('/contact', Contact::class)->name('contact');
 Route::view('/confidentialite', 'pages.confidentialite')->name('confidentialite');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
@@ -44,6 +54,9 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'Disallow: /alertes',
     'Disallow: /mon-trajet',
     'Disallow: /reservations/',
+    'Disallow: /billet/',
+    'Disallow: /offres/',
+    'Disallow: /avis/',
     'Disallow: /mes-reservations',
     'Disallow: /profile',
     'Disallow: /captures/',

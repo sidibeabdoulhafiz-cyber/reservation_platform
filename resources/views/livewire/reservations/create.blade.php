@@ -69,19 +69,23 @@
               x-data="{
                   qte: $wire.entangle('quantite'),
                   noms: $wire.entangle('passagers'),
+                  tels: $wire.entangle('telephones'),
+                  moi: $wire.entangle('pourMoi'),
                   tente: false,
                   fcfa(v) { return String(Math.max(0, v || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); },
-                  ajuster() { const n = this.noms.slice(0, this.qte); while (n.length < this.qte) n.push(''); this.noms = n; },
-                  ajouter() { if (this.qte >= $wire.maxQte) return; this.qte++; this.ajuster(); this.$nextTick(() => { const l = this.$root.querySelectorAll('.pax-list input'); l[l.length - 1]?.focus(); }); },
+                  ajuster() { const n = this.noms.slice(0, this.qte); while (n.length < this.qte) n.push(''); this.noms = n;
+                      const t = this.tels.slice(0, this.qte); while (t.length < this.qte) t.push(''); this.tels = t; },
+                  choisir(m) { if (m && $wire.dejaRef) return; this.moi = m; this.tente = false; if (! m) this.$nextTick(() => this.$root.querySelector('.pax-list input')?.focus()); },
+                  ajouter() { if (this.qte >= $wire.maxQte) return; this.qte++; this.ajuster(); this.$nextTick(() => { const l = this.$root.querySelectorAll('.pax-list input[type=text]'); l[l.length - 1]?.focus(); }); },
                   moins() { if (this.qte > 1) { this.qte--; this.ajuster(); } },
-                  retirer(i) { if (i < 1 || this.qte <= 1) return; this.noms = this.noms.filter((_, k) => k !== i); this.qte--; },
-                  manque(i) { return i > 0 && (this.noms[i] || '').replace(/[^\p{L}]/gu, '').length < 2; },
+                  retirer(i) { if (i < 1 || this.qte <= 1) return; this.noms = this.noms.filter((_, k) => k !== i); this.tels = this.tels.filter((_, k) => k !== i); this.qte--; },
+                  manque(i) { return (i > 0 || ! this.moi) && (this.noms[i] || '').replace(/[^\p{L}]/gu, '').length < 2; },
                   verifierNoms(e) {
                       this.ajuster();
                       const i = this.noms.findIndex((_, k) => this.manque(k));
                       if (i === -1) return true;
                       this.tente = true; e.preventDefault(); e.stopImmediatePropagation();
-                      this.$nextTick(() => { const champ = this.$root.querySelectorAll('.pax-list input')[i]; champ?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => champ?.focus({ preventScroll: true }), 350); });
+                      this.$nextTick(() => { const champ = this.$root.querySelectorAll('.pax-list input[type=text]')[i]; champ?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => champ?.focus({ preventScroll: true }), 350); });
                       return false;
                   },
               }">
@@ -134,7 +138,7 @@
                                 <button type="button" class="defile-btn gauche" x-show="!debut" x-cloak x-on:click="suivant(-1)" aria-label="Départs précédents"><x-ico name="arrow-left" size="18" /></button>
                             </div>
                             @if ($nbDeparts > 2)
-                                <p class="defile-aide" x-show="!fin">Faites glisser pour voir les {{ $nbDeparts }} départs →</p>
+                                <p class="defile-aide">Faites glisser pour voir les {{ $nbDeparts }} départs →</p>
                             @endif
                         </fieldset>
                     @endif
@@ -211,8 +215,22 @@
                     </fieldset>
                 @endif
 
-                <fieldset>
+                <fieldset x-on:voir-passagers.window="$nextTick(() => $el.scrollIntoView({ behavior: 'smooth', block: 'start' }))" style="scroll-margin-top:90px">
                     <legend><span class="num">{{ $n++ }}</span> Qui voyage ?</legend>
+                    <div class="qui" role="radiogroup" aria-label="Pour qui réservez-vous ?">
+                        <button type="button" role="radio" x-on:click="choisir(true)" :class="{ on: moi }" :aria-checked="moi ? 'true' : 'false'" @class(['on' => $pourMoi]) @disabled($dejaRef !== '')>
+                            <x-ico name="user" size="22" /><span><b>Pour moi</b><small>{{ $dejaRef !== '' ? 'Vous avez déjà votre billet' : 'Seul ou avec des proches' }}</small></span>
+                        </button>
+                        <button type="button" role="radio" x-on:click="choisir(false)" :class="{ on: ! moi }" :aria-checked="moi ? 'false' : 'true'" @class(['on' => ! $pourMoi])>
+                            <x-ico name="users" size="22" /><span><b>Pour quelqu’un d’autre</b><small>Je ne voyage pas</small></span>
+                        </button>
+                    </div>
+                    @if ($dejaRef !== '')
+                        <div class="deja-billet" role="status">
+                            <x-ico name="ticket" size="20" />
+                            <span><b>Vous avez déjà un billet à votre nom pour ce trajet.</b> Celui-ci est donc pour quelqu’un d’autre : écrivez son nom ci-dessous. <a href="{{ route('reservations.show', $dejaRef) }}">Voir ma réservation {{ $dejaRef }}</a></span>
+                        </div>
+                    @endif
                     <div class="qty-row">
                         <div class="stepper">
                             <button type="button" x-on:click="moins()" :disabled="qte <= 1" aria-label="Retirer un passager" @disabled($quantite <= 1)><x-ico name="minus" /></button>
@@ -242,23 +260,27 @@
                         <template x-for="(nom, i) in noms" :key="i">
                             <li :class="{ 'pax-manque': tente && manque(i) }">
                                 <label class="field">
-                                    <span x-text="i === 0 ? 'Passager 1 · vous' : 'Passager ' + (i + 1) + ' · invité (nom obligatoire)'"></span>
+                                    <span x-text="i === 0 && moi ? 'Passager 1 · vous' : 'Passager ' + (i + 1) + ' · nom et prénom (obligatoire)'"></span>
                                     <span class="pax-input">
-                                        <input type="text" x-model="noms[i]" maxlength="120" :autocomplete="i === 0 ? 'name' : 'off'" autocapitalize="words" enterkeyhint="next"
-                                               :required="i > 0" :aria-invalid="tente && manque(i) ? 'true' : 'false'"
-                                               :placeholder="i === 0 ? @js($this->nomPayeur() ?: 'Votre nom complet') : 'Nom et prénom'">
+                                        <input type="text" x-model="noms[i]" maxlength="120" :autocomplete="i === 0 && moi ? 'name' : 'off'" autocapitalize="words" enterkeyhint="next"
+                                               :required="i > 0 || ! moi" :aria-invalid="tente && manque(i) ? 'true' : 'false'"
+                                               :placeholder="i === 0 && moi ? @js($this->nomPayeur() ?: 'Votre nom complet') : 'Nom et prénom'">
                                         <button type="button" class="pax-del" x-show="i > 0" x-on:click="retirer(i)" :aria-label="'Retirer le passager ' + (i + 1)"><x-ico name="x" size="18" /></button>
                                     </span>
+                                </label>
+                                <label class="pax-tel" x-show="i > 0 || ! moi">
+                                    <span class="sr">Numéro WhatsApp du passager (facultatif)</span>
+                                    <input type="tel" x-model="tels[i]" inputmode="tel" maxlength="20" autocomplete="off" placeholder="Son WhatsApp (facultatif, pour lui envoyer son billet)">
                                 </label>
                                 <span class="err" x-show="tente && manque(i)" x-text="'Indiquez le nom et le prénom du passager ' + (i + 1) + '.'"></span>
                             </li>
                         </template>
                     </ol>
-                    @foreach ($errors->get('passagers.*') as $msgs)
-                        <span class="err">{{ $msgs[0] }}</span>
+                    @foreach ([...$errors->get('passagers.*'), ...$errors->get('telephones.*')] as $msgs)
+                        <span class="err" role="alert" style="display:block;margin-bottom:10px">{{ $msgs[0] }}</span>
                     @endforeach
                     <button type="button" class="add-pax" x-show="qte < $wire.maxQte" x-on:click="ajouter()" @if ($quantite >= $max) style="display:none" @endif><x-ico name="plus" size="18" /> Ajouter un passager</button>
-                    <p class="hint"><x-ico name="info" size="15" style="vertical-align:-2px" /> Vos invités n’ont pas besoin de compte. Chacun reçoit son propre billet QR{{ $transport ? ', valable pour l’aller et le retour' : '' }}.</p>
+                    <p class="hint"><x-ico name="info" size="15" style="vertical-align:-2px" /> Pas besoin de compte pour vos proches : vous recevez un PDF par personne, à leur envoyer sur WhatsApp. Un billet QR chacun{{ $transport ? ', valable pour l’aller et le retour' : '' }}.</p>
                 </fieldset>
 
                 @guest
@@ -428,6 +450,19 @@
         .jours-chx button.on small { color: rgba(255,255,255,.8); }
         .jours-chx button:disabled { opacity: .45; cursor: not-allowed; border-style: dashed; }
         .cat-jour { display: inline-block; font-weight: 700; color: var(--accent, #FB7212); }
+        .qui { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+        .qui button { display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px; min-height: 64px; border: 1.5px solid var(--line); border-radius: 18px; background: #fff; color: var(--fg); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .qui button .ico { flex: none; color: var(--brand); }
+        .qui button b, .qui button small { display: block; line-height: 1.25; }
+        .qui button small { color: var(--muted); font-size: 13px; margin-top: 2px; }
+        .qui button.on { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+        .qui button:disabled { opacity: .6; cursor: not-allowed; }
+        .deja-billet { display: flex; gap: 12px; align-items: flex-start; background: var(--accent-soft); border: 1px solid #ffd9b8; border-radius: 16px; padding: 12px 14px; margin: 0 0 16px; font-size: 14.5px; }
+        .deja-billet .ico { flex: none; color: var(--accent-dark); }
+        .deja-billet a { font-weight: 600; white-space: nowrap; }
+        .pax-tel { display: block; margin: -2px 0 14px; }
+        .pax-tel input { font-size: 15px; }
+        @media (max-width: 420px) { .qui button { flex-direction: column; align-items: flex-start; gap: 6px; } }
         .qty-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
         .pax-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
         .pax-list .field { margin-bottom: 10px; }

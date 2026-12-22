@@ -136,6 +136,7 @@ class ValidatePayment
                 'type_billet_id' => $reservation->type_billet_id,
                 'siege' => $sieges[$i - $deja->count()] ?? null,
                 'nom_passager' => $noms[$i] ?? $reservation->user?->name,
+                'tel_passager' => $reservation->passagers_tel[$i] ?? null,
                 'statut' => BilletStatus::Valide,
             ]);
         }

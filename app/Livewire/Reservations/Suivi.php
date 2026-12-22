@@ -160,6 +160,15 @@ class Suivi extends Component
         unset($this->reservation, $this->etape);
     }
 
+    /** Range (ou remet) la partie « Billets de vos proches ». Rien n'est supprimé : les billets restent valables. */
+    public function basculerProches(): void
+    {
+        $r = $this->reservation;
+        $this->authorize('view', $r);
+        $r->forceFill(['proches_masques_at' => $r->proches_masques_at ? null : now()])->save();
+        unset($this->reservation);
+    }
+
     public function annuler(CancelReservation $cancel): void
     {
         $reservation = $this->reservation;

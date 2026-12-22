@@ -53,17 +53,17 @@
                     @if ($arret?->point_rdv)<p class="muted">{{ $arret->point_rdv }}</p>@endif
                     <ul>
                         @foreach ($billets as $b)
-                            @php $r = $b->reservation; $tel = preg_replace('/[^\d+]/', '', (string) $r->user?->tel); @endphp
+                            @php $r = $b->reservation; $tel = preg_replace('/[^\d+]/', '', (string) ($b->tel_passager ?: $r->user?->tel)); @endphp
                             <li wire:key="b-{{ $b->id }}" x-show="net(@js($b->nom_passager.' '.$r->user?->name.' '.$r->ref)).includes(net(q))">
                                 <span class="mp-nom"><b>{{ $b->nom_passager ?: 'Passager' }}</b><small>@if ($b->siege)Siège {{ $b->siege }} · @endif<span class="mono">{{ $r->ref }}</span>@if ($r->quantite > 1) · groupe de {{ $r->quantite }}@endif</small></span>
                                 <span class="badge {{ $b->aller_scanne_at ? 'payee' : 'a_payer' }}">{{ $b->aller_scanne_at ? 'À bord' : ($r->aEncaisser() ? 'À encaisser' : 'Attendu') }}</span>
-                                @if ($tel)<a class="mp-tel" href="tel:{{ $tel }}" aria-label="Appeler {{ $r->user->name }}, qui a réservé" title="{{ $r->user->tel }}"><x-ico name="phone" size="18" /></a>@endif
+                                @if ($tel)<a class="mp-tel" href="tel:{{ $tel }}" aria-label="Appeler {{ $b->tel_passager ? $b->nom_passager : $r->user?->name.', qui a réservé' }}" title="{{ $b->tel_passager ?: $r->user?->tel }}"><x-ico name="phone" size="18" /></a>@endif
                             </li>
                         @endforeach
                     </ul>
                 </section>
             @endforeach
-            <p class="hint">Le bouton d’appel joint la personne qui a réservé. Ne partagez pas cette liste.</p>
+            <p class="hint">Le bouton d’appel joint le passager s’il a donné son numéro, sinon la personne qui a réservé. Ne partagez pas cette liste.</p>
         @endif
     @endif
 

@@ -32,6 +32,7 @@ class EditEvenement extends EditRecord
             \Filament\Actions\ActionGroup::make(EvenementResource::actionsLienPrive())->label('Lien privé')->icon('heroicon-o-lock-closed')->button()->color('gray')
                 ->visible(fn () => $this->getRecord()->estPrive()),
             \App\Filament\Support\RetourDeparts::action(fn () => $this->getRecord())->after(fn () => $this->dispatch('retours-regles')),
+            \App\Filament\Resources\Remerciements\RemerciementResource::lien(),
             Action::make('participants')->label('Participants par commune')->icon('heroicon-o-printer')->color('gray')
                 ->url(fn (Evenement $record) => route('evenements.participants', $record->id), shouldOpenInNewTab: true),
             Action::make('reservations')->label('Réservations')->icon('heroicon-o-ticket')->color('gray')

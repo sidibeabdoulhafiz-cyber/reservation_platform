@@ -45,14 +45,16 @@ class SupprimerDonnees
         $captures = Paiement::whereIn('reservation_id', $reservationIds)->whereNotNull('capture_path')->pluck('capture_path');
 
         DB::transaction(function () use ($user, $email, $reservationIds) {
-            $user->reservations()->update(['passagers' => null]);
-            Billet::whereIn('reservation_id', $reservationIds)->update(['nom_passager' => 'Passager (données supprimées)']);
+            $user->reservations()->update(['passagers' => null, 'passagers_tel' => null]);
+            Billet::whereIn('reservation_id', $reservationIds)->update(['nom_passager' => 'Passager (données supprimées)', 'tel_passager' => null]);
             Paiement::whereIn('reservation_id', $reservationIds)->update(['capture_path' => null]);
 
             Message::where('email', $email)->update([
                 'nom' => 'Anonyme', 'email' => 'supprime@anonyme.invalid', 'tel' => null, 'message' => null, 'ip' => null,
             ]);
 
+            \App\Models\Avis::where('user_id', $user->id)->get()->each->delete();
+            \App\Models\CampagneEnvoi::where('user_id', $user->id)->delete();
             DB::table('sessions')->where('user_id', $user->id)->delete();
             DB::table('password_reset_tokens')->where('email', $email)->delete();
 
@@ -95,10 +97,11 @@ class SupprimerDonnees
                 'places' => $r->quantite,
                 'montant_fcfa' => $r->montant,
                 'passagers' => $r->nomsPassagers(),
-                'billets' => $r->billets->map(fn ($b) => ['numero' => $b->numero, 'passager' => $b->nom_passager, 'statut' => $b->statut->value])->all(),
+                'billets' => $r->billets->map(fn ($b) => ['numero' => $b->numero, 'passager' => $b->nom_passager, 'telephone' => $b->tel_passager, 'statut' => $b->statut->value])->all(),
                 'paiements' => $r->paiements->map(fn ($p) => ['transaction' => $p->transaction_id, 'montant' => $p->montant_declare, 'statut' => $p->statut->value, 'date' => $p->created_at?->toIso8601String()])->all(),
                 'cree_le' => $r->created_at?->toIso8601String(),
             ])->all(),
+            'avis' => \App\Models\Avis::where('user_id', $user->id)->with('evenement')->get()->map(fn ($a) => ['evenement' => $a->evenement?->titre, 'note' => $a->note, 'avis' => $a->texte, 'public' => (bool) $a->publie_at])->all(),
             'messages_envoyes' => Message::where('email', $user->email)->get(['type', 'sujet', 'evenement', 'message', 'created_at'])->toArray(),
         ];
     }

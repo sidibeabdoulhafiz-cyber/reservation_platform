@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\Evenement;
 use App\Models\Setting;
 use App\Models\User;
+use App\Support\Noms;
 use App\Support\Notifier;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Collection;
@@ -40,6 +41,16 @@ class Create extends Component
 
     /** Noms des passagers (un par place). Le passager 1 est le payeur par défaut. */
     public array $passagers = [''];
+
+    /** Numéros WhatsApp des invités, facultatifs : pour leur envoyer leur billet en un geste. */
+    public array $telephones = [''];
+
+    /** true : le client voyage (passager 1) ; false : tous les billets sont pour d'autres personnes. */
+    public bool $pourMoi = true;
+
+    /** Réservation où le client a déjà un billet à son nom pour ce trajet (vide sinon). */
+    #[\Livewire\Attributes\Locked]
+    public string $dejaRef = '';
 
     /** Repris côté navigateur pour ajouter/retirer des passagers instantanément (sans aller-retour serveur). */
     public int $prixU = 0;
@@ -91,6 +102,8 @@ class Create extends Component
             $this->type_billet_id = $draft['type_billet_id'] ?? 0;
             $this->quantite = (int) ($draft['quantite'] ?? 1);
             $this->passagers = array_values((array) ($draft['passagers'] ?? ['']));
+            $this->telephones = array_values((array) ($draft['telephones'] ?? ['']));
+            $this->pourMoi = ! ($draft['pour_tiers'] ?? false);
         }
 
         $this->assurerSelection();
@@ -309,6 +322,7 @@ class Create extends Component
             return;
         }
         array_splice($this->passagers, $index, 1);
+        array_splice($this->telephones, $index, 1);
         $this->quantite--;
         $this->ajusterPassagers();
     }
@@ -317,6 +331,57 @@ class Create extends Component
     private function ajusterPassagers(): void
     {
         $this->passagers = array_slice(array_pad(array_values($this->passagers), $this->quantite, ''), 0, $this->quantite);
+        $this->telephones = array_slice(array_pad(array_values($this->telephones), $this->quantite, ''), 0, $this->quantite);
+    }
+
+    /** Jour concerné par le choix en cours (null pour un événement d'un seul jour). */
+    private function jourChoisi(): ?string
+    {
+        return $this->canal === 'transport' ? ($this->jour ?: null) : $this->typeBillet?->jour?->toDateString();
+    }
+
+    /** Le client a-t-il déjà son billet pour ce trajet ? Si oui, cette réservation est proposée pour quelqu'un d'autre. */
+    private function reperer(): void
+    {
+        $avant = $this->dejaRef;
+        $deja = ($u = Auth::user()) ? Noms::dejaReserves($u, $this->evenement, $this->canal, $this->jourChoisi()) : [];
+        $this->dejaRef = $u ? (string) ($deja[Noms::cle($u->name)] ?? null)?->ref : '';
+        if ($this->dejaRef !== '' && $this->pourMoi) {
+            $this->pourMoi = false;
+            if (Noms::cle($this->passagers[0] ?? '') === Noms::cle($u->name)) {
+                $this->passagers[0] = '';
+            }
+        } elseif ($avant !== '' && $this->dejaRef === '') {
+            $this->pourMoi = true;
+        }
+    }
+
+    /** Un nom = un billet : refuse deux fois la même personne dans la commande, ou une personne qui a déjà son billet. */
+    private function verifierDoublons(User $user, array $noms): void
+    {
+        $deja = Noms::dejaReserves($user, $this->evenement, $this->canal, $this->jourChoisi());
+        $vus = [];
+        $erreurs = [];
+        foreach ($noms as $i => $nom) {
+            $cle = Noms::cle($nom);
+            if ($cle === '') {
+                continue;   // alphabet non reconnu : on ne compare pas
+            }
+            if (isset($vus[$cle])) {
+                $erreurs["passagers.$i"] = 'Le passager '.($i + 1).' a le même nom que le passager '.($vus[$cle] + 1).'. Écrivez le nom de chaque personne (ajoutez un deuxième prénom si deux personnes ont le même nom).';
+            } elseif ($r = $deja[$cle] ?? null) {
+                $etat = $r->statut === \App\Enums\ReservationStatus::APayer && ! $r->jour_j_at ? 'une réservation à payer' : 'un billet';
+                $erreurs["passagers.$i"] = $cle === Noms::cle($user->name)
+                    ? 'Vous avez déjà '.$etat.' à votre nom pour ce trajet ('.$r->ref.'). C’est pour quelqu’un d’autre ? Écrivez son nom à la place du vôtre.'
+                    : 'Il y a déjà '.$etat.' au nom de '.$nom.' pour ce trajet ('.$r->ref.'). C’est pour quelqu’un d’autre ? Changez le nom (ajoutez un deuxième prénom si deux personnes ont le même nom).';
+            }
+            $vus[$cle] ??= $i;
+        }
+        if ($erreurs) {
+            $this->reperer();
+            $this->dispatch('voir-passagers');
+            throw ValidationException::withMessages($erreurs);
+        }
     }
 
     public function nomPayeur(): string
@@ -356,10 +421,12 @@ class Create extends Component
         $this->quantite = max(1, min((int) $this->quantite, max(1, $this->maxPossible)));
         $this->ajusterPassagers();
         // Le nom est la seule preuve qu'un invité voyage : obligatoire pour chaque passager en plus du payeur.
-        $regles = ['passagers' => ['array'], 'passagers.0' => ['nullable', 'string', 'max:120']];
-        $messages = [];
+        $this->telephones = array_map(fn ($t) => preg_replace('/[^\d+]/', '', (string) $t) ?? '', $this->telephones);
+        $regles = ['passagers' => ['array'], 'passagers.0' => ['nullable', 'string', 'max:120'],
+            'telephones' => ['array'], 'telephones.*' => ['nullable', 'regex:/^\+?\d{8,15}$/']];
+        $messages = ['telephones.*.regex' => 'Numéro WhatsApp invalide. Exemple : 0700000000. Vous pouvez aussi le laisser vide.'];
         foreach (array_keys($this->passagers) as $i) {
-            if ($i === 0) {
+            if ($i === 0 && $this->pourMoi) {
                 continue;
             }
             $regles["passagers.$i"] = ['required', 'string', 'max:120', function (string $attr, mixed $valeur, \Closure $fail) use ($i) {
@@ -380,6 +447,8 @@ class Create extends Component
             'type_billet_id' => (int) $this->type_billet_id,
             'quantite' => $this->quantite,
             'passagers' => $this->passagers,
+            'telephones' => $this->telephones,
+            'pour_tiers' => ! $this->pourMoi,
         ];
 
         if (! Auth::check()) {
@@ -394,9 +463,10 @@ class Create extends Component
             }
         }
 
-        if (trim((string) ($choix['passagers'][0] ?? '')) === '') {
+        if ($this->pourMoi && trim((string) ($choix['passagers'][0] ?? '')) === '') {
             $choix['passagers'][0] = Auth::user()->name;
         }
+        $this->verifierDoublons(Auth::user(), $choix['passagers']);
 
         $reservation = $create->handle(Auth::user(), $choix);
         session()->forget('reservation_draft');
@@ -582,6 +652,7 @@ class Create extends Component
         unset($this->prixUnitaire, $this->maxParCommande, $this->restant, $this->renfort, $this->maxPossible);
         $this->quantite = max(1, min($this->quantite, max(1, $this->maxPossible)));
         $this->ajusterPassagers();
+        $this->reperer();
         $this->prixU = $this->prixUnitaire;
         $this->maxQte = max(1, $this->maxPossible);
         $this->reste = $this->restant;

@@ -64,7 +64,12 @@ final class CodeConnexion
             'envoye' => now()->timestamp,
         ], now()->addMinutes(config('cotatrans.code_validite_minutes', 10)));
 
-        Mail::to($user->email, $user->name)->send(new CodeVerification($user, $code));
+        try {
+            Mail::to($user->email, $user->name)->send(new CodeVerification($user, $code));
+        } catch (\Throwable $e) {
+            JournalEmails::echec((string) $user->email, 'CodeVerification', $e);
+            throw $e;
+        }
 
         return true;
     }

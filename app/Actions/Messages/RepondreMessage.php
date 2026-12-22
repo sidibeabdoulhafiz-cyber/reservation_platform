@@ -12,7 +12,12 @@ class RepondreMessage
 {
     public function handle(Message $message, string $sujet, string $texte, ?string $statut = null, ?User $par = null): void
     {
-        Mail::to($message->email, $message->nom)->send(new ReponseMessage($message, $sujet, $texte));
+        try {
+            Mail::to($message->email, $message->nom)->send(new ReponseMessage($message, $sujet, $texte));
+        } catch (\Throwable $e) {
+            \App\Support\JournalEmails::echec((string) $message->email, 'ReponseMessage', $e);
+            throw $e;
+        }
 
         $message->ajouterReponse($sujet, $texte, $par?->name);
 

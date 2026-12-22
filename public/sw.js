@@ -8,7 +8,7 @@
  *  - En cache : images, logos et icônes du site, ainsi que la page hors connexion.
  * Changer VERSION à chaque modification de ce fichier : les anciens caches sont effacés.
  */
-const VERSION = 'ct-v3';
+const VERSION = 'ct-v4';
 const STATIQUE = VERSION + '-statique';
 const HORS_LIGNE = '/hors-ligne.html';
 const PRECHARGE = [HORS_LIGNE, '/images/logo-horizontal-blanc.svg', '/images/icone-192.png'];
@@ -70,7 +70,11 @@ self.addEventListener('push', (event) => {
     if (d.sonne !== false) options.vibrate = [200, 100, 200];
     if (d.fixe) {
         options.requireInteraction = true;
-        options.actions = [{ action: 'suivre', title: 'Voir le car sur la carte' }];
+    }
+    if (d.bouton) options.actions = [{ action: 'ouvrir', title: d.bouton }];
+    // Grande image (affiche, car qui avance) : seulement une image de ce site.
+    if (d.image) {
+        try { const i = new URL(d.image, self.location.origin); if (i.origin === self.location.origin) options.image = i.href; } catch (e) {}
     }
     event.waitUntil(self.registration.showNotification(d.titre || 'CotaTrans', options));
 });

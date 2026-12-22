@@ -113,7 +113,7 @@ class Lot31GroupesEtTransportRegulierTest extends TestCase
         $this->get('/robots.txt')->assertSee('Disallow: /voyage-de-groupe/suivi/')->assertSee('Disallow: /transport-regulier/suivi/');
 
         $accueil = $this->get('/')->assertOk();
-        $accueil->assertSee(route('groupe.demande'))->assertSee(route('regulier.scolaire'))->assertSee(route('regulier.personnel'))->assertSee('Nos offres');
+        $accueil->assertSee(route('groupe.demande'))->assertSee(route('regulier.scolaire'))->assertSee(route('regulier.personnel'))->assertSee('Nos services');
     }
 
     // ---------- Voyage de groupe ----------

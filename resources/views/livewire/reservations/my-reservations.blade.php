@@ -1,11 +1,13 @@
 <div class="mesresa narrow">
     @php
         $aFaire = $this->aFinaliser;
-        $voyages = $this->aVenir;
+        $voyages = $this->mesVoyages;
+        $proches = $this->pourProches;
+        $masquees = $this->masquees;
         $passes = $this->historique;
         $prives = $this->transportsPrives;
         $dossiers = $this->dossiersTransport;
-        $rien = $aFaire->isEmpty() && $voyages->isEmpty() && $passes->isEmpty() && $prives->isEmpty() && $dossiers->isEmpty();
+        $rien = $aFaire->isEmpty() && $this->aVenir->isEmpty() && $passes->isEmpty() && $prives->isEmpty() && $dossiers->isEmpty();
     @endphp
 
     <header class="mr-head">
@@ -141,6 +143,26 @@
         </section>
     @endif
 
+    {{-- Billets achetés seulement pour d'autres personnes : à part, repliés s'il y en a beaucoup, et masquables --}}
+    @foreach ([['Billets pour mes proches', $proches, $proches->count() <= 2, 'Masquer'], ['Billets masqués', $masquees, false, 'Afficher']] as [$titreP, $listeP, $ouvert, $geste])
+        @if ($listeP->isNotEmpty())
+            <details class="mr-hist mr-proches" wire:key="proches-{{ $geste }}" @if ($ouvert) open @endif wire:ignore.self>
+                <summary>{{ $titreP }} <span>{{ $listeP->count() }}</span></summary>
+                <ul>
+                    @foreach ($listeP as $r)
+                        <li wire:key="{{ $geste }}-{{ $r->id }}">
+                            <a href="{{ route('reservations.show', $r) }}">
+                                <span class="h-txt"><b>{{ implode(', ', $r->nomsPassagers()) }}</b><small>{{ $r->evenement()?->titre }} · {{ $this->dateDepart($r)?->locale('fr')->translatedFormat('j M · H\hi') }}</small></span>
+                                <span class="todo-go">Envoyer <x-ico name="share" size="15" /></span>
+                            </a>
+                            <button type="button" class="linklike" wire:click="basculer({{ $r->id }})" aria-label="{{ $geste }} les billets de {{ implode(', ', $r->nomsPassagers()) }}">{{ $geste }}</button>
+                        </li>
+                    @endforeach
+                </ul>
+            </details>
+        @endif
+    @endforeach
+
     @unless ($rien)
         <a href="{{ route('home') }}#evenements" class="mr-new"><x-ico name="plus" size="18" /> Réserver un autre trajet</a>
     @endunless
@@ -234,6 +256,11 @@
         .mr-hist summary span { font-size: 12.5px; background: #eef1f5; color: var(--muted); border-radius: 99px; padding: 1px 8px; }
         .mr-hist ul { list-style: none; margin: 0; padding: 0 8px 8px; }
         .mr-hist li a { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 8px; text-decoration: none; color: var(--fg); border-top: 1px solid var(--line); }
+        .mr-proches { margin-bottom: 14px; }
+        .mr-proches li { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+        .mr-proches li a { flex: 1; min-width: 0; border-top: 0; }
+        .mr-proches .todo-go { color: var(--brand); padding: 6px 4px; }
+        .mr-proches .linklike { flex: none; padding: 10px 8px; font-size: 14px; }
         .h-txt { min-width: 0; display: grid; }
         .h-txt b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .h-txt small { color: var(--muted); font-size: 13px; }

@@ -336,13 +336,14 @@
     <div wire:ignore>
     {{-- Nos autres services : groupes et transport régulier (liens utiles aussi pour le référencement) --}}
     <section id="services" class="svc-sec svc-accueil" aria-labelledby="titre-services">
-        <h2 id="titre-services" class="sec-title" data-anim>Groupes, écoles et entreprises</h2>
-        <p class="sec-lead" data-anim>CotaTrans transporte aussi vos groupes de ville en ville et vos équipes au quotidien à Abidjan.</p>
+        <h2 id="titre-services" class="sec-title" data-anim>Entreprises, écoles et groupes</h2>
+        <p class="sec-lead" data-anim>CotaTrans vous transporte aussi au quotidien à Abidjan, et de ville en ville.</p>
         <div class="svc-cartes">
-            <a class="svc-carte" href="{{ route('groupe.demande') }}" data-anim><x-ico name="route" size="24" /><div><b>Voyage de groupe</b><small>Location de car avec chauffeur : Abidjan – Yamoussoukro, Bouaké, San-Pédro… Devis gratuit.</small></div></a>
-            <a class="svc-carte" href="{{ route('regulier.scolaire') }}" data-anim><x-ico name="bus" size="24" /><div><b>Transport scolaire</b><small>Ramassage des élèves et étudiants matin et soir, dans toutes les communes d’Abidjan.</small></div></a>
-            <a class="svc-carte" href="{{ route('regulier.personnel') }}" data-anim><x-ico name="users" size="24" /><div><b>Transport du personnel</b><small>Vos employés à l’heure chaque jour, en car avec chauffeur, au forfait mensuel.</small></div></a>
+            @foreach (\App\Support\Services::tous() as $s)
+                <a class="svc-carte" href="{{ $s['url'] }}" data-anim><x-ico :name="$s['ico']" size="24" /><div><b>{{ $s['titre'] }}</b><small>{{ $s['court'] }}</small></div></a>
+            @endforeach
         </div>
+        <p style="margin:18px 0 0"><a class="btn btn-ghost" href="{{ route('services') }}">Comparer nos services <x-ico name="arrow-right" size="18" /></a></p>
     </section>
     @include('livewire.groupes.partials.styles')
 
@@ -373,6 +374,9 @@
             </ul>
         </div>
     </section>
+
+    {{-- Avis des passagers, choisis dans l'administration --}}
+    <x-bandeau-avis />
 
     {{-- 7. Appel à l'action --}}
     <section class="cta-band" data-anim>

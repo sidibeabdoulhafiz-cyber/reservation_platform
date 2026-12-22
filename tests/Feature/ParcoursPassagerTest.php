@@ -191,7 +191,7 @@ class ParcoursPassagerTest extends TestCase
             return $m->hasTo($payee->user->email)
                 && str_contains($html, $payee->billets[0]->numero)
                 && str_contains($html, 'Gare de Yopougon')
-                && (! extension_loaded('gd') || count($m->attachments()) === 2);
+                && count($m->attachments()) === 2;
         });
 
         $this->actingAs($client)->get(route('reservations.imprimer', $r))
@@ -226,11 +226,8 @@ class ParcoursPassagerTest extends TestCase
     }
 
     /** De bout en bout : ce que Brevo reçoit vraiment quand l'admin valide un paiement. */
-    public function test_brevo_recoit_un_qr_code_par_billet_apres_paiement(): void
+    public function test_brevo_recoit_un_pdf_par_billet_apres_paiement(): void
     {
-        if (! extension_loaded('gd')) {
-            $this->markTestSkipped('Extension gd absente.');
-        }
         Storage::fake('local');
         Http::fake(['api.brevo.com/*' => Http::response(['messageId' => '<abc@brevo>'], 201)]);
         config(['mail.mailers.brevo.key' => 'cle-test', 'mail.default' => 'brevo', 'mail.from.address' => 'billets@cotatrans.ci']);
@@ -245,8 +242,8 @@ class ParcoursPassagerTest extends TestCase
             $pieces = collect($req->data()['attachment'] ?? []);
 
             return $req->data()['to'][0]['email'] === $client->email
-                && $pieces->pluck('name')->sort()->values()->all() === $payee->billets->map(fn ($b) => 'billet-'.$b->numero.'.png')->sort()->values()->all()
-                && $pieces->every(fn ($f) => str_starts_with(base64_decode($f['content']), "\x89PNG"));
+                && $pieces->pluck('name')->sort()->values()->all() === $payee->billets->map(fn ($b) => $b->nomFichier())->sort()->values()->all()
+                && $pieces->every(fn ($f) => str_starts_with(base64_decode($f['content']), "%PDF-1.4"));
         });
         $this->assertDatabaseHas('journal_emails', ['destinataire' => $client->email, 'statut' => 'remis']);
     }

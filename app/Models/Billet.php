@@ -10,7 +10,7 @@ class Billet extends Model
 {
     protected $fillable = [
         'reservation_id', 'numero', 'depart_id', 'type_billet_id',
-        'siege', 'nom_passager', 'statut', 'utilise_at', 'scanne_par',
+        'siege', 'nom_passager', 'tel_passager', 'statut', 'utilise_at', 'scanne_par',
         'aller_scanne_at', 'aller_scanne_par', 'retour_scanne_at', 'retour_scanne_par', 'entrees',
     ];
 
@@ -24,6 +24,43 @@ class Billet extends Model
             'retour_scanne_at' => 'datetime',
             'entrees' => 'array',
         ];
+    }
+
+    /** Nom du fichier PDF : « Billet-Yao-Kouassi-TR-ABCD-1234.pdf ». Le numéro évite que deux fichiers se remplacent. */
+    public function nomFichier(): string
+    {
+        $nom = trim(mb_substr(\Illuminate\Support\Str::slug((string) $this->nom_passager, '-', 'fr'), 0, 50), '-');
+
+        return 'Billet-'.($nom !== '' ? \Illuminate\Support\Str::title($nom).'-' : '').$this->numero.'.pdf';
+    }
+
+    /** Lien personnel (signé) vers CE billet seulement : il s'ouvre sans compte et ne montre aucun autre billet. */
+    public function lienPublic(string $route = 'billet.public'): string
+    {
+        return url(\Illuminate\Support\Facades\URL::signedRoute($route, ['billet' => $this->getKey()], absolute: false));
+    }
+
+    /** Message prêt à envoyer sur WhatsApp, directement au passager si son numéro est connu. */
+    public function lienWhatsapp(): string
+    {
+        return 'https://wa.me/'.self::numeroWhatsapp($this->tel_passager).'?text='.rawurlencode($this->messagePartage()."\n".$this->lienPublic());
+    }
+
+    public function messagePartage(): string
+    {
+        $evt = $this->depart?->evenement ?? $this->typeBillet?->evenement;
+        $prenom = \Illuminate\Support\Str::of((string) $this->nom_passager)->before(' ');
+
+        return 'Bonjour '.$prenom.', voici votre billet CotaTrans'.($evt ? ' pour '.$evt->titre : '').', au nom de '.$this->nom_passager.'. Présentez ce QR code '.($this->depart_id ? 'à la montée dans le car' : 'à l’entrée').'. Il est personnel : ne le transférez pas.';
+    }
+
+    /** Numéro au format international pour wa.me (vide si inutilisable : WhatsApp demande alors le contact). */
+    public static function numeroWhatsapp(?string $tel): string
+    {
+        $n = preg_replace('/\D/', '', (string) $tel) ?? '';
+        $n = strlen($n) === 10 ? '225'.$n : $n;
+
+        return strlen($n) >= 11 && strlen($n) <= 15 ? $n : '';
     }
 
     public function reservation(): BelongsTo

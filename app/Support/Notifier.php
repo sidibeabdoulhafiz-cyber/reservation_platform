@@ -69,7 +69,7 @@ final class Notifier
 
         self::envoyer($reservation, new BilletsConfirmes($reservation));
         self::vehiculeAPrevoir($reservation);
-        Alertes::envoyer($reservation->user, '🎟️ Vos billets sont prêts', 'Paiement validé'.self::rendezVous($reservation).' Touchez pour les ouvrir.', route('reservations.show', $reservation), ['tag' => 'resa-'.$reservation->id]);
+        Alertes::envoyer($reservation->user, '🎟️ Vos billets sont prêts', 'Paiement validé'.self::rendezVous($reservation).' Touchez pour les ouvrir.', route('reservations.show', $reservation), ['tag' => 'resa-'.$reservation->id, 'image' => $reservation->evenement()?->imageUrl(), 'bouton' => 'Ouvrir mes billets']);
     }
 
     /** Un groupe a payé mais n'a pas encore de véhicule : l'équipe est prévenue tout de suite. */
@@ -141,7 +141,7 @@ final class Notifier
     public static function rappelDepart(Reservation $reservation, string $moment): void
     {
         Alertes::envoyer($reservation->user, $moment === 'veille' ? '🚌 C’est demain !' : '⏰ Votre car passe bientôt',
-            ucfirst(ltrim(self::rendezVous($reservation), ' :')).' Soyez là 10 minutes avant : le car n’attend pas.', route('trajet', ['r' => $reservation->ref]));
+            ucfirst(ltrim(self::rendezVous($reservation), ' :')).' Soyez là 10 minutes avant : le car n’attend pas.', route('trajet', ['r' => $reservation->ref]), ['image' => $reservation->evenement()?->imageUrl(), 'bouton' => 'Voir mon trajet']);
         if (! self::actif($moment === 'veille' ? 'mail_rappel_veille' : 'mail_rappel_depart')) {
             return;
         }

@@ -45,19 +45,23 @@ final class Alertes
      * Notifications sur les appareils, sans rien ajouter à la page « Alertes ». Une panne ne bloque jamais la suite.
      * tag : remplace la notification du même tag ; fixe : reste affichée ; sonne : false = mise à jour sans bruit ; ttl : secondes.
      *
-     * @param  list<array{user: User, titre: string, texte: string, url?: ?string, tag?: string, fixe?: bool, sonne?: bool, ttl?: int}>  $envois
+     * image : grande image (Android, ordinateur) ; bouton : texte du bouton sous la notification.
+     *
+     * @param  list<array{user: User, titre: string, texte: string, url?: ?string, tag?: string, fixe?: bool, sonne?: bool, ttl?: int, image?: ?string, bouton?: string}>  $envois
+     * @return list<int> comptes dont au moins un appareil a accepté la notification
      */
-    public static function pousser(array $envois): void
+    public static function pousser(array $envois): array
     {
         $envois = array_filter($envois, fn (array $e) => $e['user']->alertes_actives ?? true);
         if (! $envois || ! self::actives() || ! self::pushDisponible()) {
-            return;
+            return [];
         }
 
+        $touches = [];
         try {
             $abonnements = PushAbonnement::whereIn('user_id', array_map(fn (array $e) => $e['user']->id, $envois))->get()->groupBy('user_id');
             if ($abonnements->isEmpty()) {
-                return;
+                return [];
             }
             $client = app()->bound('cotatrans.push.client') ? app('cotatrans.push.client') : new \GuzzleHttp\Client(['timeout' => 5, 'connect_timeout' => 3, 'http_errors' => false]);
             $web = new \Minishlink\WebPush\WebPush(['VAPID' => [
@@ -72,6 +76,7 @@ final class Alertes
                 $charge = json_encode(array_filter([
                     'titre' => $e['titre'], 'texte' => $e['texte'], 'url' => ($e['url'] ?? null) ?: url('/alertes'),
                     'tag' => $e['tag'] ?? null, 'fixe' => $e['fixe'] ?? false, 'sonne' => $sonne,
+                    'image' => ! empty($e['image']) ? url($e['image']) : null, 'bouton' => $e['bouton'] ?? null,
                 ], fn ($v) => $v !== null));
                 // « topic » : un téléphone éteint ne reçoit que la dernière mise à jour, pas toutes les précédentes.
                 $options = ['urgency' => 'high', 'TTL' => $e['ttl'] ?? 86400] + (isset($e['tag']) ? ['topic' => $e['tag']] : []);
@@ -90,7 +95,11 @@ final class Alertes
                 }
             }
 
+            $proprietaires = $abonnements->flatten()->pluck('user_id', 'endpoint');
             foreach ($web->flush() as $rapport) {
+                if ($rapport->isSuccess() && $proprietaires->has($rapport->getEndpoint())) {
+                    $touches[] = (int) $proprietaires[$rapport->getEndpoint()];
+                }
                 // Abonnement expiré (404/410) : on le supprime, sans jamais afficher « envoyé » à tort.
                 if ($rapport->isSubscriptionExpired()) {
                     PushAbonnement::where('empreinte', hash('sha256', $rapport->getEndpoint()))->delete();
@@ -99,5 +108,7 @@ final class Alertes
         } catch (Throwable $e) {
             report($e);
         }
+
+        return array_values(array_unique($touches));
     }
 }

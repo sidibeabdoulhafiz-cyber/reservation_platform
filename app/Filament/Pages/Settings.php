@@ -104,6 +104,8 @@ class Settings extends Page
             'jour_j_compte_seuil' => \App\Support\PaiementJourJ::compteDansSeuil(),
             'renfort_actif' => \App\Support\Renfort::actif(),
             'renfort_heures_min' => \App\Support\Renfort::heuresMin(),
+            'email_limite_jour' => \App\Support\QuotaEmails::limite(),
+            'email_reserve' => \App\Support\QuotaEmails::reserve(),
             'decor_noel' => \App\Support\Fetes::mode('decor_noel'),
             'decor_nouvel_an' => \App\Support\Fetes::mode('decor_nouvel_an'),
             'decor_mails' => (string) Setting::get('decor_mails', '1') === '1',
@@ -186,6 +188,10 @@ class Settings extends Page
                     Placeholder::make('etat_mail')->label('État de l’envoi')
                         ->content(fn () => static::etatMail())
                         ->columnSpanFull(),
+                    TextInput::make('email_limite_jour')->label('E-mails autorisés par jour')->numeric()->minValue(1)->maxValue(100000)->required()
+                        ->helperText('Offre gratuite Brevo : 300. À changer si vous passez à une offre supérieure.'),
+                    TextInput::make('email_reserve')->label('E-mails gardés pour les billets')->numeric()->minValue(0)->maxValue(100000)->required()
+                        ->helperText('Les remerciements s’arrêtent seuls quand il ne reste que ce nombre, et reprennent le lendemain.'),
                     TextInput::make('email_reception')->label('E-mail qui reçoit les messages du site')->email()
                         ->placeholder(config('mail.from.address'))
                         ->helperText('Demandes d’organisateurs et formulaire « Nous contacter ». Vide = adresse d’expédition.'),
@@ -315,6 +321,8 @@ class Settings extends Page
         foreach (['decor_noel', 'decor_nouvel_an'] as $cle) {
             Setting::set($cle, in_array($data[$cle] ?? null, ['oui', 'non'], true) ? $data[$cle] : 'auto');
         }
+        Setting::set('email_limite_jour', (string) max(1, (int) ($data['email_limite_jour'] ?? 300)));
+        Setting::set('email_reserve', (string) max(0, (int) ($data['email_reserve'] ?? 100)));
         Setting::set('decor_mails', ! empty($data['decor_mails']) ? '1' : '0');
         Setting::set('vip_actif', ! empty($data['vip_actif']) ? '1' : '0');
         Setting::set('vip_validation_requise', ! empty($data['vip_validation_requise']) ? '1' : '0');

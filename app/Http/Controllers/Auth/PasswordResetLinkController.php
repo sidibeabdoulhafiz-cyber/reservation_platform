@@ -31,7 +31,12 @@ class PasswordResetLinkController extends Controller
         ]);
 
         // Réponse toujours identique : on ne révèle jamais si un compte existe pour cet e-mail.
-        Password::sendResetLink($request->only('email'));
+        try {
+            Password::sendResetLink($request->only('email'));
+        } catch (\Throwable $e) {
+            \App\Support\JournalEmails::echec((string) $request->input('email'), 'ResetPassword', $e);
+            throw $e;
+        }
 
         return back()->with('status', __('passwords.user'));
     }

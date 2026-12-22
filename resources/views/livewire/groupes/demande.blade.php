@@ -175,6 +175,7 @@
     <section class="svc-sec">
         <h2>Nos autres services</h2>
         <div class="svc-autres">
+            <a href="{{ route('services') }}"><x-ico name="sparkle" size="18" /> Tous nos services</a>
             <a href="{{ route('regulier.scolaire') }}"><x-ico name="bus" size="18" /> Transport scolaire à Abidjan</a>
             <a href="{{ route('regulier.personnel') }}"><x-ico name="users" size="18" /> Transport du personnel</a>
             <a href="{{ route('home') }}#evenements"><x-ico name="ticket" size="18" /> Transport vers les événements</a>
