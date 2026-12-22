@@ -225,6 +225,32 @@ class ParcoursPassagerTest extends TestCase
         });
     }
 
+    /** De bout en bout : ce que Brevo reçoit vraiment quand l'admin valide un paiement. */
+    public function test_brevo_recoit_un_qr_code_par_billet_apres_paiement(): void
+    {
+        if (! extension_loaded('gd')) {
+            $this->markTestSkipped('Extension gd absente.');
+        }
+        Storage::fake('local');
+        Http::fake(['api.brevo.com/*' => Http::response(['messageId' => '<abc@brevo>'], 201)]);
+        config(['mail.mailers.brevo.key' => 'cle-test', 'mail.default' => 'brevo', 'mail.from.address' => 'billets@cotatrans.ci']);
+        [$evt, $depart, $yop] = $this->catalogue();
+        $client = User::factory()->create(['role' => 'client', 'actif' => true]);
+        $r = app(CreateReservation::class)->handle($client, ['type' => 'transport', 'depart_id' => $depart->id, 'zone_id' => $yop->id, 'quantite' => 2]);
+        $p = app(SubmitPaymentProof::class)->handle($r, 5000, 'T_VALID002', UploadedFile::fake()->image('r.jpg'));
+        $payee = app(ValidatePayment::class)->handle($p, User::factory()->create(['role' => 'admin']));
+        Notifier::billetsConfirmes($payee);
+
+        Http::assertSent(function (Request $req) use ($client, $payee) {
+            $pieces = collect($req->data()['attachment'] ?? []);
+
+            return $req->data()['to'][0]['email'] === $client->email
+                && $pieces->pluck('name')->sort()->values()->all() === $payee->billets->map(fn ($b) => 'billet-'.$b->numero.'.png')->sort()->values()->all()
+                && $pieces->every(fn ($f) => str_starts_with(base64_decode($f['content']), "\x89PNG"));
+        });
+        $this->assertDatabaseHas('journal_emails', ['destinataire' => $client->email, 'statut' => 'remis']);
+    }
+
     public function test_transport_brevo_signale_une_erreur_api(): void
     {
         Http::fake(['api.brevo.com/*' => Http::response(['message' => 'Key not found'], 401)]);

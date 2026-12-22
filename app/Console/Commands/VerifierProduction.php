@@ -37,6 +37,7 @@ class VerifierProduction extends Command
         }
         $this->check(! in_array($mailer, ['log', 'array'], true), 'Envoi d’e-mails réel (MAIL_MAILER='.$mailer.')', 'Configure MAIL_MAILER (smtp ou brevo)');
         $this->check(\App\Support\Alertes::pushDisponible(), 'Notifications sur téléphone activées', 'Lance php artisan notifications:activer');
+        $this->check(extension_loaded('gd'), 'QR codes joints aux e-mails (extension PHP gd)', 'Active l’extension « gd » de PHP : sans elle, l’e-mail part sans les QR codes');
         $from = (string) config('mail.from.address');
         $this->check($from !== '' && ! str_contains($from, 'example.com'), 'Adresse d’expédition ('.$from.')', 'Renseigne MAIL_FROM_ADDRESS');
 
