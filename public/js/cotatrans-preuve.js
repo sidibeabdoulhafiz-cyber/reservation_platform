@@ -55,7 +55,8 @@
     function extraire(texte, attendu, prixUnitaire) {
         const t = (texte || '')
             .replace(/[  ]/g, ' ')
-            .replace(/[Oo](?=\d)|(?<=\d)[Oo]/g, '0')
+            // « O » collé à un chiffre = zéro. Pas de (?<=…) ici : Safari avant 16.4 refuserait tout le fichier.
+            .replace(/[Oo]/g, (o, i, s) => (/\d/.test(s.charAt(i - 1)) || /\d/.test(s.charAt(i + 1)) ? '0' : o))
             .replace(/[ \t]+/g, ' ');
 
         const montants = [];

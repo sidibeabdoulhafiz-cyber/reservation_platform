@@ -606,7 +606,7 @@
         @media (max-width: 760px) {
             .toolbar { margin-left: -16px; margin-right: -16px; padding: 10px 16px; flex-wrap: nowrap; }
             .toolbar .chip { min-height: 40px; padding: 7px 13px; font-size: 14px; }
-            .quand { padding: 0 8px; } .quand .ico { display: none; } .quand select { field-sizing: content; max-width: 130px; font-size: 14px; }
+            .quand { padding: 0 8px; } .quand .ico { display: none; } .quand select { field-sizing: content; max-width: 145px; font-size: 16px; /* moins de 16 px : l'iPhone zoome la page */ }
             .search { min-height: 56px; }
         }
 

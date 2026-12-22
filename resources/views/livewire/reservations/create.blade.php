@@ -488,7 +488,6 @@
         .deja-billet .ico { flex: none; color: var(--accent-dark); }
         .deja-billet a { font-weight: 600; white-space: nowrap; }
         .pax-tel { display: block; margin: -2px 0 14px; }
-        .pax-tel input { font-size: 15px; }
         @media (max-width: 420px) { .qui button { flex-direction: column; align-items: flex-start; gap: 6px; } }
         .qty-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
         .pax-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 2px; }
@@ -497,6 +496,7 @@
         .pax-manque input { border-color: var(--err) !important; background: #fff5f5 !important; }
         .pax-list .field > span:first-child { color: var(--muted); font-size: 13.5px; }
         .pax-input { display: flex; gap: 8px; }
+        .pax-input input { flex: 1; min-width: 0; }
         .pax-del { flex: none; width: 54px; border: 1.5px solid var(--line); border-radius: 14px; background: #fff; color: var(--muted); cursor: pointer; display: grid; place-items: center; }
         .pax-del:hover { color: var(--err); border-color: var(--err); }
         .places-car { display: grid; gap: 10px; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 0 0 22px; }
