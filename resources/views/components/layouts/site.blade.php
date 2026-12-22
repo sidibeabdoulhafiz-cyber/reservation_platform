@@ -379,6 +379,8 @@
         </a>
     @endif
 
+    <x-inviter-push />
+
     <dialog id="aide-installer-iphone" class="aide-installer" aria-label="Installer CotaTrans sur iPhone">
         <h2 style="font-size:1.2rem">Installer CotaTrans sur iPhone</h2>
         <ol style="padding-left:20px;line-height:1.7;margin:0 0 16px">

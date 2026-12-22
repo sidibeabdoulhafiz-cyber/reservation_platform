@@ -161,6 +161,12 @@ Seuls les e-mails passés par Brevo sont retirés du quota Brevo. Le suivi a bes
 - Sans un **Oui** du client, l'avis reste privé et ne peut pas être publié. Un avis modifié par le client redevient « Nouveau ».
 - Avec 1 ou 2 avis publics, ils restent fixes ; à partir de 3, ils défilent.
 
+## Notifications activées par défaut
+- Toutes les alertes sont actives dès la création du compte : billets, paiement, rappels, arrivée du car, annulation, demande d'avis.
+- Le téléphone demande quand même l'accord du client, une seule fois : c'est une règle d'Android et d'Apple, aucun site ne peut la passer. Sa question s'affiche directement quand un client connecté ouvre le site. S'il touche « Bloquer », il doit les réactiver lui-même dans les réglages de son navigateur.
+- iPhone : le client doit d'abord ajouter CotaTrans à son écran d'accueil (une petite fenêtre lui montre comment).
+- La demande d'avis part toute seule, par notification, le lendemain de chaque événement à 10 h. Pour l'arrêter ou ajouter l'e-mail : **Remerciements → Automatique**.
+
 ## Remerciements et demandes d'avis par notification
 Dans **Remerciements**, « Comment l'envoyer » propose :
 - **Notification et e-mail** : le client reçoit les deux.

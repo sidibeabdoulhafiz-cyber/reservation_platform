@@ -17,16 +17,18 @@ final class RemerciementsAuto
         '1|10' => 'Le lendemain à 10 h', '1|18' => 'Le lendemain à 18 h', '2|10' => 'Deux jours après, à 10 h', '3|10' => 'Trois jours après, à 10 h',
     ];
 
+    /** Activé par défaut ; un arrêt choisi par l'administrateur est respecté. */
     public static function actif(): bool
     {
-        return (string) Setting::get('remerciements_auto', '0') === '1';
+        return (string) Setting::get('remerciements_auto', '1') === '1';
     }
 
     public static function canal(): string
     {
-        $c = (string) Setting::get('remerciements_auto_canal', 'deux');
+        // Par défaut : notification seulement, sans utiliser le quota d'e-mails (réservé aux billets).
+        $c = (string) Setting::get('remerciements_auto_canal', 'push');
 
-        return isset(Campagne::CANAUX[$c]) ? $c : 'deux';
+        return isset(Campagne::CANAUX[$c]) ? $c : 'push';
     }
 
     public static function moment(): string
@@ -53,7 +55,12 @@ final class RemerciementsAuto
         if (! self::actif()) {
             return 0;
         }
-        $depuis = Carbon::parse((string) Setting::get('remerciements_auto_depuis', now()->toDateTimeString()));
+        $depuis = (string) Setting::get('remerciements_auto_depuis', '');
+        if ($depuis === '') {
+            // Première fois : on part d'aujourd'hui, les anciens événements ne sont jamais concernés.
+            Setting::set('remerciements_auto_depuis', $depuis = now()->toDateTimeString());
+        }
+        $depuis = Carbon::parse($depuis);
         [$jours, $heure] = array_map('intval', explode('|', self::moment()));
 
         return Evenement::whereIn('statut', ['publie', 'termine'])->where('debut_at', '<=', now())->where('debut_at', '>=', $depuis->copy()->subDays(30))

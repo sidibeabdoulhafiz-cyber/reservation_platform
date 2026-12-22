@@ -1,6 +1,8 @@
 /* Notifications sur l'appareil (clé publique VAPID seulement ; la clé privée reste sur le serveur). */
 (function () {
     'use strict';
+    if (window.ctPushPret) return;   // jamais deux fois sur la même page
+    window.ctPushPret = true;
     var ua = navigator.userAgent || '';
     var iphone = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     var possible = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -13,6 +15,14 @@
         carte.hidden = false;
         carte.querySelector('[data-push-texte]').textContent = texte;
         carte.querySelector('[data-push-bouton]').hidden = !bouton;
+    }
+    // Un téléphone prêté ou partagé : l'abonnement suit le compte connecté.
+    function marque(el) { return el.dataset.cle + ':' + (el.dataset.compte || ''); }
+    function noter(el) { try { sessionStorage.setItem('ct-push', marque(el)); } catch (e) {} }
+    /** Téléphone déjà d'accord : abonnement vérifié une fois par visite, sans rien demander. */
+    function verifier(el) {
+        try { if (sessionStorage.getItem('ct-push') === marque(el)) return Promise.resolve(); } catch (e) {}
+        return abonner(el.dataset.cle).then(function () { noter(el); });
     }
     async function abonner(clePublique) {
         var reg = await navigator.serviceWorker.ready;
@@ -43,10 +53,8 @@
             }
             if (Notification.permission === 'denied') { dire(carte, 'Les notifications sont bloquées. Autorisez-les pour ce site dans les réglages de votre navigateur.', false); return; }
             if (Notification.permission === 'granted') {
-                // Déjà accepté : l'abonnement est vérifié une fois par visite (autre compte, abonnement renouvelé).
-                var fait = false;
-                try { fait = sessionStorage.getItem('ct-push') === carte.dataset.cle; } catch (e) {}
-                if (!fait) abonner(carte.dataset.cle).then(function () { try { sessionStorage.setItem('ct-push', carte.dataset.cle); } catch (e) {} }).catch(function () { carte.hidden = false; });
+                // Avec la fenêtre du site, c'est elle qui vérifie l'abonnement (une seule demande au serveur).
+                if (!document.querySelector('[data-push-invite]')) verifier(carte).catch(function () { carte.hidden = false; });
                 return;
             }
             carte.hidden = false;
@@ -61,10 +69,72 @@
         try {
             if ((await Notification.requestPermission()) !== 'granted') { dire(carte, 'Notifications non autorisées. Vous pouvez les autoriser dans les réglages de votre navigateur.', false); return; }
             await abonner(carte.dataset.cle);
+            noter(carte);
             dire(carte, 'C’est activé sur cet appareil. Vous serez prévenu à chaque étape.', false);
         } catch (err) { dire(carte, 'L’activation n’a pas marché. Vérifiez votre connexion et réessayez.', true); }
         b.disabled = false;
     });
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', preparer); else preparer();
-    document.addEventListener('livewire:navigated', preparer);
+
+    /* ---- Activation sur tout le site ---- */
+    var JOUR = 86400000;
+    // Chrome, Edge, Samsung : la question du téléphone peut s'afficher à l'ouverture. Safari et Firefox attendent un toucher.
+    var chromium = !!window.chrome || 'userAgentData' in navigator;
+    function plusTard(jours) { try { localStorage.setItem('ct-push-attendre', String(Date.now() + jours * JOUR)); } catch (e) {} }
+    function patiente() { try { return Date.now() < Number(localStorage.getItem('ct-push-attendre') || 0); } catch (e) { return false; } }
+    function visible(el) { return !!el && getComputedStyle(el).display !== 'none'; }
+    // Un seul message à la fois : les cookies ou une fenêtre ouverte d'abord.
+    function occupe() { return visible(document.querySelector('.cookie')) || !!document.querySelector('dialog[open]'); }
+    function quandLibre(f, suite) {
+        if (!document.body.contains(f) || patiente()) return;
+        if (occupe()) setTimeout(function () { quandLibre(f, suite); }, 1500); else suite();
+    }
+
+    /** Aucune question de CotaTrans : seulement celle du téléphone, que le navigateur impose à tous les sites. */
+    async function demander(f) {
+        if (Notification.permission !== 'default' || patiente()) return;
+        plusTard(1);   // page quittée pendant la question : pas de nouvel essai avant demain (Chrome bloque les sites trop insistants)
+        try {
+            var reponse = await Notification.requestPermission();
+            if (reponse === 'default') plusTard(3);
+            if (reponse !== 'granted') return;
+            await verifier(f);
+            document.querySelectorAll('[data-push]').forEach(function (c) { c.hidden = true; });
+        } catch (e) {}   // réseau coupé : l'abonnement est refait à la prochaine visite
+    }
+    function inviter() {
+        var f = document.querySelector('[data-push-invite]');
+        if (!f || f.dataset.pret) return;
+        f.dataset.pret = '1';
+        if (possible && Notification.permission === 'granted') {
+            verifier(f).catch(function () { document.querySelectorAll('[data-push]').forEach(function (c) { c.hidden = false; }); });
+            return;
+        }
+        if (f.dataset.discret === '1' || patiente()) return;
+        if (possible) {
+            if (Notification.permission === 'denied') return;   // refusé : le navigateur interdit de redemander
+            if (chromium) { setTimeout(function () { quandLibre(f, function () { demander(f); }); }, 1500); return; }
+            document.addEventListener('click', function toucher(e) {
+                // Un lien ou un envoi de formulaire quitterait la page et fermerait la question.
+                if (occupe() || e.target.closest('a[href], [type=submit], [data-push]')) return;
+                document.removeEventListener('click', toucher);
+                demander(f);
+            });
+            return;
+        }
+        // iPhone : Apple n'autorise les notifications que pour l'application posée sur l'écran d'accueil.
+        if (iphone) setTimeout(function () { quandLibre(f, function () { f.hidden = false; }); }, 1800);
+    }
+
+    document.addEventListener('click', function (e) {
+        var f = e.target.closest('[data-push-invite]');
+        if (!f || !e.target.closest('[data-push-oui], [data-push-non]')) return;
+        plusTard(3);
+        f.hidden = true;
+        var aide = document.getElementById('aide-installer-iphone');
+        if (e.target.closest('[data-push-oui]') && aide && aide.showModal) aide.showModal();
+    });
+
+    function demarrer() { preparer(); inviter(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();
+    document.addEventListener('livewire:navigated', demarrer);
 })();
