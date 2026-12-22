@@ -39,9 +39,14 @@ class Scanner extends Component
         abort_unless(Auth::user()?->peutScanner(), 403);
 
         // S'il n'y a qu'un seul départ contrôlable en ce moment, on le choisit pour l'agent.
-        if ($this->departsControlables->count() === 1) {
-            $this->departId = $this->departsControlables->first()->id;
-        }
+        // Sinon, celui demandé depuis « Mes passagers », ou le seul qui lui est confié.
+        $siens = $this->departsControlables->where('controleur_id', Auth::id());
+        $this->departId = $this->departsControlables->firstWhere('id', request()->integer('depart'))?->id
+            ?? match (true) {
+                $this->departsControlables->count() === 1 => $this->departsControlables->first()->id,
+                $siens->count() === 1 => $siens->first()->id,
+                default => 0,
+            };
     }
 
     /** Départs que l'on peut contrôler maintenant (12 h avant l'aller jusqu'à 24 h après le retour). */

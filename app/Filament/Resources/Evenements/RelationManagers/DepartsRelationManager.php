@@ -20,6 +20,9 @@ class DepartsRelationManager extends RelationManager
 
     protected static ?string $modelLabel = 'départ';
 
+    #[\Livewire\Attributes\On('retours-regles')]
+    public function actualiserRetours(): void {}
+
     public function form(Schema $schema): Schema
     {
         return $schema->components(DepartResource::champs(avecEvenement: false))->columns(3);
@@ -47,6 +50,7 @@ class DepartsRelationManager extends RelationManager
                     }),
             ])
             ->headerActions([
+                \App\Filament\Support\RetourDeparts::action(fn () => $this->getOwnerRecord()),
                 $this->actionCopierJour(),
                 \App\Filament\Support\AjoutDepuisBibliotheque::action(fn () => $this->getOwnerRecord()),
                 \App\Filament\Support\ImportDocument::action($this->getOwnerRecord(), dansOnglet: true),
@@ -58,7 +62,7 @@ class DepartsRelationManager extends RelationManager
                 \App\Actions\Departs\CopierDepartsVersJour::actionLigne(),
                 \App\Filament\Support\SuppressionDeparts::action(),
             ])
-            ->toolbarActions([\App\Filament\Support\SuppressionDeparts::enMasse()]);
+            ->toolbarActions([\App\Filament\Support\RetourDeparts::enMasse(), \App\Filament\Support\SuppressionDeparts::enMasse()]);
     }
 
     /** Événement sur plusieurs jours : recopier en un clic les départs d'un jour sur un autre jour. */

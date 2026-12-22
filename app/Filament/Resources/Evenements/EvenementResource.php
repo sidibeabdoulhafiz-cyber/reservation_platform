@@ -227,6 +227,8 @@ class EvenementResource extends Resource
                     ->color('gray')
                     ->url(fn (Evenement $record) => $record->urlPublique(), shouldOpenInNewTab: true)
                     ->visible(fn (Evenement $record) => $record->statut === 'publie'),
+                Action::make('participants')->label('Participants')->icon('heroicon-o-printer')->color('gray')->tooltip('Imprimer la liste par commune')
+                    ->url(fn (Evenement $record) => route('evenements.participants', $record->id), shouldOpenInNewTab: true),
                 EditAction::make(),
                 \Filament\Actions\ActionGroup::make([
                     Action::make('reservations')->label('Voir les réservations')->icon('heroicon-o-ticket')

@@ -278,7 +278,7 @@ class DepartResource extends Resource
                 \App\Actions\Departs\CopierDepartsVersJour::actionLigne(),
                 \App\Filament\Support\SuppressionDeparts::action(),
             ])
-            ->toolbarActions([\App\Filament\Support\SuppressionDeparts::enMasse()]);
+            ->toolbarActions([\App\Filament\Support\RetourDeparts::enMasse(), \App\Filament\Support\SuppressionDeparts::enMasse()]);
     }
 
     public static function getPages(): array

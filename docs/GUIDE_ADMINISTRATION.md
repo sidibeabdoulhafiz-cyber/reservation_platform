@@ -43,6 +43,9 @@ Voir `DEPLOIEMENT.md`. Après une mise à jour qui ajoute des tables, lancez `ph
 
 ## Exports et listes
 - Réservations et Paiements → **Exporter (Excel)** : exporte ce que vous voyez (filtres et période compris). Chaque export est inscrit au journal d'audit.
+- **Heure de retour** : page d'un événement → bouton « Heure de retour » (tous les cars), ou dans un départ → champ « Retour » (un seul car).
+- **Agent de bord** : choisissez-le dans le départ → « Contrôleur à bord ». Il voit alors ses clients (noms, arrêts, appel) dans son menu « Passagers », dès maintenant.
+- Événements → **Participants** : tous les participants par commune (noms, numéros, arrêts), une page imprimée par commune, ou Excel.
 - Départs → **Liste des passagers** → bouton « Imprimer / enregistrer en PDF ». Aucun prix n'y figure.
 
 ## Changements d'horaire

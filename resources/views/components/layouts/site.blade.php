@@ -115,7 +115,8 @@
                 ['Compte', route('profile.edit'), 'user', request()->routeIs('profile.*'), 0],
             ],
             'controleur' => [
-                ['Contrôle', route('controle.scanner'), 'scan', request()->routeIs('controle.*'), 0],
+                ['Passagers', route('controle.passagers'), 'users', request()->routeIs('controle.passagers'), 0],
+                ['Contrôle', route('controle.scanner'), 'scan', request()->routeIs('controle.scanner'), 0],
                 ['Alertes', route('alertes'), 'bell', request()->routeIs('alertes'), $nbAlertesNav],
                 ['Compte', route('profile.edit'), 'user', request()->routeIs('profile.*'), 0],
             ],
@@ -215,6 +216,7 @@
                             @endif
                             @if ($user->peutScanner())
                                 <a href="{{ route('controle.scanner') }}"><x-ico name="scan" size="18" /> Contrôle des billets</a>
+                                <a href="{{ route('controle.passagers') }}"><x-ico name="users" size="18" /> Mes passagers</a>
                             @endif
                             @if ($user->estAdmin())
                                 <a href="{{ url('/admin') }}"><x-ico name="settings" size="18" /> Administration</a>

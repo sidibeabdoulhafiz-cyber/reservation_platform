@@ -4,6 +4,7 @@
             <p class="kicker" style="margin:0 0 4px">Agent de bord</p>
             <h1>Contrôle des billets</h1>
         </div>
+        <a class="btn btn-ghost" href="{{ route('controle.passagers', (int) $departId ? ['depart' => $departId] : []) }}"><x-ico name="users" size="18" /> Mes passagers</a>
     </header>
 
     <div class="sens" role="radiogroup" aria-label="Sens du contrôle">
