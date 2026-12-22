@@ -5,7 +5,14 @@
 @endphp
 <x-layouts.site title="Donner mon avis" :noindex="true" description="Votre avis sur votre voyage avec CotaTrans.">
     <div class="narrow avis-page">
-        @if ($fini)
+        @if ($essai)<p class="avis-info" role="status"><b>Essai</b> : vous voyez ce que voit le client. Cet avis ne sera ni enregistré ni compté.</p>@endif
+        @if ($refus)
+            <section class="panel avis-merci">
+                <h1>{{ $evenement->titre }}</h1>
+                <p role="alert">{{ $refus }}</p>
+                <a class="btn" href="{{ route('home') }}">Aller à l’accueil</a>
+            </section>
+        @elseif ($fini)
             <section class="panel avis-merci">
                 <p class="avis-etoiles-fixes" role="img" aria-label="{{ $avis?->note }} étoiles sur 5">@for ($i = 1; $i <= 5; $i++)<x-etoile :pleine="$i <= $avis?->note" size="34" />@endfor</p>
                 <h1>{{ $nouveau ? 'Merci pour votre avis, '.\Illuminate\Support\Str::before($client->name, ' ').' !' : 'Vous avez déjà donné votre avis' }}</h1>
@@ -66,7 +73,7 @@
                 <p class="kicker" style="margin:0 0 4px">{{ $evenement->titre }}</p>
                 <h1>Comment s’est passé votre voyage ?</h1>
             </header>
-            @if (session('avis_refus'))<p class="panel" role="alert">{{ session('avis_refus') }}</p>@endif
+            @if ($errors->any())<p class="avis-info" role="alert"><b>Votre avis n’est pas encore envoyé.</b> {{ $errors->first() }}</p>@endif
 
             <form method="POST" action="{{ $lien }}" enctype="multipart/form-data" class="panel" x-data="{ note: {{ $choisie }}, vue: 0, guide: {{ $choisie ? 'false' : 'true' }}, arrive: {{ $choisie ? 'true' : 'false' }}, reste: 0, photo: null, envoi: false, mots: @js($mots) }" x-on:submit="envoi = true">
                 @csrf
@@ -124,6 +131,7 @@
         .avis-photo small { color: var(--muted); }
         .avis-rond { flex: none; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--brand) center / cover; color: #fff; font-weight: 800; border: 2px solid var(--accent); }
         .avis-page form .btn { width: 100%; justify-content: center; }
+        .avis-info { margin: 0 0 16px; padding: 12px 16px; background: var(--accent-soft); color: var(--brand); border: 1.5px solid var(--accent); border-radius: 14px; }
         .avis-merci { text-align: center; }
         .avis-etoiles-fixes { margin: 0 0 10px; }
         .avis-page .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

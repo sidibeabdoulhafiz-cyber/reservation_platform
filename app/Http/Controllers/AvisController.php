@@ -19,12 +19,21 @@ class AvisController extends Controller
         $this->verifier($request);
         $avis = Avis::where('user_id', $user->id)->where('evenement_id', $evenement->id)->first();
         $note = (int) $request->query('note');
+        $refus = $this->refus($user, $evenement);
+        $essai = $refus && $this->estEssai($user);
+        // Essai envoyé par un administrateur : son avis n'est qu'affiché, jamais enregistré.
+        if ($essai && ($saisi = $request->session()->get('avis_essai'))) {
+            $avis = (new Avis($saisi))->setRelation('user', $user);
+        }
+        $fini = $avis && ! $request->boolean('modifier') && ! $request->session()->has('errors') && ! $request->session()->has('avis_refus');
 
         return response()->view('pages.avis', [
             'client' => $user, 'evenement' => $evenement, 'avis' => $avis,
             'note' => $note >= 1 && $note <= 5 ? $note : ($avis?->note ?? 0),
             // Déjà donné : on remercie, sans redemander (sauf s'il choisit de le modifier, ou après une erreur de saisie).
-            'fini' => $avis && ! $request->boolean('modifier') && ! $request->session()->has('errors') && ! $request->session()->has('avis_refus'),
+            'fini' => $fini,
+            // Pas de formulaire si l'avis serait refusé à l'envoi : on le dit tout de suite.
+            'refus' => $fini || $essai ? null : $refus, 'essai' => $essai,
             'lien' => Avis::lien($user, $evenement),
         ])->withHeaders(['Referrer-Policy' => 'same-origin', 'Cache-Control' => 'private, no-store']);
     }
@@ -34,10 +43,9 @@ class AvisController extends Controller
         $this->verifier($request);
         $lien = Avis::lien($user, $evenement);
 
-        if (! $user->actif || ! $evenement->estTermine() || ! Avis::aVoyage($user, $evenement)) {
-            return redirect()->to($lien)->with('avis_refus', $evenement->estTermine()
-                ? 'Cet avis n’a pas été enregistré : seuls les clients qui ont voyagé avec nous pour cet événement peuvent en donner un.'
-                : 'Vous pourrez donner votre avis après l’événement.');
+        $refus = $this->refus($user, $evenement);
+        if ($refus && ! $this->estEssai($user)) {
+            return redirect()->to($lien)->with('avis_refus', $refus);
         }
 
         // Une erreur de saisie doit ramener au formulaire, avec ce qui a déjà été écrit.
@@ -52,6 +60,10 @@ class AvisController extends Controller
         ]);
         if ($data->fails()) {
             return redirect()->to($lien)->withErrors($data)->withInput($request->except('photo'));
+        }
+
+        if ($refus) {
+            return redirect()->to($lien)->with('avis_ok', true)->with('avis_essai', ['note' => (int) $request->input('note'), 'texte' => trim(strip_tags((string) $request->input('texte'))) ?: null]);
         }
 
         $avis = Avis::firstOrNew(['user_id' => $user->id, 'evenement_id' => $evenement->id]);
@@ -73,11 +85,30 @@ class AvisController extends Controller
     public function accord(Request $request, User $user, Evenement $evenement): RedirectResponse|Response
     {
         $this->verifier($request);
+        if ($this->refus($user, $evenement) && $this->estEssai($user)) {
+            return $request->expectsJson() ? response()->noContent() : redirect()->route('home');
+        }
         $avis = Avis::where('user_id', $user->id)->where('evenement_id', $evenement->id)->firstOrFail();
         $oui = $request->boolean('accord');
         $avis->update(['accord_public' => $oui, ...($oui ? [] : ['publie_at' => null])]);
 
         return $request->expectsJson() ? response()->noContent() : redirect()->route('home');
+    }
+
+    /** Pourquoi cette personne ne peut pas donner d'avis sur cet événement, ou null si elle le peut. */
+    private function refus(User $user, Evenement $evenement): ?string
+    {
+        return match (true) {
+            ! $evenement->estTermine() => 'Vous pourrez donner votre avis après l’événement.',
+            ! $user->actif || ! Avis::aVoyage($user, $evenement) => 'Seuls les clients qui ont voyagé avec nous pour cet événement peuvent donner un avis.',
+            default => null,
+        };
+    }
+
+    /** Lien reçu par « M'envoyer un essai » : l'administrateur parcourt toutes les étapes, sans compter dans les avis. */
+    private function estEssai(User $user): bool
+    {
+        return $user->actif && $user->role === 'admin';
     }
 
     private function verifier(Request $request): void

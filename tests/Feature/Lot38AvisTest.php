@@ -88,7 +88,31 @@ it('refuse un lien modifié et une personne qui n’a pas voyagé', function () 
     $this->get(str_replace('/avis/'.$u->id.'/', '/avis/'.$autre->id.'/', Avis::lien($u, $e)))->assertForbidden();
     $this->post('/avis/'.$u->id.'/'.$e->id, ['note' => 5])->assertForbidden();
     $this->post(Avis::lien($autre, $e), ['note' => 5])->assertSessionHas('avis_refus');
+    // Dit tout de suite, sans formulaire à remplir pour rien.
+    $this->get(Avis::lien($autre, $e))->assertOk()->assertSee('Seuls les clients qui ont voyagé')->assertDontSee('Envoyer mon avis');
     expect(Avis::count())->toBe(0);
+});
+
+it('laisse l’administrateur essayer tout le parcours sans compter son avis', function () {
+    [$u, $e] = voyage38();
+    $admin = User::factory()->create(['name' => 'Aya Essai', 'role' => 'admin', 'actif' => true]);
+    foreach (['termine', 'publie'] as $statut) {
+        $e->update(['statut' => $statut, 'debut_at' => $statut === 'publie' ? now()->addDay() : now()->subDays(3)]);
+        $lien = Avis::lien($admin, $e);
+        $this->get($lien)->assertOk()->assertSee('ne sera ni enregistré ni compté')->assertSee('Envoyer mon avis');
+        $this->followingRedirects()->post($lien, ['note' => 4, 'texte' => 'Mon essai'])->assertSee('Merci pour votre avis, Aya')->assertSee('Afficher votre avis sur notre site')->assertSee('Mon essai');
+        $this->postJson(Avis::lien($admin, $e, 'avis.accord'), ['accord' => 1])->assertNoContent();
+        $this->flushSession();
+    }
+    expect(Avis::count())->toBe(0);
+    // Un client, lui, attend la fin de l'événement.
+    $this->get(Avis::lien($u, $e))->assertOk()->assertSee('après l’événement')->assertDontSee('Envoyer mon avis');
+
+    // Un administrateur qui a vraiment voyagé donne un vrai avis.
+    $e->update(['statut' => 'termine', 'debut_at' => now()->subDays(3)]);
+    $u->update(['role' => 'admin']);
+    $this->post(Avis::lien($u, $e), ['note' => 5])->assertSessionMissing('avis_essai');
+    expect(Avis::count())->toBe(1);
 });
 
 it('n’affiche sur l’accueil que les avis choisis par l’administrateur', function () {
