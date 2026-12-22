@@ -237,6 +237,37 @@ class Evenement extends Model
         return $this->joursListe()->count() > 1;
     }
 
+    /** Jour de l'événement choisi par le client : celui que dessert son car, ou celui de son billet d'entrée. Null pour un pass de plusieurs jours. */
+    public static function jourChoisi(?Depart $depart, ?TypeBillet $type = null): ?\Illuminate\Support\Carbon
+    {
+        if ($depart) {
+            return $depart->evenement
+                ? \Illuminate\Support\Carbon::parse(\App\Actions\Departs\CopierDepartsVersJour::jourDuDepart($depart->evenement, $depart))
+                : $depart->depart_at->copy()->startOfDay();
+        }
+        $jours = $type?->joursValides();
+
+        return $jours?->count() === 1 ? $jours->first()->copy() : null;
+    }
+
+    /** Date à écrire sur un billet : « vendredi 25 décembre à 18h00 » ; sur plusieurs jours, le jour choisi, ou « Pass 2 jours : 25 déc., 26 déc. ». */
+    public static function dateChoisie(?Depart $depart, ?TypeBillet $type = null, string $format = 'l j F'): ?string
+    {
+        $evt = $depart?->evenement ?? $type?->evenement;
+        if (! $evt) {
+            return null;
+        }
+        if (! $evt->surPlusieursJours()) {
+            return $evt->debut_at?->locale('fr')->translatedFormat($format.' à H\hi');
+        }
+        if ($jour = self::jourChoisi($depart, $type)) {
+            return $jour->locale('fr')->translatedFormat($format);
+        }
+        $jours = $evt->joursListe();
+
+        return 'Pass '.$jours->count().' jours : '.$jours->map(fn ($j) => $j->locale('fr')->translatedFormat('j M'))->implode(', ');
+    }
+
     /** « jeu. 25 déc. » */
     public static function libelleJour(\DateTimeInterface|string $jour): string
     {

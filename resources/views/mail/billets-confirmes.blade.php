@@ -4,7 +4,8 @@
 Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, {{ $r->aEncaisser() ? 'vos places sont gardées et vous payez à la montée.' : 'votre paiement est validé.' }} Voici {{ $billets->count() > 1 ? 'vos '.$billets->count().' billets' : 'votre billet' }} pour **{{ $evt?->titre }}**.
 
 <x-mail::panel>
-**Événement :** {{ $evt?->titre }} · {{ $evt?->debut_at?->locale('fr')->translatedFormat('l j F à H\hi') }}<br>
+**Événement :** {{ $evt?->titre }}<br>
+**Date :** {{ $r->dateVoyage() }}<br>
 **Lieu :** {{ $evt?->lieu }}, {{ $evt?->ville }}<br>
 @if ($r->depart)
 **Départ du car :** {{ $r->depart->nom }} · {{ $r->depart->depart_at->locale('fr')->translatedFormat('l j F à H\hi') }}<br>

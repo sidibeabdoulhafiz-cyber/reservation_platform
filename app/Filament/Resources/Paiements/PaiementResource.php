@@ -58,10 +58,12 @@ class PaiementResource extends Resource
         return $table
             ->poll('15s')
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['reservation.user', 'reservation.zone', 'reservation.typeBillet', 'reservation.depart.evenement']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['reservation.user', 'reservation.zone', 'reservation.typeBillet.evenement', 'reservation.depart.evenement', 'reservation.reservationVip', 'reservation.voyageGroupe']))
             ->columns([
                 TextColumn::make('reservation.ref')->label('Réservation')->searchable()->copyable(),
                 TextColumn::make('reservation.user.name')->label('Client')->searchable(),
+                TextColumn::make('evenement')->label('Événement')->state(fn (Paiement $record) => $record->reservation?->evenement()?->titre)
+                    ->description(fn (Paiement $record) => ucfirst((string) $record->reservation?->dateVoyage('D j M')) ?: null)->placeholder('—'),
                 TextColumn::make('montant_declare')
                     ->label('Déclaré')
                     ->formatStateUsing(fn ($state) => number_format((int) $state, 0, ',', ' ').' FCFA'),

@@ -119,6 +119,22 @@ class Reservation extends Model
         return $this->depart?->evenement ?? $this->typeBillet?->evenement ?? $this->reservationVip?->evenement;
     }
 
+    /** Date choisie par le client (voir Evenement::dateChoisie). Transport privé ou de groupe : la date du trajet. */
+    public function dateVoyage(string $format = 'l j F'): ?string
+    {
+        $dossier = $this->reservationVip?->depart_at ?? $this->voyageGroupe?->aller_at;
+
+        return $dossier ? $dossier->locale('fr')->translatedFormat($format.' à H\hi') : Evenement::dateChoisie($this->depart, $this->typeBillet, $format);
+    }
+
+    /** Titre de l'événement, avec le jour choisi quand il y en a plusieurs : « Festival, samedi 26 décembre ». */
+    public function titreAvecDate(): string
+    {
+        $evt = $this->evenement();
+
+        return (string) $evt?->titre.($evt?->surPlusieursJours() && ($d = $this->dateVoyage()) ? ', '.$d : '');
+    }
+
     /** Pour un paiement de transport privé : la réservation VIP payée. */
     public function reservationVip(): BelongsTo
     {

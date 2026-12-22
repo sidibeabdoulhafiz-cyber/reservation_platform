@@ -59,7 +59,7 @@ class AvisResource extends Resource
             ->defaultSort('updated_at', 'desc')
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'evenement']))
             ->emptyStateHeading('Aucun avis pour le moment')
-            ->emptyStateDescription('Les clients reçoivent le lien dans l’e-mail de remerciement.')
+            ->emptyStateDescription('Les clients reçoivent le lien dans le remerciement qui suit l’événement.')
             ->columns([
                 ImageColumn::make('photo')->label('')->circular()->imageSize(40)->state(fn (Avis $record) => $record->photoUrl())->placeholder(fn (Avis $record) => $record->initiales()),
                 TextColumn::make('user.name')->label('Client')->searchable()
@@ -73,7 +73,7 @@ class AvisResource extends Resource
                     ->description(fn (Avis $record) => match ($record->accord_public) {
                         true => null, false => 'Le client refuse la publication', default => 'Le client n’a pas répondu pour la publication',
                     }),
-                TextColumn::make('updated_at')->label('Reçu le')->dateTime('d/m/Y')->sortable()->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('updated_at')->label('Reçu le')->dateTime('d/m/Y')->sortable()->toggleable(),
             ])
             ->filters([
                 SelectFilter::make('etat')->label('État')->options(['nouveau' => 'Nouveaux', 'public' => 'Publics', 'prive' => 'Privés'])
@@ -106,6 +106,11 @@ class AvisResource extends Resource
                 BulkAction::make('garderPlusieurs')->label('Garder privés')->icon('heroicon-o-eye-slash')->color('gray')->deselectRecordsAfterCompletion()
                     ->action(fn (Collection $records) => $records->each->decider(false)),
             ]);
+    }
+
+    public static function getWidgets(): array
+    {
+        return [Widgets\BilanAvis::class];
     }
 
     public static function getPages(): array

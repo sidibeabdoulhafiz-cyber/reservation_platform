@@ -23,6 +23,8 @@ class AvisController extends Controller
         return response()->view('pages.avis', [
             'client' => $user, 'evenement' => $evenement, 'avis' => $avis,
             'note' => $note >= 1 && $note <= 5 ? $note : ($avis?->note ?? 0),
+            // Déjà donné : on remercie, sans redemander (sauf s'il choisit de le modifier, ou après une erreur de saisie).
+            'fini' => $avis && ! $request->boolean('modifier') && ! $request->session()->has('errors') && ! $request->session()->has('avis_refus'),
             'lien' => Avis::lien($user, $evenement),
         ])->withHeaders(['Referrer-Policy' => 'same-origin', 'Cache-Control' => 'private, no-store']);
     }
@@ -75,11 +77,11 @@ class AvisController extends Controller
         $oui = $request->boolean('accord');
         $avis->update(['accord_public' => $oui, ...($oui ? [] : ['publie_at' => null])]);
 
-        return $request->expectsJson() ? response()->noContent() : redirect()->to(Avis::lien($user, $evenement))->with('avis_ok', true);
+        return $request->expectsJson() ? response()->noContent() : redirect()->route('home');
     }
 
     private function verifier(Request $request): void
     {
-        abort_unless($request->hasValidSignatureWhileIgnoring(['note', 'fbclid', 'utm_source', 'utm_medium', 'utm_campaign', '_se'], false), 403, 'Ce lien d’avis n’est pas valide.');
+        abort_unless($request->hasValidSignatureWhileIgnoring(['note', 'modifier', 'fbclid', 'utm_source', 'utm_medium', 'utm_campaign', '_se'], false), 403, 'Ce lien d’avis n’est pas valide.');
     }
 }

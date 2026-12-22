@@ -28,7 +28,7 @@ final class Notifier
 
     public static function reservationCreee(Reservation $reservation): void
     {
-        Alertes::envoyer($reservation->user, 'Places réservées', 'Il reste à payer '.number_format((int) $reservation->montant, 0, ',', ' ').' FCFA pour recevoir vos billets'
+        Alertes::envoyer($reservation->user, 'Places réservées', ($reservation->evenement()?->surPlusieursJours() ? $reservation->titreAvecDate().'. ' : '').'Il reste à payer '.number_format((int) $reservation->montant, 0, ',', ' ').' FCFA pour recevoir vos billets'
             .($reservation->expire_at ? ', avant '.$reservation->expire_at->format('H\hi') : '').'.', route('reservations.show', $reservation), ['tag' => 'resa-'.$reservation->id]);
         if (! self::actif('mail_reservation_creee')) {
             return;
@@ -131,7 +131,7 @@ final class Notifier
     {
         $d = $r->depart;
         if (! $d) {
-            return '.';
+            return $r->evenement()?->surPlusieursJours() ? ' : '.$r->titreAvecDate().'.' : '.';
         }
         $arret = $d->tarifs->firstWhere('zone_id', $r->zone_id);
 

@@ -37,6 +37,7 @@ it('met des étoiles cliquables et un lien d’avis dans l’e-mail', function (
     expect($html)->toContain('/avis/'.$u->id.'/'.$e->id)->toContain('note=5')->toContain('Donner mon avis')->not->toContain('&lt;p')->not->toContain('##');
     preg_match('/href="([^"]*note=4)"/', $html, $m);
     $this->get(html_entity_decode($m[1]))->assertOk()->assertSee('Comment s’est passé votre voyage')->assertSee('note: 4', false);
+    $this->get(html_entity_decode($m[1]))->assertSee('avis-etoiles arrive', false)->assertSee('avis-teinte', false);   // animées aussi depuis l'e-mail, et en « animations réduites »
 });
 
 it('enregistre une note, un avis et une photo, une seule fois par événement', function () {
@@ -75,6 +76,9 @@ it('demande l’accord après l’envoi, avec Oui ou Non', function () {
     expect($a->fresh()->accord_public)->toBeTrue()->and(Avis::publics()->count())->toBe(1);
     $this->withoutExceptionHandling()->followingRedirects()->post($accord, ['accord' => 0])->assertOk()->assertDontSee('Oui, l’afficher');
     expect($a->fresh()->accord_public)->toBeFalse()->and(Avis::publics()->count())->toBe(0);
+    // Lien rouvert plus tard : on ne redemande pas un avis, sauf si le client veut le modifier.
+    $this->get($lien)->assertOk()->assertSee('Vous avez déjà donné votre avis')->assertDontSee('Envoyer mon avis');
+    $this->get($lien.'&modifier=1')->assertOk()->assertSee('Envoyer mon avis');
     $this->withExceptionHandling()->post('/avis/'.$u->id.'/'.$e->id.'/accord', ['accord' => 1])->assertForbidden();
 });
 

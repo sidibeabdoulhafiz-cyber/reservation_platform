@@ -381,7 +381,7 @@
                             </li>
                         </ol>
                     @elseif (! $transport)
-                        <p class="hint" style="margin:0 0 8px">{{ $this->typeBillet?->nom }} · {{ $evt->debut_at->locale('fr')->translatedFormat('D j M · H\hi') }}</p>
+                        <p class="hint" style="margin:0 0 8px">{{ $this->typeBillet?->nom }} · {{ \App\Models\Evenement::dateChoisie(null, $this->typeBillet) }}</p>
                     @endif
 
                     <div class="recap-lines">

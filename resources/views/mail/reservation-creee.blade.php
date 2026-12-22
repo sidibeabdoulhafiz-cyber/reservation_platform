@@ -6,6 +6,9 @@ Votre réservation pour **{{ $evt?->titre }}** est enregistrée. Vos places sont
 
 <x-mail::panel>
 **Réservation :** {{ $r->ref }}<br>
+@if ($r->dateVoyage())
+**Date :** {{ $r->dateVoyage() }}<br>
+@endif
 @if ($r->zone)
 **Montée :** {{ $r->zone->nom }}{{ $arret?->heure() ? ' · vers '.$arret->heure() : '' }}<br>
 @endif

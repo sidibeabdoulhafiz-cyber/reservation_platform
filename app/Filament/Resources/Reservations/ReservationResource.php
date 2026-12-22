@@ -2,19 +2,24 @@
 
 namespace App\Filament\Resources\Reservations;
 
+use App\Actions\Departs\CopierDepartsVersJour;
 use App\Actions\Reservations\CancelReservation;
 use App\Enums\ReservationStatus;
 use App\Filament\Resources\Reservations\Pages\ManageReservations;
+use App\Models\Evenement;
 use App\Models\Reservation;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use App\Filament\Support\Dates;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 class ReservationResource extends Resource
@@ -42,7 +47,7 @@ class ReservationResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'depart.evenement', 'typeBillet', 'billets', 'paiements.verificateur', 'reservationVip.evenement', 'voyageGroupe']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'depart.evenement', 'typeBillet.evenement', 'billets', 'paiements.verificateur', 'reservationVip.evenement', 'voyageGroupe']))
             ->columns([
                 TextColumn::make('ref')->label('Référence')->searchable()->copyable(),
                 TextColumn::make('user.name')->label('Client')->searchable(),
@@ -51,6 +56,10 @@ class ReservationResource extends Resource
                     ->state(fn (Reservation $record) => $record->evenement()?->titre)
                     ->description(fn (Reservation $record) => $record->reservationVip ? 'Transport privé '.$record->reservationVip->ref.' · '.$record->nature_paiement
                         : ($record->voyageGroupe ? 'Voyage de groupe '.$record->voyageGroupe->ref.' · '.$record->nature_paiement : $record->zone?->nom)),
+                TextColumn::make('date_choisie')->label('Date choisie')->weight('bold')
+                    ->state(fn (Reservation $record) => ucfirst((string) $record->dateVoyage('D j M')) ?: null)
+                    ->description(fn (Reservation $record) => $record->depart ? 'Car : '.$record->depart->depart_at->locale('fr')->translatedFormat('D j M · H\hi') : null)
+                    ->placeholder('—'),
                 TextColumn::make('quantite')->label('Passagers')
                     ->description(fn (Reservation $record) => Str::limit(implode(', ', $record->nomsPassagers()), 60))
                     ->tooltip(fn (Reservation $record) => implode("\n", $record->nomsPassagers())),
@@ -92,6 +101,7 @@ class ReservationResource extends Resource
                         ->whereHas('depart', fn ($d) => $d->where('evenement_id', $id))
                         ->orWhereHas('typeBillet', fn ($t) => $t->where('evenement_id', $id))
                         ->orWhereHas('reservationVip', fn ($v) => $v->where('evenement_id', $id))))),
+                self::filtreDate(),
                 SelectFilter::make('promotion_id')->label('Promotion')->relationship('promotion', 'nom'),
                 SelectFilter::make('type')->label('Type')->options(\App\Enums\ReservationType::class),
                 SelectFilter::make('vip')->label('Transport privé')->searchable()
@@ -126,6 +136,30 @@ class ReservationResource extends Resource
                         Notification::make()->title('Réservation annulée')->success()->send();
                     }),
             ]);
+    }
+
+    /** Réservations pour un jour précis de l'événement (car, billet de ce jour, ou pass valable ce jour-là). */
+    private static function filtreDate(): Filter
+    {
+        return Filter::make('date_choisie')
+            ->schema([DatePicker::make('jour')->label('Date choisie')->native(false)->displayFormat('D d/m/Y')->closeOnDateSelection()])
+            ->query(function (Builder $query, array $data): Builder {
+                if (blank($data['jour'] ?? null)) {
+                    return $query;
+                }
+                $jour = Carbon::parse($data['jour'])->startOfDay();
+                $cle = $jour->toDateString();
+                // Seuls les événements qui ont ce jour : le jour d'un car dépend des jours de son événement.
+                $evenements = Evenement::with(['departs', 'typesBillets'])->where('debut_at', '<', $jour->copy()->addDay())->get()
+                    ->filter(fn (Evenement $e) => $e->joursListe()->contains(fn ($j) => $j->toDateString() === $cle));
+                $departs = $evenements->flatMap(fn (Evenement $e) => $e->departs->filter(fn ($d) => CopierDepartsVersJour::jourDuDepart($e, $d) === $cle)->modelKeys());
+                $types = $evenements->flatMap(fn (Evenement $e) => $e->typesBillets->filter(fn ($t) => ! $t->jour || $t->jour->toDateString() === $cle)->modelKeys());
+
+                return $query->where(fn (Builder $q) => $q->whereIn('depart_id', $departs)->orWhereIn('type_billet_id', $types)
+                    ->orWhereHas('reservationVip', fn ($v) => $v->whereDate('depart_at', $cle))
+                    ->orWhereHas('voyageGroupe', fn ($g) => $g->whereDate('aller_at', $cle)));
+            })
+            ->indicateUsing(fn (array $data) => filled($data['jour'] ?? null) ? 'Date choisie : '.Carbon::parse($data['jour'])->format('d/m/Y') : null);
     }
 
     public static function getPages(): array

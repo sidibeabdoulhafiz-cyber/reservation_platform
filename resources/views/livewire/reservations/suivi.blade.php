@@ -76,7 +76,10 @@
                 @if ($estVip)
                     <div class="hint" style="margin:2px 0 0">{{ $r->resumeDossier() }}</div>
                 @elseif ($r->type !== \App\Enums\ReservationType::Transport)
-                    <div class="hint" style="margin:2px 0 0">{{ $r->typeBillet?->nom }}@if ($r->typeBillet?->libelleValidite()) · {{ $r->typeBillet->libelleValidite() }}@endif</div>
+                    <div class="hint" style="margin:2px 0 0">{{ $r->typeBillet?->nom }}</div>
+                @endif
+                @if (! $estVip && $evt?->surPlusieursJours())
+                    <div class="date-choisie"><x-ico name="calendar" size="16" /> {{ ucfirst((string) $r->dateVoyage()) }}</div>
                 @endif
             </div>
             <span class="badge {{ $r->statut->value }}">{{ $r->statut->getLabel() }}</span>

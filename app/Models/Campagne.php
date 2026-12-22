@@ -40,6 +40,12 @@ class Campagne extends Model
         return $this->hasMany(CampagneEnvoi::class);
     }
 
+    /** Avis donnés pour l'événement remercié. */
+    public function avis(): HasMany
+    {
+        return $this->hasMany(Avis::class, 'evenement_id', 'evenement_id');
+    }
+
     /** Clients visés par CE remerciement, avec les choix faits dans le formulaire. */
     public function aRemercier(): Builder
     {

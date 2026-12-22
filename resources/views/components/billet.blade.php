@@ -12,7 +12,7 @@
         <div class="top">
             <div class="tag">{{ $billet->depart ? 'CotaTrans · Aller-retour' : 'CotaTrans · Entrée' }}</div>
             <div class="zone">{{ $evt?->titre ?? 'Billet' }}</div>
-            <div class="who">{{ $evt?->debut_at?->locale('fr')->translatedFormat('l j F · H\hi') }} · {{ $evt?->lieu }}</div>
+            <div class="who"><b class="quand">{{ $evt?->surPlusieursJours() ? ucfirst((string) $billet->dateVoyage()) : $evt?->debut_at?->locale('fr')->translatedFormat('l j F · H\hi') }}</b> · {{ $evt?->lieu }}</div>
         </div>
         <div class="perf"></div>
         <div class="bot billet-body">
@@ -26,6 +26,9 @@
             <dl class="infos">
                 @if ($reservation?->aEncaisser())
                     <div class="a-payer"><dt>À payer à la montée</dt><dd>{{ number_format((int) $reservation->montant, 0, ',', ' ') }} FCFA{{ $reservation->quantite > 1 ? ' pour les '.$reservation->quantite.' places' : '' }}</dd></div>
+                @endif
+                @if ($evt?->surPlusieursJours())
+                    <div class="votre-jour"><dt>Date choisie</dt><dd>{{ ucfirst((string) $billet->dateVoyage()) }}</dd></div>
                 @endif
                 <div><dt>Passager</dt><dd>{{ $billet->nom_passager ?: 'Passager' }}</dd></div>
                 @if ($billet->depart)
@@ -49,7 +52,7 @@
                 @endif
                 @if ($billet->typeBillet)
                     <div><dt>Catégorie</dt><dd>{{ $billet->typeBillet->nom }}</dd></div>
-                    @if ($billet->typeBillet->libelleValidite())<div><dt>Valable</dt><dd><b>{{ ucfirst($billet->typeBillet->libelleValidite()) }}</b></dd></div>@endif
+                    @if ($billet->typeBillet->libelleValidite() && ! $evt?->surPlusieursJours())<div><dt>Valable</dt><dd><b>{{ ucfirst($billet->typeBillet->libelleValidite()) }}</b></dd></div>@endif
                 @endif
             </dl>
         </div>

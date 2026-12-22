@@ -191,7 +191,7 @@ class RemerciementResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('Aucun remerciement')
             ->emptyStateDescription('Choisissez un événement terminé pour remercier ses clients, ou un événement à venir pour programmer l’envoi.')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with('evenement')->withCount(['envois', 'envois as partis_count' => fn ($q) => $q->whereNotNull('envoye_at')]))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with('evenement')->withCount(['envois', 'envois as partis_count' => fn ($q) => $q->whereNotNull('envoye_at')])->withCount('avis')->withAvg('avis', 'note'))
             ->columns([
                 TextColumn::make('evenement.titre')->label('Événement')->searchable()->wrap()
                     ->description(fn (Campagne $record) => $record->evenement?->debut_at?->locale('fr')->translatedFormat('j F Y')),
@@ -200,6 +200,8 @@ class RemerciementResource extends Resource
                     ->description(fn (Campagne $record) => (Campagne::CANAUX[$record->canal] ?? '').($record->automatique ? ' · automatique' : '')),
                 TextColumn::make('progression')->label('Partis')
                     ->state(fn (Campagne $record) => $record->preparee_at ? $record->partis_count.' sur '.$record->envois_count : '—'),
+                TextColumn::make('avis_recus')->label('Avis reçus')
+                    ->state(fn (Campagne $record) => $record->avis_count ? $record->avis_count.' · '.number_format((float) $record->avis_avg_note, 1, ',', ' ').' ★' : null)->placeholder('—'),
                 TextColumn::make('programmee_at')->label('Programmé pour')->dateTime('d/m/Y H:i')->placeholder('—')->sortable(),
                 TextColumn::make('created_at')->label('Créé le')->dateTime('d/m/Y H:i')->sortable()->toggleable(isToggledHiddenByDefault: true),
             ])

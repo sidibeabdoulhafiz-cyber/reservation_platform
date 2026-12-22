@@ -167,6 +167,15 @@ Seuls les e-mails passés par Brevo sont retirés du quota Brevo. Le suivi a bes
 - iPhone : le client doit d'abord ajouter CotaTrans à son écran d'accueil (une petite fenêtre lui montre comment).
 - La demande d'avis part toute seule, par notification, le lendemain de chaque événement à 10 h. Pour l'arrêter ou ajouter l'e-mail : **Remerciements → Automatique**.
 
+## Événement sur plusieurs jours : la date choisie
+- La date choisie par le client est écrite sur son billet, son PDF, ses e-mails et sa page de réservation. Un pass affiche tous ses jours.
+- **Réservations** : colonne « Date choisie » et filtre « Date choisie » (toutes les personnes d'un jour précis). La date est aussi dans l'export Excel et dans **Paiements à vérifier**.
+- Les réservations déjà faites affichent aussi leur bonne date.
+
+## Compte des avis
+- **Avis des clients** : en haut, le nombre d'avis, la note moyenne, les nouveaux à lire et ceux qui sont publics. Un client compte pour un seul avis par événement : s'il le modifie, le total ne change pas.
+- Le tableau de bord montre les nouveaux avis, et **Remerciements** le nombre d'avis reçus par événement.
+
 ## Remerciements et demandes d'avis par notification
 Dans **Remerciements**, « Comment l'envoyer » propose :
 - **Notification et e-mail** : le client reçoit les deux.

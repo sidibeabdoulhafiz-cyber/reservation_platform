@@ -49,7 +49,7 @@ final class ListeRemboursements
             'places' => (int) $r->quantite,
             'montant' => (int) $r->montant,
             'groupe' => $r->depart ? $r->depart->nom.' · '.$r->depart->evenement?->titre.' · '.$r->depart->depart_at->format('d/m/Y')
-                : ($r->estPaiementDeDossier() ? $r->libelleOffre() : ($r->evenement()?->titre ?? 'Autre')),
+                : ($r->estPaiementDeDossier() ? $r->libelleOffre() : ($r->titreAvecDate() ?: 'Autre')),
             'paiement' => $moyen,
         ];
     }

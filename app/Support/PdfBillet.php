@@ -57,8 +57,10 @@ final class PdfBillet
             $this->texte(24, $y, $l, 19, 'B', self::BLANC);
             $y += 21;
         }
-        $quand = $evt?->debut_at?->locale('fr')->translatedFormat('l j F Y à H\hi');
-        $this->texte(24, 125, $this->couper(implode('  ·  ', array_filter([$quand ? ucfirst($quand) : null, $evt?->lieu])), 10.5, 'N', self::L - 48), 10.5, 'N', '0.85 0.90 0.95');
+        // Plusieurs jours : la date choisie par le client, bien visible, jamais seulement le premier jour.
+        $plusieurs = (bool) $evt?->surPlusieursJours();
+        $quand = $b->dateVoyage('l j F Y');
+        $this->texte(24, 125, $this->couper(implode('  ·  ', array_filter([$quand ? ucfirst($quand) : null, $evt?->lieu])), $plusieurs ? 12 : 10.5, $plusieurs ? 'B' : 'N', self::L - 48), $plusieurs ? 12 : 10.5, $plusieurs ? 'B' : 'N', $plusieurs ? self::BLANC : '0.85 0.90 0.95');
         $this->rect(0, 138, self::L, 4, self::ORANGE);
 
         // Nom du passager : l'information à vérifier avec le QR code.
@@ -86,7 +88,7 @@ final class PdfBillet
             ['Réservation', (string) $r?->ref],
         ] : [
             ['Catégorie', (string) $b->typeBillet?->nom],
-            ['Valable', ucfirst((string) ($b->typeBillet?->libelleValidite() ?: $evt?->debut_at?->locale('fr')->translatedFormat('l j F')))],
+            ['Valable', ucfirst((string) ($plusieurs ? $b->dateVoyage() : $evt?->debut_at?->locale('fr')->translatedFormat('l j F')))],
             ['Lieu', (string) $evt?->lieu],
             ['Réservation', (string) $r?->ref],
         ];

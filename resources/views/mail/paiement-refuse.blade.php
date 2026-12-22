@@ -2,7 +2,7 @@
 <x-mail::message>
 # Votre reçu n’a pas pu être validé
 
-Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, nous n’avons pas pu valider le reçu envoyé pour **{{ $evt?->titre }}** (réservation {{ $r->ref }}).
+Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, nous n’avons pas pu valider le reçu envoyé pour **{{ $r->titreAvecDate() }}** (réservation {{ $r->ref }}).
 
 <x-mail::panel>
 **Motif :** {{ $motif }}

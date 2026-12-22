@@ -46,12 +46,18 @@ class Billet extends Model
         return 'https://wa.me/'.self::numeroWhatsapp($this->tel_passager).'?text='.rawurlencode($this->messagePartage()."\n".$this->lienPublic());
     }
 
+    /** Date de présence du passager, celle choisie à la réservation. */
+    public function dateVoyage(string $format = 'l j F'): ?string
+    {
+        return Evenement::dateChoisie($this->depart, $this->typeBillet, $format);
+    }
+
     public function messagePartage(): string
     {
         $evt = $this->depart?->evenement ?? $this->typeBillet?->evenement;
         $prenom = \Illuminate\Support\Str::of((string) $this->nom_passager)->before(' ');
 
-        return 'Bonjour '.$prenom.', voici votre billet CotaTrans'.($evt ? ' pour '.$evt->titre : '').', au nom de '.$this->nom_passager.'. Présentez ce QR code '.($this->depart_id ? 'à la montée dans le car' : 'à l’entrée').'. Il est personnel : ne le transférez pas.';
+        return 'Bonjour '.$prenom.', voici votre billet CotaTrans'.($evt ? ' pour '.$evt->titre.($evt->surPlusieursJours() ? ', '.$this->dateVoyage() : '') : '').', au nom de '.$this->nom_passager.'. Présentez ce QR code '.($this->depart_id ? 'à la montée dans le car' : 'à l’entrée').'. Il est personnel : ne le transférez pas.';
     }
 
     /** Numéro au format international pour wa.me (vide si inutilisable : WhatsApp demande alors le contact). */

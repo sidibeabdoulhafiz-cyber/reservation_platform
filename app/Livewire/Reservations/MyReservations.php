@@ -113,7 +113,9 @@ class MyReservations extends Component
 
     public function dateDepart(Reservation $r)
     {
-        return $r->depart?->depart_at ?? $r->evenement()?->debut_at;
+        return $r->depart?->depart_at
+            // Billet d'entrée d'un seul jour : ce jour-là, à l'heure de l'événement.
+            ?? (($j = $r->typeBillet?->jour) ? $j->copy()->setTimeFrom($r->evenement()?->debut_at ?? $j) : $r->evenement()?->debut_at);
     }
 
     private function dateFin(Reservation $r)

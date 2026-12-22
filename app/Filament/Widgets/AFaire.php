@@ -70,6 +70,14 @@ class AFaire extends Widget
                 'couleur' => '#dc2626',
                 'icone' => 'heroicon-o-arrow-uturn-left',
             ],
+            [
+                'n' => \App\Models\Avis::whereNull('vu_at')->count(),
+                'titre' => 'Nouveaux avis',
+                'aide' => \App\Models\Avis::count().' reçus au total',
+                'url' => \App\Filament\Resources\AvisClients\AvisResource::getUrl(),
+                'couleur' => '#0C4173',
+                'icone' => 'heroicon-o-star',
+            ],
         ];
 
         return [

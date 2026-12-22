@@ -1,18 +1,18 @@
 @php
     $mots = [1 => 'Très déçu', 2 => 'Déçu', 3 => 'Correct', 4 => 'Très bien', 5 => 'Excellent'];
     $choisie = (int) old('note', $note);
-    $fini = session('avis_ok');
+    $nouveau = session('avis_ok');
 @endphp
 <x-layouts.site title="Donner mon avis" :noindex="true" description="Votre avis sur votre voyage avec CotaTrans.">
     <div class="narrow avis-page">
         @if ($fini)
             <section class="panel avis-merci">
                 <p class="avis-etoiles-fixes" role="img" aria-label="{{ $avis?->note }} étoiles sur 5">@for ($i = 1; $i <= 5; $i++)<x-etoile :pleine="$i <= $avis?->note" size="34" />@endfor</p>
-                <h1>Merci pour votre avis, {{ \Illuminate\Support\Str::before($client->name, ' ') }} !</h1>
-                <p>Notre équipe le lit avec attention. Il nous aide à améliorer vos prochains trajets.</p>
+                <h1>{{ $nouveau ? 'Merci pour votre avis, '.\Illuminate\Support\Str::before($client->name, ' ').' !' : 'Vous avez déjà donné votre avis' }}</h1>
+                <p>{{ $nouveau ? 'Notre équipe le lit avec attention. Il nous aide à améliorer vos prochains trajets.' : 'Merci '.\Illuminate\Support\Str::before($client->name, ' ').', il est bien enregistré pour '.$evenement->titre.'.' }}</p>
                 <div class="actions" style="display:flex;flex-wrap:wrap;gap:12px;justify-content:center">
-                    <a class="btn" href="{{ route('home') }}#evenements">Voir les prochains événements</a>
-                    <a class="btn btn-ghost" href="{{ $lien }}">Modifier mon avis</a>
+                    <a class="btn" href="{{ route('home') }}">Aller à l’accueil</a>
+                    <a class="btn btn-ghost" href="{{ $lien }}&amp;modifier=1">Modifier mon avis</a>
                 </div>
             </section>
 
@@ -20,19 +20,19 @@
                 {{-- L'avis est déjà enregistré : fermer cette fenêtre sans répondre le laisse privé. --}}
                 <div x-data="{
                     etat: 'question', envoi: false, erreur: false, part: false,
-                    fermer() { this.part = true; setTimeout(() => { $refs.fen.close(); this.part = false }, 190) },
+                    // La réponse d'abord, l'accueil ensuite. replace : « Retour » ne ramène pas ici.
+                    fermer() { if (this.part) return; this.part = true; setTimeout(() => location.replace(@js(route('home'))), 190) },
                     async repondre(oui) {
                         this.envoi = true; this.erreur = false;
                         const corps = new FormData($refs.form); corps.set('accord', oui ? 1 : 0);
                         try {
                             const r = await fetch($refs.form.action, { method: 'POST', body: corps, headers: { Accept: 'application/json' } });
                             if (! r.ok) throw new Error();
-                            if (oui) { this.etat = 'oui'; $nextTick(() => $refs.fin.focus()) } else { this.etat = 'non'; this.fermer() }
+                            if (oui) { this.etat = 'oui'; $nextTick(() => $refs.fin.focus()); setTimeout(() => this.fermer(), 3000) } else { this.etat = 'non'; this.fermer() }
                         } catch (e) { this.erreur = true }
                         this.envoi = false;
                     },
                 }" x-init="setTimeout(() => $refs.fen.showModal(), 650)">
-                    <p class="avis-rappel" x-show="etat === 'question'"><button type="button" class="linklike" x-on:click="$refs.fen.showModal()">Afficher mon avis sur le site ?</button></p>
                     <dialog x-ref="fen" class="avis-fen" :class="{ part }" aria-labelledby="avis-fen-titre" x-on:cancel.prevent="fermer()" x-on:click.self="fermer()">
                         <form x-ref="form" method="POST" action="{{ \App\Models\Avis::lien($client, $evenement, 'avis.accord') }}" x-show="etat !== 'oui'" x-on:submit.prevent="repondre($event.submitter?.value === '1')">
                             @csrf
@@ -56,7 +56,7 @@
                             <svg viewBox="0 0 64 64" width="76" height="76" aria-hidden="true"><circle cx="32" cy="32" r="29" /><path d="m20 33 8.5 8.5L45 25" /></svg>
                             <h2>C’est noté, merci !</h2>
                             <p>Votre avis pourra apparaître sur notre page d’accueil.</p>
-                            <button type="button" class="btn btn-lg" x-ref="fin" x-on:click="fermer()">Fermer</button>
+                            <button type="button" class="btn btn-lg" x-ref="fin" x-on:click="fermer()">Aller à l’accueil</button>
                         </div>
                     </dialog>
                 </div>
@@ -68,11 +68,11 @@
             </header>
             @if (session('avis_refus'))<p class="panel" role="alert">{{ session('avis_refus') }}</p>@endif
 
-            <form method="POST" action="{{ $lien }}" enctype="multipart/form-data" class="panel" x-data="{ note: {{ $choisie }}, vue: 0, guide: {{ $choisie ? 'false' : 'true' }}, reste: 0, photo: null, envoi: false, mots: @js($mots) }" x-on:submit="envoi = true">
+            <form method="POST" action="{{ $lien }}" enctype="multipart/form-data" class="panel" x-data="{ note: {{ $choisie }}, vue: 0, guide: {{ $choisie ? 'false' : 'true' }}, arrive: {{ $choisie ? 'true' : 'false' }}, reste: 0, photo: null, envoi: false, mots: @js($mots) }" x-on:submit="envoi = true">
                 @csrf
                 <fieldset class="avis-note">
                     <legend>Votre note</legend>
-                    <div @class(['avis-etoiles', 'guide' => ! $choisie]) :class="{ guide }" x-on:pointerdown="guide = false" x-on:focusin="guide = false" x-on:mouseleave="vue = 0">
+                    <div @class(['avis-etoiles', 'guide' => ! $choisie, 'arrive' => $choisie]) :class="{ guide, arrive }" x-on:pointerdown="guide = arrive = false" x-on:focusin="guide = false" x-on:mouseleave="vue = 0">
                         @for ($i = 1; $i <= 5; $i++)
                             <label :class="{ pleine: {{ $i }} <= (vue || note) }" @class(['pleine' => $i <= $choisie]) style="--n: {{ $i }}" x-on:mouseenter="vue = {{ $i }}; guide = false">
                                 <input type="radio" name="note" value="{{ $i }}" x-on:change="note = {{ $i }}; vue = 0; guide = false" @checked($choisie === $i) required>
@@ -133,13 +133,17 @@
         .avis-etoiles.guide { padding-bottom: 26px; }
         .avis-etoiles.guide label svg { animation: avis-allume 3.2s calc((var(--n) - 1) * .26s) ease-out infinite backwards; }
         .avis-doigt { position: absolute; left: 0; bottom: 0; pointer-events: none; fill: #fff; stroke: var(--brand); stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 3px 5px rgba(12, 65, 115, .28)); animation: avis-glisse 3.2s ease-in-out infinite; }
-        .avis-etoiles:not(.guide) label.pleine svg { animation: avis-saute .38s calc((var(--n) - 1) * .05s) cubic-bezier(.2, 1.5, .4, 1) backwards; }
+        .avis-etoiles:not(.guide):not(.arrive) label.pleine svg { animation: avis-saute .38s calc((var(--n) - 1) * .05s) cubic-bezier(.2, 1.5, .4, 1) backwards; }
+        /* Note déjà choisie dans l'e-mail : les étoiles s'allument une à une à l'arrivée. */
+        .avis-etoiles.arrive label.pleine svg { animation: avis-arrive .7s calc(.5s + (var(--n) - 1) * .2s) cubic-bezier(.2, 1.4, .4, 1) backwards; }
+        @keyframes avis-arrive { 0% { color: var(--line-strong); transform: scale(.7); } 45% { color: var(--accent); transform: scale(1.35) rotate(-8deg); } 100% { color: var(--accent); transform: none; } }
+        @keyframes avis-teinte { 0%, 64%, 100% { color: var(--line-strong); } 12%, 50% { color: var(--accent); } }
+        @keyframes avis-teinte-une { from { color: var(--line-strong); } }
         @keyframes avis-allume { 0% { color: var(--line-strong); transform: none; } 7% { color: var(--accent); transform: scale(1.24) rotate(-6deg); } 14%, 52% { color: var(--accent); transform: none; } 64%, 100% { color: var(--line-strong); transform: none; } }
         @keyframes avis-glisse { 0% { transform: translateX(14px); opacity: 0; } 5% { opacity: 1; } 34% { transform: translateX(230px); } 39% { transform: translateX(230px) translateY(-5px) scale(.86); } 45%, 58% { transform: translateX(230px); opacity: 1; } 66%, 100% { transform: translateX(230px); opacity: 0; } }
         @keyframes avis-saute { from { transform: scale(.6); } to { transform: none; } }
 
         /* Fenêtre d'accord */
-        .avis-rappel { text-align: center; margin: 14px 0 0; }
         .avis-fen { border: 0; padding: 0; width: min(440px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow: auto; border-radius: 26px; color: var(--fg); text-align: center; background: radial-gradient(90% 60% at 50% 0%, var(--accent-soft), transparent 72%) #fff; box-shadow: 0 30px 80px -20px rgba(6, 29, 54, .55), 0 0 0 5px rgba(255, 255, 255, .22); }
         .avis-fen[open] { animation: avis-entre .46s cubic-bezier(.2, 1.25, .35, 1); }
         .avis-fen::backdrop { background: rgba(6, 29, 54, .62); backdrop-filter: blur(5px); animation: avis-voile .3s ease-out; }
@@ -168,6 +172,9 @@
         @media (prefers-reduced-motion: reduce) {
             .avis-etoiles label, .avis-fen.part { transition: none; }
             .avis-etoiles label svg, .avis-doigt, .avis-fen[open], .avis-fen::backdrop, .avis-fen svg, .avis-fen svg * { animation: none !important; }
+            /* Téléphone en « animations réduites » ou en économie de batterie : la couleur avance, sans aucun mouvement. */
+            .avis-etoiles.guide label svg { animation: avis-teinte 3.2s calc((var(--n) - 1) * .3s) ease-out infinite backwards !important; }
+            .avis-etoiles.arrive label.pleine svg { animation: avis-teinte-une .4s calc(.5s + (var(--n) - 1) * .2s) ease-out backwards !important; }
         }
     </style>
 </x-layouts.site>
