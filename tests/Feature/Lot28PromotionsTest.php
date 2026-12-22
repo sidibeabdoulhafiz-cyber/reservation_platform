@@ -177,7 +177,7 @@ class Lot28PromotionsTest extends TestCase
         // Récapitulatif : prix normal, remise, puis total réduit (3 500 − 500 = 3 000), jamais la remise comptée deux fois.
         $premier = $this->abobo->tarifs()->orderBy('ordre')->first();
         \Livewire\Livewire::test(\App\Livewire\Reservations\Create::class, ['evenement' => $this->e])
-            ->set('depart_id', $this->abobo->id)->set('zone_id', $premier->zone_id)->set('quantite', 2)
+            ->set('depart_id', $this->abobo->id)->set('zone_id', $premier->zone_id)->set('pourMoi', false)->set('quantite', 2)
             ->assertSee('>2 × 3 500 F</span>', false)->assertSee('>7 000 F</span>', false)
             ->assertSee('>−1 000 F<', false)
             ->assertSee('>6 000 FCFA<', false);

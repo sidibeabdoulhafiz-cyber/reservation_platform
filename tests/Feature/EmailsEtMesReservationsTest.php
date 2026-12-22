@@ -90,7 +90,7 @@ class EmailsEtMesReservationsTest extends TestCase
             ->call('choisirArret', $z2->id)
             ->assertSet('zone_id', $z2->id)
             ->assertSee('aria-checked="true"', false)
-            ->call('increment')
+            ->set('pourMoi', false)->call('increment')
             ->assertSee('6 000 F')
             ->call('choisirArret', 999999)
             ->assertSet('zone_id', $z2->id);
@@ -109,14 +109,14 @@ class EmailsEtMesReservationsTest extends TestCase
         $this->actingAs($client);
         Livewire::test(\App\Livewire\Reservations\Create::class, ['evenement' => $evt])
             ->assertSet('prixU', 2500)
-            ->set('quantite', 3)
-            ->set('passagers', ['', 'Moussa Traoré', '  '])
+            ->set('pourMoi', false)->set('quantite', 3)
+            ->set('passagers', ['Awa Koné', 'Moussa Traoré', '  '])
             ->call('reserve')
             ->assertHasErrors(['passagers.2'])
-            ->set('passagers', ['', 'Moussa Traoré', '12'])
+            ->set('passagers', ['Awa Koné', 'Moussa Traoré', '12'])
             ->call('reserve')
             ->assertHasErrors(['passagers.2'])
-            ->set('passagers', ['', 'Moussa Traoré', 'Koffi Yao'])
+            ->set('passagers', ['Awa Koné', 'Moussa Traoré', 'Koffi Yao'])
             ->call('reserve')
             ->assertHasNoErrors();
 

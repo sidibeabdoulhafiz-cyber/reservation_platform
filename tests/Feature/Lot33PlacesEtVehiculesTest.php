@@ -88,7 +88,7 @@ class Lot33PlacesEtVehiculesTest extends TestCase
         $this->reserver(27);
         $client = User::factory()->create(['role' => 'client', 'actif' => true]);
         Livewire::actingAs($client)->test(Create::class, ['evenement' => $this->evt])
-            ->set('quantite', 10)->set('passagers', array_map(fn ($i) => 'Passager Test'.$i, range(1, 10)))
+            ->set('pourMoi', false)->set('quantite', 10)->set('passagers', array_map(fn ($i) => 'Passager Test'.$i, range(1, 10)))
             ->assertSet('maxQte', 30)->assertSee('Votre commande est acceptée')->call('reserve')->assertHasNoErrors()->assertRedirect();
 
         $r = $client->reservations()->sole();

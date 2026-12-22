@@ -129,7 +129,7 @@ Le chauffeur remplit lui-même, depuis son espace (« Mon profil et mon véhicul
 - Réglages → Site : présentation CotaTrans en 1re diapositive (recommandé), secondes par diapositive.
 
 ## Billets pour des proches
-- À la réservation, le client choisit **Pour moi** ou **Pour quelqu'un d'autre**. Le nom de chaque proche est obligatoire, son WhatsApp est facultatif.
+- À la réservation, le client choisit **Pour moi** (un seul billet, à son nom) ou **Pour quelqu'un d'autre** (un ou plusieurs billets, seulement pour ces personnes). Le nom de chaque proche est obligatoire, son WhatsApp est facultatif.
 - S'il a déjà un billet à son nom pour ce trajet, le site le lui rappelle et demande le nom de l'autre personne. Deux vrais homonymes : ajouter un deuxième prénom.
 - L'e-mail contient **un PDF par passager**, à son nom. Depuis la réservation, le client envoie chaque billet (WhatsApp ou PDF) et peut **masquer** cette partie.
 - Chaque QR code est unique : il ne dépend ni du nom ni du numéro de téléphone.

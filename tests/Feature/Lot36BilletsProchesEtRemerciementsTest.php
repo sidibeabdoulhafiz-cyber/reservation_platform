@@ -71,6 +71,22 @@ it('réserve pour quelqu’un d’autre avec un nom obligatoire', function () {
     expect($r->pour_tiers)->toBeTrue()->and($r->passagers)->toBe(['Yao Kouassi'])->and($r->passagers_tel)->toBe(['0700000001']);
 });
 
+it('ne donne qu’un billet, à son nom, à qui réserve pour soi', function () {
+    Mail::fake();
+    $e = concert36();
+    $this->actingAs($awa = client36());
+    $page = Livewire::test(Create::class, ['evenement' => $e])->assertSee('1 billet pour vous, et vous seul')->assertDontSee('Passager 1');
+    $page->call('increment')->assertSet('quantite', 1);
+    // Même en forçant plusieurs places depuis le navigateur.
+    $page->set('quantite', 3)->set('passagers', ['Autre Nom', 'Yao Kouassi', 'Koffi Yao'])->call('reserve')->assertHasNoErrors();
+    $r = $awa->reservations()->sole();
+    expect($r->quantite)->toBe(1)->and($r->passagers)->toBe([$awa->name])->and($r->pour_tiers)->toBeFalse();
+
+    // De « quelqu'un d'autre » à « moi » : les places en plus disparaissent.
+    Livewire::actingAs(client36('Yao Kouassi'))->test(Create::class, ['evenement' => $e])->set('pourMoi', false)->call('increment')->assertSet('quantite', 2)
+        ->set('pourMoi', true)->assertSet('quantite', 1)->assertSet('passagers', ['']);
+});
+
 it('rappelle au client qu’il a déjà un billet à son nom et demande un autre nom', function () {
     Mail::fake();
     $e = concert36();
@@ -89,7 +105,7 @@ it('rappelle au client qu’il a déjà un billet à son nom et demande un autre
     // Deux fois la même personne dans une commande : refusé.
     $moussa = client36('Moussa Traoré');
     $this->actingAs($moussa);
-    Livewire::test(Create::class, ['evenement' => $e])->assertSet('dejaRef', '')->set('quantite', 2)->set('passagers', ['', 'Moussa Traore'])->call('reserve')->assertHasErrors('passagers.1');
+    Livewire::test(Create::class, ['evenement' => $e])->assertSet('dejaRef', '')->set('pourMoi', false)->set('quantite', 2)->set('passagers', ['Moussa Traoré', 'traore moussa'])->call('reserve')->assertHasErrors('passagers.1');
 
     // Un autre événement n'est pas concerné, une réservation annulée ne compte pas.
     $this->actingAs($awa);

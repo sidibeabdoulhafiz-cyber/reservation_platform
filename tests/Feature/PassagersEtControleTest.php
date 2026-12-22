@@ -37,9 +37,11 @@ class PassagersEtControleTest extends TestCase
         $admin = User::factory()->create(['role' => 'admin']);
 
         Livewire::actingAs($payeur)->test(Create::class, ['evenement' => $evt])
+            ->set('pourMoi', false)
             ->call('increment')
             ->call('increment')
             ->assertCount('passagers', 3)
+            ->set('passagers.0', 'Awa Koné')
             ->set('passagers.1', 'Moussa Traoré')
             ->set('passagers.2', 'Fatou Diallo')
             ->call('reserve')
@@ -63,7 +65,7 @@ class PassagersEtControleTest extends TestCase
         $payeur = User::factory()->create(['role' => 'client', 'actif' => true]);
 
         Livewire::actingAs($payeur)->test(Create::class, ['evenement' => $evt])
-            ->call('increment')->call('increment')
+            ->set('pourMoi', false)->call('increment')->call('increment')
             ->set('passagers.1', 'B')->set('passagers.2', 'C')
             ->call('retirerPassager', 1)
             ->assertSet('quantite', 2)

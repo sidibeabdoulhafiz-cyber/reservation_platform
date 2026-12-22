@@ -39,13 +39,13 @@ class Create extends Component
 
     public int $quantite = 1;
 
-    /** Noms des passagers (un par place). Le passager 1 est le payeur par défaut. */
+    /** Noms des personnes (un par place). « Pour moi » : une seule place, au nom du compte. */
     public array $passagers = [''];
 
     /** Numéros WhatsApp des invités, facultatifs : pour leur envoyer leur billet en un geste. */
     public array $telephones = [''];
 
-    /** true : le client voyage (passager 1) ; false : tous les billets sont pour d'autres personnes. */
+    /** true : un seul billet, au nom du client ; false : tous les billets sont pour d'autres personnes. */
     public bool $pourMoi = true;
 
     /** Réservation où le client a déjà un billet à son nom pour ce trajet (vide sinon). */
@@ -103,7 +103,7 @@ class Create extends Component
             $this->quantite = (int) ($draft['quantite'] ?? 1);
             $this->passagers = array_values((array) ($draft['passagers'] ?? ['']));
             $this->telephones = array_values((array) ($draft['telephones'] ?? ['']));
-            $this->pourMoi = ! ($draft['pour_tiers'] ?? false);
+            $this->pourMoi = ! ($draft['pour_tiers'] ?? false) && $this->quantite <= 1;
         }
 
         $this->assurerSelection();
@@ -299,9 +299,23 @@ class Create extends Component
         return (string) Setting::get('site_ouvert', '1') === '1';
     }
 
+    /** « Pour moi » : un seul billet, au nom du compte. Les noms saisis pour d'autres ne suivent pas. */
+    private function limiterAMoi(): void
+    {
+        if ($this->pourMoi) {
+            [$this->quantite, $this->passagers, $this->telephones] = [1, [''], ['']];
+        }
+    }
+
+    public function updatedPourMoi(): void
+    {
+        $this->limiterAMoi();
+        $this->reperer();
+    }
+
     public function increment(): void
     {
-        if ($this->quantite < $this->maxPossible) {
+        if (! $this->pourMoi && $this->quantite < $this->maxPossible) {
             $this->quantite++;
         }
         $this->ajusterPassagers();
@@ -318,7 +332,7 @@ class Create extends Component
     /** Retire un passager précis (et donc une place). */
     public function retirerPassager(int $index): void
     {
-        if ($this->quantite <= 1 || $index < 1 || $index >= count($this->passagers)) {
+        if ($this->quantite <= 1 || $index < 0 || $index >= count($this->passagers)) {
             return;
         }
         array_splice($this->passagers, $index, 1);
@@ -351,8 +365,10 @@ class Create extends Component
             if (Noms::cle($this->passagers[0] ?? '') === Noms::cle($u->name)) {
                 $this->passagers[0] = '';
             }
-        } elseif ($avant !== '' && $this->dejaRef === '') {
+        } elseif ($avant !== '' && $this->dejaRef === '' && trim(implode('', $this->passagers)) === '') {
+            // Autre jour, sans billet à son nom : on repropose « Pour moi », sauf si des noms sont déjà écrits.
             $this->pourMoi = true;
+            $this->limiterAMoi();
         }
     }
 
@@ -368,7 +384,7 @@ class Create extends Component
                 continue;   // alphabet non reconnu : on ne compare pas
             }
             if (isset($vus[$cle])) {
-                $erreurs["passagers.$i"] = 'Le passager '.($i + 1).' a le même nom que le passager '.($vus[$cle] + 1).'. Écrivez le nom de chaque personne (ajoutez un deuxième prénom si deux personnes ont le même nom).';
+                $erreurs["passagers.$i"] = 'La personne '.($i + 1).' a le même nom que la personne '.($vus[$cle] + 1).'. Écrivez le nom de chaque personne (ajoutez un deuxième prénom si deux personnes ont le même nom).';
             } elseif ($r = $deja[$cle] ?? null) {
                 $etat = $r->statut === \App\Enums\ReservationStatus::APayer && ! $r->jour_j_at ? 'une réservation à payer' : 'un billet';
                 $erreurs["passagers.$i"] = $cle === Noms::cle($user->name)
@@ -382,11 +398,6 @@ class Create extends Component
             $this->dispatch('voir-passagers');
             throw ValidationException::withMessages($erreurs);
         }
-    }
-
-    public function nomPayeur(): string
-    {
-        return Auth::user()?->name ?: trim($this->nom);
     }
 
     /** Code d'accès d'un événement privé : 8 essais par minute et par adresse IP. */
@@ -418,9 +429,10 @@ class Create extends Component
             || ($this->canal !== 'transport' && ! $this->typesBillets->contains('id', (int) $this->type_billet_id))) {
             throw ValidationException::withMessages(['depart_id' => 'Ce départ n’est plus disponible. Rechargez la page.']);
         }
+        $this->limiterAMoi();
         $this->quantite = max(1, min((int) $this->quantite, max(1, $this->maxPossible)));
         $this->ajusterPassagers();
-        // Le nom est la seule preuve qu'un invité voyage : obligatoire pour chaque passager en plus du payeur.
+        // Le nom est la seule preuve qu'un invité voyage : obligatoire pour chaque personne.
         $this->telephones = array_map(fn ($t) => preg_replace('/[^\d+]/', '', (string) $t) ?? '', $this->telephones);
         $regles = ['passagers' => ['array'], 'passagers.0' => ['nullable', 'string', 'max:120'],
             'telephones' => ['array'], 'telephones.*' => ['nullable', 'regex:/^\+?\d{8,15}$/']];
@@ -431,11 +443,11 @@ class Create extends Component
             }
             $regles["passagers.$i"] = ['required', 'string', 'max:120', function (string $attr, mixed $valeur, \Closure $fail) use ($i) {
                 if (mb_strlen(preg_replace('/[^\pL]/u', '', (string) $valeur)) < 2) {
-                    $fail('Indiquez le nom et le prénom du passager '.($i + 1).'.');
+                    $fail('Écrivez le nom et le prénom de la personne '.($i + 1).'.');
                 }
             }];
-            $messages["passagers.$i.required"] = 'Indiquez le nom et le prénom du passager '.($i + 1).'.';
-            $messages["passagers.$i.max"] = 'Le nom d’un passager ne doit pas dépasser 120 caractères.';
+            $messages["passagers.$i.required"] = 'Écrivez le nom et le prénom de la personne '.($i + 1).'.';
+            $messages["passagers.$i.max"] = 'Le nom d’une personne ne doit pas dépasser 120 caractères.';
         }
         $this->validate($regles, $messages);
 
@@ -463,7 +475,7 @@ class Create extends Component
             }
         }
 
-        if ($this->pourMoi && trim((string) ($choix['passagers'][0] ?? '')) === '') {
+        if ($this->pourMoi) {
             $choix['passagers'][0] = Auth::user()->name;
         }
         $this->verifierDoublons(Auth::user(), $choix['passagers']);
@@ -650,6 +662,7 @@ class Create extends Component
         }
 
         unset($this->prixUnitaire, $this->maxParCommande, $this->restant, $this->renfort, $this->maxPossible);
+        $this->limiterAMoi();
         $this->quantite = max(1, min($this->quantite, max(1, $this->maxPossible)));
         $this->ajusterPassagers();
         $this->reperer();

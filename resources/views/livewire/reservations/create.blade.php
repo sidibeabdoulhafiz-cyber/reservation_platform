@@ -75,11 +75,18 @@
                   fcfa(v) { return String(Math.max(0, v || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); },
                   ajuster() { const n = this.noms.slice(0, this.qte); while (n.length < this.qte) n.push(''); this.noms = n;
                       const t = this.tels.slice(0, this.qte); while (t.length < this.qte) t.push(''); this.tels = t; },
-                  choisir(m) { if (m && $wire.dejaRef) return; this.moi = m; this.tente = false; if (! m) this.$nextTick(() => this.$root.querySelector('.pax-list input')?.focus()); },
-                  ajouter() { if (this.qte >= $wire.maxQte) return; this.qte++; this.ajuster(); this.$nextTick(() => { const l = this.$root.querySelectorAll('.pax-list input[type=text]'); l[l.length - 1]?.focus(); }); },
+                  autres: null,
+                  choisir(m) {
+                      if (m === this.moi || (m && $wire.dejaRef)) return;
+                      // Les noms déjà écrits reviennent si le client change d'avis.
+                      if (m) { this.autres = { noms: [...this.noms], tels: [...this.tels] }; this.noms = ['']; this.tels = ['']; this.qte = 1; }
+                      else if (this.autres) { this.qte = Math.max(1, Math.min(this.autres.noms.length, $wire.maxQte)); this.noms = this.autres.noms; this.tels = this.autres.tels; this.ajuster(); }
+                      this.moi = m; this.tente = false; if (! m) this.$nextTick(() => this.$root.querySelector('.pax-list input')?.focus());
+                  },
+                  ajouter() { if (this.moi || this.qte >= $wire.maxQte) return; this.qte++; this.ajuster(); this.$nextTick(() => { const l = this.$root.querySelectorAll('.pax-list input[type=text]'); l[l.length - 1]?.focus(); }); },
                   moins() { if (this.qte > 1) { this.qte--; this.ajuster(); } },
-                  retirer(i) { if (i < 1 || this.qte <= 1) return; this.noms = this.noms.filter((_, k) => k !== i); this.tels = this.tels.filter((_, k) => k !== i); this.qte--; },
-                  manque(i) { return (i > 0 || ! this.moi) && (this.noms[i] || '').replace(/[^\p{L}]/gu, '').length < 2; },
+                  retirer(i) { if (this.qte <= 1) return; this.noms = this.noms.filter((_, k) => k !== i); this.tels = this.tels.filter((_, k) => k !== i); this.qte--; },
+                  manque(i) { return ! this.moi && (this.noms[i] || '').replace(/[^\p{L}]/gu, '').length < 2; },
                   verifierNoms(e) {
                       this.ajuster();
                       const i = this.noms.findIndex((_, k) => this.manque(k));
@@ -219,10 +226,10 @@
                     <legend><span class="num">{{ $n++ }}</span> Qui voyage ?</legend>
                     <div class="qui" role="radiogroup" aria-label="Pour qui réservez-vous ?">
                         <button type="button" role="radio" x-on:click="choisir(true)" :class="{ on: moi }" :aria-checked="moi ? 'true' : 'false'" @class(['on' => $pourMoi]) @disabled($dejaRef !== '')>
-                            <x-ico name="user" size="22" /><span><b>Pour moi</b><small>{{ $dejaRef !== '' ? 'Vous avez déjà votre billet' : 'Seul ou avec des proches' }}</small></span>
+                            <x-ico name="user" size="22" /><span><b>Pour moi</b><small>{{ $dejaRef !== '' ? 'Vous avez déjà votre billet' : '1 billet, à mon nom' }}</small></span>
                         </button>
                         <button type="button" role="radio" x-on:click="choisir(false)" :class="{ on: ! moi }" :aria-checked="moi ? 'false' : 'true'" @class(['on' => ! $pourMoi])>
-                            <x-ico name="users" size="22" /><span><b>Pour quelqu’un d’autre</b><small>Je ne voyage pas</small></span>
+                            <x-ico name="users" size="22" /><span><b>Pour quelqu’un d’autre</b><small>1 ou plusieurs billets, à leurs noms</small></span>
                         </button>
                     </div>
                     @if ($dejaRef !== '')
@@ -231,23 +238,36 @@
                             <span><b>Vous avez déjà un billet à votre nom pour ce trajet.</b> Celui-ci est donc pour quelqu’un d’autre : écrivez son nom ci-dessous. <a href="{{ route('reservations.show', $dejaRef) }}">Voir ma réservation {{ $dejaRef }}</a></span>
                         </div>
                     @endif
+                    <div class="pour-moi" x-show="moi" @if (! $pourMoi) style="display:none" @endif>
+                        <x-ico name="ticket" size="24" />
+                        <div>
+                            <b>1 billet pour vous, et vous seul</b>
+                            @auth
+                                <p>Au nom de <strong>{{ auth()->user()->name }}</strong>. <a href="{{ route('profile.edit') }}">Corriger mon nom</a></p>
+                            @else
+                                <p>Au nom que vous écrivez plus bas, dans « Votre compte ».</p>
+                            @endauth
+                            <p>D’autres personnes viennent avec vous ? Réservez d’abord votre billet, puis revenez ici et choisissez « Pour quelqu’un d’autre ».</p>
+                        </div>
+                    </div>
+                    <p class="autres-aide" x-show="! moi" @if ($pourMoi) style="display:none" @endif>Combien de personnes ? Écrivez le nom de chacune : elle aura son propre billet. <b>Ces billets ne sont pas pour vous.</b></p>
                     <div class="qty-row">
-                        <div class="stepper">
-                            <button type="button" x-on:click="moins()" :disabled="qte <= 1" aria-label="Retirer un passager" @disabled($quantite <= 1)><x-ico name="minus" /></button>
+                        <div class="stepper" x-show="! moi" @if ($pourMoi) style="display:none" @endif>
+                            <button type="button" x-on:click="moins()" :disabled="qte <= 1" aria-label="Retirer une personne" @disabled($quantite <= 1)><x-ico name="minus" /></button>
                             <output aria-live="polite" x-text="qte">{{ $quantite }}</output>
-                            <button type="button" x-on:click="ajouter()" :disabled="qte >= $wire.maxQte" aria-label="Ajouter un passager" @disabled($quantite >= $max)><x-ico name="plus" /></button>
+                            <button type="button" x-on:click="ajouter()" :disabled="qte >= $wire.maxQte" aria-label="Ajouter une personne" @disabled($quantite >= $max)><x-ico name="plus" /></button>
                         </div>
                         <span class="hint" style="margin:0">
                             @if ($complet)
                                 <strong style="color:var(--err)">Complet</strong>
                             @else
-                                <span x-text="qte + ' passager' + (qte > 1 ? 's' : '')">{{ $quantite }} passager{{ $quantite > 1 ? 's' : '' }}</span> · max {{ $this->maxParCommande }} par réservation · {{ $this->restant }} place{{ $this->restant > 1 ? 's' : '' }} libre{{ $this->restant > 1 ? 's' : '' }}
+                                <span x-show="! moi" @if ($pourMoi) style="display:none" @endif><span x-text="qte + ' personne' + (qte > 1 ? 's' : '')">{{ $quantite }} personne{{ $quantite > 1 ? 's' : '' }}</span> · max {{ $this->maxParCommande }} par réservation · </span>{{ $this->restant }} place{{ $this->restant > 1 ? 's' : '' }} libre{{ $this->restant > 1 ? 's' : '' }}
                             @endif
                         </span>
                     </div>
                     @if ($transport && $depart && ! $complet)
                         <p class="places-apres" x-show="qte <= $wire.reste" @if ($quantite > $this->restant) style="display:none" @endif
-                           x-text="$wire.reste - qte > 0 ? 'Après votre réservation, il restera ' + ($wire.reste - qte) + ' place' + ($wire.reste - qte > 1 ? 's' : '') + ' dans ce véhicule.' : 'Vous prenez les dernières places de ce véhicule.'"></p>
+                           x-text="$wire.reste - qte > 0 ? 'Après votre réservation, il restera ' + ($wire.reste - qte) + ' place' + ($wire.reste - qte > 1 ? 's' : '') + ' dans ce véhicule.' : (qte > 1 ? 'Vous prenez les dernières places de ce véhicule.' : 'Vous prenez la dernière place de ce véhicule.')"></p>
                         <div class="renfort-note" role="status" x-show="qte > $wire.reste" @if ($quantite <= $this->restant) style="display:none" @endif>
                             <x-ico name="bus" size="20" />
                             <span><b>Votre commande est acceptée.</b>
@@ -256,31 +276,32 @@
                         </div>
                     @endif
 
-                    <ol class="pax-list" wire:ignore>
+                    <ol class="pax-list" x-show="! moi" wire:ignore @if ($pourMoi) style="display:none" @endif>
                         <template x-for="(nom, i) in noms" :key="i">
                             <li :class="{ 'pax-manque': tente && manque(i) }">
                                 <label class="field">
-                                    <span x-text="i === 0 && moi ? 'Passager 1 · vous' : 'Passager ' + (i + 1) + ' · nom et prénom (obligatoire)'"></span>
+                                    <span x-text="(noms.length > 1 ? 'Personne ' + (i + 1) + ' · n' : 'N') + 'om et prénom (obligatoire)'"></span>
                                     <span class="pax-input">
-                                        <input type="text" x-model="noms[i]" maxlength="120" :autocomplete="i === 0 && moi ? 'name' : 'off'" autocapitalize="words" enterkeyhint="next"
-                                               :required="i > 0 || ! moi" :aria-invalid="tente && manque(i) ? 'true' : 'false'"
-                                               :placeholder="i === 0 && moi ? @js($this->nomPayeur() ?: 'Votre nom complet') : 'Nom et prénom'">
-                                        <button type="button" class="pax-del" x-show="i > 0" x-on:click="retirer(i)" :aria-label="'Retirer le passager ' + (i + 1)"><x-ico name="x" size="18" /></button>
+                                        <input type="text" x-model="noms[i]" maxlength="120" autocomplete="off" autocapitalize="words" enterkeyhint="next"
+                                               :required="! moi" :aria-invalid="tente && manque(i) ? 'true' : 'false'"
+                                               placeholder="Nom et prénom">
+                                        <button type="button" class="pax-del" x-show="noms.length > 1" x-on:click="retirer(i)" :aria-label="'Retirer la personne ' + (i + 1)"><x-ico name="x" size="18" /></button>
                                     </span>
                                 </label>
-                                <label class="pax-tel" x-show="i > 0 || ! moi">
-                                    <span class="sr">Numéro WhatsApp du passager (facultatif)</span>
+                                <label class="pax-tel">
+                                    <span class="sr">Numéro WhatsApp de cette personne (facultatif)</span>
                                     <input type="tel" x-model="tels[i]" inputmode="tel" maxlength="20" autocomplete="off" placeholder="Son WhatsApp (facultatif, pour lui envoyer son billet)">
                                 </label>
-                                <span class="err" x-show="tente && manque(i)" x-text="'Indiquez le nom et le prénom du passager ' + (i + 1) + '.'"></span>
+                                <span class="err" x-show="tente && manque(i)" x-text="'Écrivez le nom et le prénom de cette personne.'"></span>
                             </li>
                         </template>
                     </ol>
                     @foreach ([...$errors->get('passagers.*'), ...$errors->get('telephones.*')] as $msgs)
                         <span class="err" role="alert" style="display:block;margin-bottom:10px">{{ $msgs[0] }}</span>
                     @endforeach
-                    <button type="button" class="add-pax" x-show="qte < $wire.maxQte" x-on:click="ajouter()" @if ($quantite >= $max) style="display:none" @endif><x-ico name="plus" size="18" /> Ajouter un passager</button>
-                    <p class="hint"><x-ico name="info" size="15" style="vertical-align:-2px" /> Pas besoin de compte pour vos proches : vous recevez un PDF par personne, à leur envoyer sur WhatsApp. Un billet QR chacun{{ $transport ? ', valable pour l’aller et le retour' : '' }}.</p>
+                    <button type="button" class="add-pax" x-show="! moi && qte < $wire.maxQte" x-on:click="ajouter()" @if ($pourMoi || $quantite >= $max) style="display:none" @endif><x-ico name="plus" size="18" /> Ajouter une personne</button>
+                    <p class="hint" x-show="! moi" @if ($pourMoi) style="display:none" @endif><x-ico name="info" size="15" style="vertical-align:-2px" /> Après le paiement, vous recevez un PDF par personne, à lui envoyer sur WhatsApp. Elle n’a pas besoin de compte. Son QR code est unique{{ $transport ? ' et vaut pour l’aller et le retour' : '' }}.</p>
+                    <p class="hint" x-show="moi" @if (! $pourMoi) style="display:none" @endif><x-ico name="info" size="15" style="vertical-align:-2px" /> Après le paiement, vous recevez votre billet par e-mail. Il reste aussi dans « Mes réservations ».{{ $transport ? ' Il vaut pour l’aller et le retour.' : '' }}</p>
                 </fieldset>
 
                 @guest
@@ -457,6 +478,12 @@
         .qui button small { color: var(--muted); font-size: 13px; margin-top: 2px; }
         .qui button.on { border-color: var(--brand); background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
         .qui button:disabled { opacity: .6; cursor: not-allowed; }
+        .pour-moi { display: flex; gap: 14px; background: var(--brand-soft); border-radius: 18px; padding: 16px; margin-bottom: 16px; }
+        .pour-moi .ico { flex: none; color: var(--brand); }
+        .pour-moi b { color: var(--brand); }
+        .pour-moi p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; }
+        .pour-moi p strong { font-weight: 700; }
+        .autres-aide { margin: 0 0 14px; font-size: 15.5px; line-height: 1.45; }
         .deja-billet { display: flex; gap: 12px; align-items: flex-start; background: var(--accent-soft); border: 1px solid #ffd9b8; border-radius: 16px; padding: 12px 14px; margin: 0 0 16px; font-size: 14.5px; }
         .deja-billet .ico { flex: none; color: var(--accent-dark); }
         .deja-billet a { font-weight: 600; white-space: nowrap; }

@@ -76,8 +76,8 @@ class ParcoursPassagerTest extends TestCase
         Livewire::test(Create::class, ['evenement' => $evt])
             ->assertSet('depart_id', $depart->id)
             ->assertSet('zone_id', $yop->id) // point principal présélectionné
-            ->call('increment')
-            ->set('passagers.1', 'Moussa Traoré')
+            ->set('pourMoi', false)->call('increment')
+            ->set('passagers', ['Koffi Yao', 'Moussa Traoré'])
             ->set('nom', 'Awa Koné')
             ->set('tel', '07 00 00 00 99')
             ->set('email', 'Awa@Exemple.com')
