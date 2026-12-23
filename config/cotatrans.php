@@ -33,12 +33,13 @@ return [
     ],
 
     // Frais estimés des opérateurs, affichés à l'administrateur sous les champs de prix (aide au calcul, aucun effet sur les paiements).
+    // Taux relevés dans SasPay > Paramètres > Frais et tarifs le 23/12/2026 (Wave, Orange, MTN, Moov ; Djamo un peu moins cher).
     // À ajuster si vos taux réels changent.
     'frais' => [
-        'encaissement_taux' => (float) env('FRAIS_ENCAISSEMENT_TAUX', 3.9),   // % sur chaque paiement client
-        'encaissement_min' => (int) env('FRAIS_ENCAISSEMENT_MIN', 8),         // F CFA minimum, à partir de 200 F
+        'encaissement_taux' => (float) env('FRAIS_ENCAISSEMENT_TAUX', 3.4),   // % sur chaque paiement client
+        'encaissement_fixe' => (int) env('FRAIS_ENCAISSEMENT_FIXE', 100),     // F CFA, une fois par paiement (pas par place)
         'retrait_taux' => (float) env('FRAIS_RETRAIT_TAUX', 3.2),             // % au virement vers Wave / Mobile Money
-        'retrait_fixe' => (int) env('FRAIS_RETRAIT_FIXE', 50),                // F CFA, une seule fois par retrait groupé
+        'retrait_fixe' => (int) env('FRAIS_RETRAIT_FIXE', 100),               // F CFA, une seule fois par retrait groupé
     ],
 
     'reperes_osm' => (bool) env('REPERES_OSM', true),

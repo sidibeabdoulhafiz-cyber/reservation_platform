@@ -18,7 +18,7 @@
 <div style="display:grid;gap:.5rem;margin-top:.25rem">
     <div style="{{ $boite }}background:rgba(100,116,139,.08);border:1px solid rgba(100,116,139,.25)">
         <div style="font-weight:600;margin-bottom:.35rem">Le client paie {{ F::f($prix) }}. Ce qu'il vous reste :</div>
-        <div class="af-l" style="{{ $ligne }}"><span>Frais d'encaissement ({{ rtrim(rtrim(number_format(config('cotatrans.frais.encaissement_taux'), 1, ',', ''), '0'), ',') }} %, min. {{ config('cotatrans.frais.encaissement_min') }} F)</span><span>− {{ F::f($enc) }}</span></div>
+        <div class="af-l" style="{{ $ligne }}"><span>Frais d'encaissement ({{ rtrim(rtrim(number_format(config('cotatrans.frais.encaissement_taux'), 1, ',', ''), '0'), ',') }} % + {{ F::encaissementFixe() }} F)</span><span>− {{ F::f($enc) }}</span></div>
         <div class="af-l" style="{{ $ligne }}"><span>Frais de retrait vers Wave ({{ rtrim(rtrim(number_format(config('cotatrans.frais.retrait_taux'), 1, ',', ''), '0'), ',') }} %)</span><span>− {{ F::f($ret) }}</span></div>
         <div style="{{ $ligne }}margin-top:.3rem;padding-top:.3rem;border-top:1px dashed rgba(100,116,139,.35)">
             <strong>Net estimé par billet</strong>
@@ -29,7 +29,7 @@
 
     @if ($prix < 1500)
         <div style="{{ $boite }}background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35)" class="af-alerte">
-            Petit montant : les {{ $fixe }} F fixes du retrait pèsent lourd sur un seul billet. Laissez plusieurs paiements s'accumuler avant de retirer vers Wave.
+            Petit montant : les {{ F::encaissementFixe() }} F fixes pris sur chaque paiement pèsent lourd. Ils ne comptent qu'une fois si le client réserve plusieurs places d'un coup. Laissez aussi plusieurs paiements s'accumuler avant de retirer vers Wave.
         </div>
     @endif
 

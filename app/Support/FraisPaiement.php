@@ -7,8 +7,9 @@ namespace App\Support;
  * Mode « frais déduits » : le client paie exactement le prix affiché, les frais sont retirés de ce que CotaTrans reçoit.
  *
  * Deux frais (taux dans config/cotatrans.php → frais) :
- *  - encaissement, sur chaque paiement : 3,9 % (minimum 8 F à partir de 200 F) ;
- *  - retrait vers Wave / Mobile Money : 3,2 % + 50 F fixes, payés UNE fois par retrait groupé.
+ *  - encaissement, sur chaque paiement : 3,4 % + 100 F fixes (une fois par paiement, même pour plusieurs places) ;
+ *  - retrait vers Wave / Mobile Money : 3,2 % + 100 F fixes, payés UNE fois par retrait groupé.
+ * Le calcul se place dans le cas le moins favorable : un paiement d'une seule place.
  *
  * Ce ne sont que des estimations affichées : aucun paiement n'en dépend.
  */
@@ -16,13 +17,19 @@ final class FraisPaiement
 {
     public static function encaissement(int $prix): int
     {
-        $taux = (float) config('cotatrans.frais.encaissement_taux', 3.9) / 100;
-        $frais = (int) round($prix * $taux);
+        if ($prix <= 0) {
+            return 0;
+        }
 
-        return $prix >= 200 ? max((int) config('cotatrans.frais.encaissement_min', 8), $frais) : $frais;
+        return (int) round($prix * (float) config('cotatrans.frais.encaissement_taux', 3.4) / 100) + self::encaissementFixe();
     }
 
-    /** Part proportionnelle du retrait (les 50 F fixes sont comptés à part : une fois par retrait). */
+    public static function encaissementFixe(): int
+    {
+        return (int) config('cotatrans.frais.encaissement_fixe', 100);
+    }
+
+    /** Part proportionnelle du retrait (les 100 F fixes sont comptés à part : une fois par retrait). */
     public static function retrait(int $prix): int
     {
         return (int) round($prix * (float) config('cotatrans.frais.retrait_taux', 3.2) / 100);
@@ -30,10 +37,10 @@ final class FraisPaiement
 
     public static function retraitFixe(): int
     {
-        return (int) config('cotatrans.frais.retrait_fixe', 50);
+        return (int) config('cotatrans.frais.retrait_fixe', 100);
     }
 
-    /** Ce qui reste à CotaTrans sur un billet vendu à ce prix (hors 50 F fixes du retrait groupé). */
+    /** Ce qui reste à CotaTrans sur un billet vendu à ce prix (hors 100 F fixes du retrait groupé). */
     public static function net(int $prix): int
     {
         return $prix - self::encaissement($prix) - self::retrait($prix);
@@ -45,8 +52,8 @@ final class FraisPaiement
         if ($net <= 0) {
             return 0;
         }
-        $part = 1 - ((float) config('cotatrans.frais.encaissement_taux', 3.9) + (float) config('cotatrans.frais.retrait_taux', 3.2)) / 100;
-        $prix = max($net, (int) floor($net / $part) - 2);
+        $part = 1 - ((float) config('cotatrans.frais.encaissement_taux', 3.4) + (float) config('cotatrans.frais.retrait_taux', 3.2)) / 100;
+        $prix = max($net, (int) floor(($net + self::encaissementFixe()) / $part) - 2);
         while (self::net($prix) < $net) {
             $prix++;
         }
