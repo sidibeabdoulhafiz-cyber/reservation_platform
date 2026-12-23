@@ -93,26 +93,40 @@ it('refuse un lien modifié et une personne qui n’a pas voyagé', function () 
     expect(Avis::count())->toBe(0);
 });
 
-it('laisse l’administrateur essayer tout le parcours sans compter son avis', function () {
+it('fait suivre à l’essai de l’administrateur le même chemin qu’un avis de client, sans le montrer au public', function () {
     [$u, $e] = voyage38();
     $admin = User::factory()->create(['name' => 'Aya Essai', 'role' => 'admin', 'actif' => true]);
-    foreach (['termine', 'publie'] as $statut) {
-        $e->update(['statut' => $statut, 'debut_at' => $statut === 'publie' ? now()->addDay() : now()->subDays(3)]);
-        $lien = Avis::lien($admin, $e);
-        $this->get($lien)->assertOk()->assertSee('ne sera ni enregistré ni compté')->assertSee('Envoyer mon avis');
-        $this->followingRedirects()->post($lien, ['note' => 4, 'texte' => 'Mon essai'])->assertSee('Merci pour votre avis, Aya')->assertSee('Afficher votre avis sur notre site')->assertSee('Mon essai');
-        $this->postJson(Avis::lien($admin, $e, 'avis.accord'), ['accord' => 1])->assertNoContent();
-        $this->flushSession();
-    }
-    expect(Avis::count())->toBe(0);
-    // Un client, lui, attend la fin de l'événement.
-    $this->get(Avis::lien($u, $e))->assertOk()->assertSee('après l’événement')->assertDontSee('Envoyer mon avis');
+    $lien = Avis::lien($admin, $e);
+    $this->get($lien)->assertOk()->assertSee('la mention « Essai »')->assertSee('Envoyer mon avis');
+    $this->followingRedirects()->post($lien, ['note' => 1, 'texte' => 'Mon essai'])->assertSee('Merci pour votre avis, Aya')->assertSee('Afficher votre avis sur notre site')->assertSee('Mon essai');
+    $this->postJson(Avis::lien($admin, $e, 'avis.accord'), ['accord' => 1])->assertNoContent();
+    $essai = Avis::sole();
+    $client = avis38($u, $e, ['texte' => 'Avis du client']);
+    expect($essai->estEssai())->toBeTrue()->and($client->estEssai())->toBeFalse()
+        ->and(Avis::essais()->pluck('id')->all())->toBe([$essai->id])->and(Avis::clients()->pluck('id')->all())->toBe([$client->id]);
+
+    // Dans l'administration : visible, marqué, publiable, mais hors du total et de la moyenne.
+    $this->actingAs($admin);
+    Livewire::test(ManageAvis::class)->assertCanSeeTableRecords([$essai, $client])->assertSee('Mon essai')->assertSee('Essai')
+        ->callTableAction('publier', $essai)->callTableAction('publier', $client)
+        ->filterTable('etat', 'essai')->assertCanSeeTableRecords([$essai])->assertCanNotSeeTableRecords([$client]);
+    Livewire::test(\App\Filament\Resources\AvisClients\Widgets\BilanAvis::class)->assertSee('1 essai en plus')->assertSee('5,0 sur 5');
+
+    // Sur l'accueil : l'administrateur voit les deux, le public et les clients seulement le vrai.
+    $this->get(route('home'))->assertSee('Mon essai')->assertSee('Essai, visible par vous seul')->assertSee('Avis du client');
+    $this->actingAs($u)->get(route('home'))->assertDontSee('Mon essai')->assertSee('Avis du client');
+    auth()->logout();
+    $this->get(route('home'))->assertDontSee('Mon essai')->assertDontSee('visible par vous seul')->assertSee('Avis du client');
 
     // Un administrateur qui a vraiment voyagé donne un vrai avis.
-    $e->update(['statut' => 'termine', 'debut_at' => now()->subDays(3)]);
     $u->update(['role' => 'admin']);
-    $this->post(Avis::lien($u, $e), ['note' => 5])->assertSessionMissing('avis_essai');
-    expect(Avis::count())->toBe(1);
+    expect($client->fresh()->estEssai())->toBeFalse()->and(Avis::clients()->count())->toBe(1);
+    // Avant la fin de l'événement, un client attend, l'administrateur peut essayer.
+    $u->update(['role' => 'client']);
+    $client->delete();
+    $e->update(['statut' => 'publie', 'debut_at' => now()->addDay()]);
+    $this->get(Avis::lien($u, $e))->assertOk()->assertSee('après l’événement')->assertDontSee('Envoyer mon avis');
+    $this->get($lien.'&modifier=1')->assertOk()->assertSee('Envoyer mon avis');
 });
 
 it('n’affiche sur l’accueil que les avis choisis par l’administrateur', function () {

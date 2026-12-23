@@ -40,7 +40,32 @@ class Avis extends Model
     /** Avis visibles sur le site : accord du client et choix de l'administrateur. */
     public function scopePublics(Builder $query): void
     {
+        $query->publies()->clients();
+    }
+
+    /** Publiés, essais compris : ce que voit un administrateur connecté sur l'accueil. */
+    public function scopePublies(Builder $query): void
+    {
         $query->whereNotNull('publie_at')->where('accord_public', true)->whereHas('user', fn ($q) => $q->where('actif', true));
+    }
+
+    /** Essais : avis d'un administrateur qui n'a pas voyagé pour cet événement. Même chemin que les autres, mais jamais montrés au public ni comptés. */
+    public function scopeEssais(Builder $query): void
+    {
+        $evt = fn ($q) => $q->whereColumn($q->qualifyColumn('evenement_id'), 'avis.evenement_id');
+        $query->whereHas('user', fn ($u) => $u->where('role', 'admin')->whereDoesntHave('reservations', fn ($r) => $r
+            ->where('statut', ReservationStatus::Payee->value)->where(fn ($w) => $w->whereHas('depart', $evt)->orWhereHas('typeBillet', $evt))));
+    }
+
+    /** Vrais avis de clients. */
+    public function scopeClients(Builder $query): void
+    {
+        $query->whereNot(fn ($q) => $q->essais());
+    }
+
+    public function estEssai(): bool
+    {
+        return $this->user?->role === 'admin' && $this->evenement && ! self::aVoyage($this->user, $this->evenement);
     }
 
     public function decider(bool $public): void

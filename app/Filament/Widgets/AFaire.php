@@ -73,7 +73,7 @@ class AFaire extends Widget
             [
                 'n' => \App\Models\Avis::whereNull('vu_at')->count(),
                 'titre' => 'Nouveaux avis',
-                'aide' => \App\Models\Avis::count().' reçus au total',
+                'aide' => \App\Models\Avis::clients()->count().' reçus au total',
                 'url' => \App\Filament\Resources\AvisClients\AvisResource::getUrl(),
                 'couleur' => '#0C4173',
                 'icone' => 'heroicon-o-star',

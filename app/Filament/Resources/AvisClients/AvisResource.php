@@ -59,7 +59,7 @@ class AvisResource extends Resource
             ->defaultSort('updated_at', 'desc')
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'evenement']))
             ->emptyStateHeading('Aucun avis pour le moment')
-            ->emptyStateDescription('Les clients reçoivent le lien dans le remerciement qui suit l’événement.')
+            ->emptyStateDescription('Les clients reçoivent la demande le lendemain de l’événement, avec le remerciement. Pour essayer tout de suite : Remerciements, puis « M’envoyer un essai ».')
             ->columns([
                 ImageColumn::make('photo')->label('')->circular()->imageSize(40)->state(fn (Avis $record) => $record->photoUrl())->placeholder(fn (Avis $record) => $record->initiales()),
                 TextColumn::make('user.name')->label('Client')->searchable()
@@ -68,19 +68,20 @@ class AvisResource extends Resource
                     ->formatStateUsing(fn (int $state) => str_repeat('★', $state).str_repeat('☆', 5 - $state)),
                 TextColumn::make('texte')->label('Avis')->wrap()->searchable()->placeholder('Sans commentaire'),
                 TextColumn::make('etat')->label('État')->badge()
-                    ->state(fn (Avis $record) => $record->publie_at ? 'Public' : ($record->vu_at ? 'Privé' : 'Nouveau'))
-                    ->color(fn (string $state) => ['Public' => 'success', 'Nouveau' => 'warning'][$state] ?? 'gray')
+                    ->state(fn (Avis $record) => array_values(array_filter([$record->estEssai() ? 'Essai' : null, $record->publie_at ? 'Public' : ($record->vu_at ? 'Privé' : 'Nouveau')])))
+                    ->color(fn (string $state) => ['Public' => 'success', 'Nouveau' => 'warning', 'Essai' => 'info'][$state] ?? 'gray')
                     ->description(fn (Avis $record) => match ($record->accord_public) {
-                        true => null, false => 'Le client refuse la publication', default => 'Le client n’a pas répondu pour la publication',
+                        true => $record->publie_at && $record->estEssai() ? 'Vous seul le voyez sur l’accueil' : null, false => 'Le client refuse la publication', default => 'Le client n’a pas répondu pour la publication',
                     }),
                 TextColumn::make('updated_at')->label('Reçu le')->dateTime('d/m/Y')->sortable()->toggleable(),
             ])
             ->filters([
-                SelectFilter::make('etat')->label('État')->options(['nouveau' => 'Nouveaux', 'public' => 'Publics', 'prive' => 'Privés'])
+                SelectFilter::make('etat')->label('État')->options(['nouveau' => 'Nouveaux', 'public' => 'Publics', 'prive' => 'Privés', 'essai' => 'Essais'])
                     ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
                         'nouveau' => $query->whereNull('vu_at'),
                         'public' => $query->whereNotNull('publie_at'),
                         'prive' => $query->whereNotNull('vu_at')->whereNull('publie_at'),
+                        'essai' => $query->essais(),
                         default => $query,
                     }),
                 SelectFilter::make('note')->options([5 => '5 étoiles', 4 => '4 étoiles', 3 => '3 étoiles', 2 => '2 étoiles', 1 => '1 étoile']),

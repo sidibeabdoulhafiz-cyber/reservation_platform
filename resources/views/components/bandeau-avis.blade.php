@@ -1,5 +1,7 @@
 @php
-    $avis = \App\Models\Avis::publics()->with(['user', 'evenement:id,titre'])->latest('publie_at')->limit(24)->get();
+    // Un administrateur connecté voit aussi ses essais, à la place exacte où le public voit les avis.
+    $admin = auth()->user()?->role === 'admin';
+    $avis = \App\Models\Avis::query()->when($admin, fn ($q) => $q->publies(), fn ($q) => $q->publics())->with(['user', 'evenement:id,titre'])->latest('publie_at')->limit(24)->get();
     // Chaque moitié du ruban doit dépasser la largeur d'un grand écran, sinon un vide apparaît.
     $fois = $avis->isEmpty() ? 0 : (int) ceil(8 / $avis->count());
     $defile = $avis->count() >= 3;
@@ -32,7 +34,7 @@
                                     <p class="avis-qui"><b>{{ $a->nomPublic() }}</b>
                                         <span role="img" aria-label="{{ $a->note }} étoiles sur 5">@for ($i = 1; $i <= 5; $i++)<x-etoile :pleine="$i <= $a->note" size="14" />@endfor</span></p>
                                     @if ($a->texte)<p class="avis-dit">{{ $a->texte }}</p>@endif
-                                    <small>{{ $a->evenement?->titre }}</small>
+                                    <small>@if ($admin && $a->estEssai())<b class="avis-essai">Essai, visible par vous seul</b> · @endif{{ $a->evenement?->titre }}</small>
                                 </div>
                             </li>
                         @endforeach
@@ -58,6 +60,7 @@
         .avis-qui b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .avis-qui span { flex: none; display: inline-flex; }
         .avis-dit { margin: 4px 0 2px; font-size: 14.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+        .avis-essai { color: var(--brand); }
         .avis-ruban small { display: block; color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .avis-route:not(.defile) .avis-ruban { width: auto; justify-content: center; padding: 0 16px; }
         .avis-route:not(.defile) .avis-ruban ul { flex-wrap: wrap; justify-content: center; row-gap: 14px; }

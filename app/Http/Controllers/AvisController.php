@@ -21,10 +21,6 @@ class AvisController extends Controller
         $note = (int) $request->query('note');
         $refus = $this->refus($user, $evenement);
         $essai = $refus && $this->estEssai($user);
-        // Essai envoyé par un administrateur : son avis n'est qu'affiché, jamais enregistré.
-        if ($essai && ($saisi = $request->session()->get('avis_essai'))) {
-            $avis = (new Avis($saisi))->setRelation('user', $user);
-        }
         $fini = $avis && ! $request->boolean('modifier') && ! $request->session()->has('errors') && ! $request->session()->has('avis_refus');
 
         return response()->view('pages.avis', [
@@ -62,10 +58,6 @@ class AvisController extends Controller
             return redirect()->to($lien)->withErrors($data)->withInput($request->except('photo'));
         }
 
-        if ($refus) {
-            return redirect()->to($lien)->with('avis_ok', true)->with('avis_essai', ['note' => (int) $request->input('note'), 'texte' => trim(strip_tags((string) $request->input('texte'))) ?: null]);
-        }
-
         $avis = Avis::firstOrNew(['user_id' => $user->id, 'evenement_id' => $evenement->id]);
         if ($request->hasFile('photo')) {
             $ancienne = $avis->photo_path;
@@ -85,9 +77,6 @@ class AvisController extends Controller
     public function accord(Request $request, User $user, Evenement $evenement): RedirectResponse|Response
     {
         $this->verifier($request);
-        if ($this->refus($user, $evenement) && $this->estEssai($user)) {
-            return $request->expectsJson() ? response()->noContent() : redirect()->route('home');
-        }
         $avis = Avis::where('user_id', $user->id)->where('evenement_id', $evenement->id)->firstOrFail();
         $oui = $request->boolean('accord');
         $avis->update(['accord_public' => $oui, ...($oui ? [] : ['publie_at' => null])]);
@@ -105,7 +94,7 @@ class AvisController extends Controller
         };
     }
 
-    /** Lien reçu par « M'envoyer un essai » : l'administrateur parcourt toutes les étapes, sans compter dans les avis. */
+    /** Lien reçu par « M'envoyer un essai » : l'administrateur suit tout le chemin d'un avis (voir Avis::scopeEssais). */
     private function estEssai(User $user): bool
     {
         return $user->actif && $user->role === 'admin';

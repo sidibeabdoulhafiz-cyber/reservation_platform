@@ -173,7 +173,7 @@ Seuls les e-mails passés par Brevo sont retirés du quota Brevo. Le suivi a bes
 - Les réservations déjà faites affichent aussi leur bonne date.
 
 ## Compte des avis
-- **M'envoyer un essai** : vous parcourez toutes les étapes du client (étoiles, fenêtre Oui/Non, accueil). La page affiche « Essai » et cet avis n'est ni enregistré ni compté.
+- **M'envoyer un essai** : votre avis suit le même chemin que celui d'un client. Il arrive dans **Avis des clients** avec la mention « Essai ». Cliquez sur « Rendre public » : il s'affiche en bas de l'accueil, pour les administrateurs connectés seulement. Il n'entre ni dans le total ni dans la moyenne, et vous pouvez le supprimer.
 - **Avis des clients** : en haut, le nombre d'avis, la note moyenne, les nouveaux à lire et ceux qui sont publics. Un client compte pour un seul avis par événement : s'il le modifie, le total ne change pas.
 - Le tableau de bord montre les nouveaux avis, et **Remerciements** le nombre d'avis reçus par événement.
 

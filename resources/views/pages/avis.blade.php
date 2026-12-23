@@ -5,7 +5,7 @@
 @endphp
 <x-layouts.site title="Donner mon avis" :noindex="true" description="Votre avis sur votre voyage avec CotaTrans.">
     <div class="narrow avis-page">
-        @if ($essai)<p class="avis-info" role="status"><b>Essai</b> : vous voyez ce que voit le client. Cet avis ne sera ni enregistré ni compté.</p>@endif
+        @if ($essai)<p class="avis-info" role="status"><b>Essai</b> : vous suivez le même chemin qu’un client. Votre avis arrive dans « Avis des clients » avec la mention « Essai ». Le public ne le verra pas.</p>@endif
         @if ($refus)
             <section class="panel avis-merci">
                 <h1>{{ $evenement->titre }}</h1>

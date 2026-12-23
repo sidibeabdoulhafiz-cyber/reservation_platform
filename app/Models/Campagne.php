@@ -43,7 +43,7 @@ class Campagne extends Model
     /** Avis donnés pour l'événement remercié. */
     public function avis(): HasMany
     {
-        return $this->hasMany(Avis::class, 'evenement_id', 'evenement_id');
+        return $this->hasMany(Avis::class, 'evenement_id', 'evenement_id')->clients();
     }
 
     /** Clients visés par CE remerciement, avec les choix faits dans le formulaire. */
