@@ -35,7 +35,7 @@
                     <span><x-ico name="user" size="30" /></span>
                 @endif
                 <small>Photo</small>
-                <input type="file" accept="image/*" wire:model="photo" class="sr-only">
+                <input type="file" accept="image/jpeg,image/png,image/webp" wire:model="photo" class="sr-only">
             </label>
             <div class="cp-moi-champs">
                 <label class="field">Nom complet *

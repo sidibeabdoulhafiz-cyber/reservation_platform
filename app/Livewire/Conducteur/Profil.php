@@ -106,7 +106,7 @@ class Profil extends Component
         $data = $this->validate([
             'nom' => ['required', 'string', 'min:3', 'max:80'],
             'tel' => ['required', 'string', 'regex:/^\+?[0-9 ]{8,20}$/'],
-            'photo' => ['nullable', 'image', 'max:4096'],
+            'photo' => ['nullable', 'image', 'max:8192'],
             'vNom' => ['required', 'string', 'max:60'],
             'vMarque' => ['nullable', 'string', 'max:80'],
             'vCouleur' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'],

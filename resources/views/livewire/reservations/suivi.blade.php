@@ -25,6 +25,16 @@
         </a>
     @endif
 
+    @if ($r->remboursement_a_faire && ! $r->rembourse_at && (int) $r->user_id === (int) auth()->id())
+        <section class="panel noprint" style="margin-bottom:20px">
+            <h2 style="font-size:1.15rem;margin:0 0 6px">{{ $r->rembourse_client === 'non' ? 'Vous attendez votre remboursement' : 'Remboursement en cours' }}</h2>
+            <p style="margin:0 0 12px">Vous devez recevoir <b>{{ $montantTxt }}</b>. Dès que l’argent est arrivé, dites-le-nous ici.</p>
+            <button type="button" class="btn" data-q-ouvrir>J’ai été remboursé</button>
+        </section>
+    @elseif ($r->rembourse_at)
+        <div class="alert" role="status" style="margin:8px 0 20px"><span>Remboursement de <b>{{ $montantTxt }}</b> noté le {{ $r->rembourse_at->format('d/m/Y') }}.</span></div>
+    @endif
+
     @if ($etape !== 'close')
         <ol class="progress noprint" aria-label="Avancement">
             <li class="done">Réservé</li>
@@ -206,7 +216,7 @@
             <div class="ps-head"><span class="num">2</span><h3>Envoyez la capture du reçu</h3></div>
 
             <label class="drop" :class="{ filled: apercu }">
-                <input type="file" accept="image/*" x-ref="file" @change="choisir($event)">
+                <input type="file" accept="image/jpeg,image/png,image/webp" x-ref="file" @change="choisir($event)">
                 <span class="drop-empty" x-show="!apercu">
                     <span class="drop-ico" aria-hidden="true"><x-ico name="camera" size="28" /></span>
                     <b>Ajouter la capture du reçu Wave</b>

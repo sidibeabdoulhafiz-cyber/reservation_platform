@@ -58,7 +58,8 @@ class CalendrierController extends Controller
 
         return response($ics, 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',
-            'Content-Disposition' => 'attachment; filename="cotatrans-'.$evt->slug.'.ics"',
+            // iPhone : « inline » ouvre directement « Ajouter au calendrier » ; en pièce jointe, le fichier se perd dans Téléchargements.
+            'Content-Disposition' => (preg_match('/iPhone|iPad|iPod/', (string) request()->userAgent()) ? 'inline' : 'attachment').'; filename="cotatrans-'.$evt->slug.'.ics"',
         ]);
     }
 

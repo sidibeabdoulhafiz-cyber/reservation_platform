@@ -11,7 +11,7 @@
                    try {
                        const f = await this.charger();
                        if (navigator.canShare && navigator.canShare({ files: [f] })) {
-                           try { await navigator.share({ files: [f], title: f.name }); } catch (e) { if (e.name !== 'AbortError') { this.telecharger(f); this.info = 'PDF enregistré : joignez-le dans WhatsApp ou un e-mail.'; } }
+                           try { await navigator.share({ files: [f], title: f.name }); } catch (e) { if (e.name === 'NotAllowedError') this.info = 'Votre PDF est prêt. Touchez encore « Envoyer le PDF ».'; else if (e.name !== 'AbortError') { this.telecharger(f); this.info = 'PDF enregistré : joignez-le dans WhatsApp ou un e-mail.'; } }
                        } else { this.telecharger(f); this.info = 'PDF enregistré : joignez-le dans WhatsApp ou un e-mail.'; }
                    } catch (e) { this.info = 'Le PDF n’a pas pu être chargé. Vérifiez votre connexion et réessayez.'; }
                    this.occupe = false;

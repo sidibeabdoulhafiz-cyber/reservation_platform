@@ -53,6 +53,22 @@
                 </details>
             </div>
         @endif
+        @if ($confirmesClient->isNotEmpty())
+            <div class="rmb-s" wire:key="confirmes-client">
+                <details open wire:ignore.self wire:key="confirmes-client-liste">
+                    <summary style="margin-top:0">Remboursements confirmés par les clients ({{ $confirmesClient->count() }})</summary>
+                    <ul>
+                        @foreach ($confirmesClient as $c)
+                            <li wire:key="cc-{{ $c->id }}">
+                                <span><b>{{ $c->user?->name ?? 'Client supprimé' }}</b><small>{{ $c->ref }}{{ $c->depart ? ' · '.$c->depart->nom : '' }} · {{ $f($c->montant) }}</small><small>A répondu « Oui » le {{ $c->rembourse_client_at->format('d/m à H\hi') }}</small></span>
+                                <x-filament::badge color="success">Remboursé</x-filament::badge>
+                                {{ ($this->remettreAction)(['r' => $c->id]) }}
+                            </li>
+                        @endforeach
+                    </ul>
+                </details>
+            </div>
+        @endif
         <div class="rmb">
             <div>
                 <h3>Départs peu remplis ({{ $imminents->count() }})</h3>

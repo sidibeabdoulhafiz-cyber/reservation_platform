@@ -51,6 +51,7 @@ final class ListeRemboursements
             'groupe' => $r->depart ? $r->depart->nom.' · '.$r->depart->evenement?->titre.' · '.$r->depart->depart_at->format('d/m/Y')
                 : ($r->estPaiementDeDossier() ? $r->libelleOffre() : ($r->titreAvecDate() ?: 'Autre')),
             'paiement' => $moyen,
+            'clientNon' => $r->remboursement_a_faire && $r->rembourse_client === 'non' ? $r->rembourse_client_at?->format('d/m à H\hi') : null,
             'reprise' => match (true) {
                 $r->enReprise() => 'attente',
                 $r->reprise_reponse === 'non' && ! $r->rembourse_at => 'non',

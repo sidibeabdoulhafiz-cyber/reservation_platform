@@ -182,6 +182,8 @@ class NouveautesNov24Test extends TestCase
         $this->assertStringContainsString('BEGIN:VEVENT', $ics);
         $this->assertStringContainsString('Carrefour de la Vie', $ics);
         $this->assertStringContainsString('TRIGGER:-PT1H', $ics);
+        // iPhone : s'ouvre dans le calendrier au lieu d'être téléchargé.
+        $this->withHeader('User-Agent', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1')->get(route('reservations.agenda', $r))->assertHeader('content-disposition', 'inline; filename="cotatrans-femua.ics"');
 
         $autre = User::factory()->create(['role' => 'client']);
         $this->actingAs($autre)->get(route('reservations.agenda', $r))->assertForbidden();

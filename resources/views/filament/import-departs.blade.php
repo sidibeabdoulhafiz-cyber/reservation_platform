@@ -17,6 +17,7 @@
         .cti-btn.danger { color: rgb(220,38,38); }
         .cti textarea, .cti input, .cti select { width: 100%; border: 1px solid rgba(100,116,139,.35); border-radius: .45rem; padding: .35rem .5rem; background: transparent; color: inherit; font: inherit; }
         .cti textarea { min-height: 7rem; font-family: ui-monospace, monospace; font-size: .8rem; }
+        @media (max-width: 860px) { .cti textarea, .cti input, .cti select { font-size: 16px; } }   /* moins de 16 px : l'iPhone zoome */
         .cti input:focus, .cti textarea:focus, .cti select:focus { outline: 2px solid rgba(59,130,246,.5); outline-offset: 0; }
         .cti-barre { height: .35rem; border-radius: 99px; background: rgba(100,116,139,.2); overflow: hidden; }
         .cti-barre div { height: 100%; background: rgb(59,130,246); transition: width .2s; }

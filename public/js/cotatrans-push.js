@@ -48,7 +48,8 @@
             if (carte.dataset.pret) return;
             carte.dataset.pret = '1';
             if (!possible) {
-                if (iphone) dire(carte, 'Sur iPhone : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite CotaTrans depuis cette icône pour activer les notifications.', false);
+                if (iphone && window.navigator.standalone) dire(carte, 'Pour les notifications, mettez votre iPhone à jour : iOS 16.4 au minimum (Réglages, Général, Mise à jour logicielle).', false);
+                else if (iphone) dire(carte, 'Sur iPhone : touchez Partager, puis « Sur l’écran d’accueil ». Ouvrez ensuite CotaTrans depuis cette icône pour activer les notifications.', false);
                 return;
             }
             if (Notification.permission === 'denied') { dire(carte, 'Les notifications sont bloquées. Autorisez-les pour ce site dans les réglages de votre navigateur.', false); return; }
@@ -122,7 +123,7 @@
             return;
         }
         // iPhone : Apple n'autorise les notifications que pour l'application posée sur l'écran d'accueil.
-        if (iphone) setTimeout(function () { quandLibre(f, function () { f.hidden = false; }); }, 1800);
+        if (iphone && !window.navigator.standalone) setTimeout(function () { quandLibre(f, function () { f.hidden = false; }); }, 1800);
     }
 
     document.addEventListener('click', function (e) {

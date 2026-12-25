@@ -154,7 +154,7 @@
         /* Fenêtre d'accord */
         .avis-fen { border: 0; padding: 0; width: min(440px, calc(100vw - 28px)); max-height: calc(100dvh - 28px); overflow: auto; border-radius: 26px; color: var(--fg); text-align: center; background: radial-gradient(90% 60% at 50% 0%, var(--accent-soft), transparent 72%) #fff; box-shadow: 0 30px 80px -20px rgba(6, 29, 54, .55), 0 0 0 5px rgba(255, 255, 255, .22); }
         .avis-fen[open] { animation: avis-entre .46s cubic-bezier(.2, 1.25, .35, 1); }
-        .avis-fen::backdrop { background: rgba(6, 29, 54, .62); backdrop-filter: blur(5px); animation: avis-voile .3s ease-out; }
+        .avis-fen::backdrop { background: rgba(6, 29, 54, .62); -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px); animation: avis-voile .3s ease-out; }
         .avis-fen.part { opacity: 0; transform: translateY(14px) scale(.97); transition: opacity .18s, transform .18s; }
         .avis-fen.part::backdrop { opacity: 0; transition: opacity .18s; }
         .avis-page .avis-fen form, .avis-fen-ok { display: block; padding: 28px 22px 22px; }

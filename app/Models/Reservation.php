@@ -15,13 +15,27 @@ class Reservation extends Model
         'quantite', 'passagers', 'prix_unitaire', 'prix_initial', 'promotion_id', 'montant', 'statut', 'expire_at',
         'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement', 'voyage_groupe_id', 'jour_j_at', 'renfort_at',
         'pour_tiers', 'passagers_tel', 'proches_masques_at', 'reprise_proposee_at', 'reprise_reponse', 'reprise_reponse_at',
+        'a_rembourser_at', 'rembourse_question_at', 'rembourse_client', 'rembourse_client_at',
     ];
+
+    protected static function booted(): void
+    {
+        // Dès qu'une réservation devient « à rembourser » : date gardée, et le client pourra être interrogé (une fois) plus tard.
+        static::saving(function (self $r) {
+            if ($r->remboursement_a_faire && $r->isDirty('remboursement_a_faire')) {
+                $r->forceFill(['a_rembourser_at' => now(), 'rembourse_question_at' => null, 'rembourse_client' => null, 'rembourse_client_at' => null]);
+            }
+        });
+    }
 
     protected function casts(): array
     {
         return [
             'remboursement_a_faire' => 'boolean',
             'rembourse_at' => 'datetime',
+            'a_rembourser_at' => 'datetime',
+            'rembourse_question_at' => 'datetime',
+            'rembourse_client_at' => 'datetime',
             'type' => ReservationType::class,
             'statut' => ReservationStatus::class,
             'quantite' => 'integer',

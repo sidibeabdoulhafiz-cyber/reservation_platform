@@ -14,6 +14,7 @@ use App\Models\Depart;
 use App\Models\Reservation;
 use App\Support\ListeRemboursements;
 use App\Support\PaiementJourJ;
+use App\Support\QuestionRemboursement;
 use App\Support\SuiviReprises;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -54,6 +55,17 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             ->action(function (array $arguments) {
                 $fait = app(MarquerRembourse::class)->handle(Reservation::findOrFail($arguments['r'] ?? 0), auth()->user());
                 Notification::make()->title($fait ? 'Remboursement noté' : 'Déjà noté comme remboursé')->color($fait ? 'success' : 'warning')->send();
+            });
+    }
+
+    public function remettreAction(): Action
+    {
+        return Action::make('remettre')->label('Pas encore remboursé')->color('gray')->size('sm')
+            ->requiresConfirmation()->modalHeading('Remettre ce client à rembourser ?')
+            ->modalDescription('Si le client a répondu « Oui » par erreur. Il revient dans la liste « À rembourser maintenant ».')
+            ->action(function (array $arguments) {
+                $fait = app(MarquerRembourse::class)->remettre(Reservation::findOrFail($arguments['r'] ?? 0), auth()->user());
+                Notification::make()->title($fait ? 'Client remis dans la liste' : 'Déjà changé')->color($fait ? 'success' : 'warning')->send();
             });
     }
 
@@ -158,6 +170,7 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             'reprises' => ['places' => (int) $reprenables->where('reprise_reponse', null)->sum('quantite'), 'attente' => (int) $reprenables->filter->enReprise()->sum('quantite')],
             'personnes' => (int) $aFaire->sum('places'),
             'montant' => (int) $aFaire->sum('montant'),
+            'confirmesClient' => QuestionRemboursement::confirmes(),
             'groupes' => $aFaire->groupBy('groupe'),
             'lien' => ReservationResource::getUrl('index', ['filters' => ['remboursement_a_faire' => ['value' => '1']]]),
         ];

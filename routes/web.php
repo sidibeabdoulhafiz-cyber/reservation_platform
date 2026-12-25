@@ -110,6 +110,8 @@ Route::middleware(['auth', 'code'])->group(function () {
     Route::get('/mes-reservations', MyReservations::class)->name('reservations.index');
     Route::get('/transport-prive/{reservationVip}', \App\Livewire\Vip\Suivi::class)->name('vip.suivi');
     Route::get('/reservations/{reservation}', Suivi::class)->name('reservations.show');
+    Route::post('/reservations/{reservation}/remboursement', [\App\Http\Controllers\RemboursementClientController::class, 'repondre'])->middleware('throttle:20,1')->name('remboursement.repondre');
+    Route::post('/reservations/{reservation}/remboursement/vue', [\App\Http\Controllers\RemboursementClientController::class, 'vue'])->middleware('throttle:20,1')->name('remboursement.vue');
     Route::get('/reservations/{reservation}/imprimer', ImpressionController::class)->name('reservations.imprimer');
     Route::get('/reservations/{reservation}/agenda.ics', CalendrierController::class)->name('reservations.agenda');
 

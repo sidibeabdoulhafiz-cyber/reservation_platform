@@ -130,27 +130,47 @@
         if (!zone || zone.dataset.ready) return;
         zone.dataset.ready = '1';
         const scanner = new Html5Qrcode('lecteur');
-        Html5Qrcode.getCameras().then((cameras) => {
-            const id = cameras.at(-1)?.id;
-            if (!id) {
-                const aide = document.getElementById('camera-aide');
-                if (aide) aide.textContent = 'Aucune caméra détectée. Saisissez le numéro du billet.';
-                return;
-            }
-            let dernier = '', quand = 0;
-            scanner.start(id, { fps: 8, qrbox: 220 }, (texte) => {
-                // Évite de valider dix fois le même QR pendant qu'il reste devant la caméra.
-                if (texte === dernier && Date.now() - quand < 4000) return;
-                dernier = texte; quand = Date.now();
-                if (navigator.vibrate) navigator.vibrate(60);
-                $wire.set('numero', texte, false);
-                $wire.verifier();
+        const aide = (t) => { const a = document.getElementById('camera-aide'); if (a) a.textContent = t; };
+        const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        let dernier = '', quand = 0;
+        const lu = (texte) => {
+            // Évite de valider dix fois le même QR pendant qu'il reste devant la caméra.
+            if (texte === dernier && Date.now() - quand < 4000) return;
+            dernier = texte; quand = Date.now();
+            if (navigator.vibrate) navigator.vibrate(60);
+            $wire.set('numero', texte, false);
+            $wire.verifier();
+        };
+        const options = { fps: 10, qrbox: 220 };
+        // Caméra arrière principale. Prendre la dernière de la liste donnait l'ultra grand-angle sur les iPhone à plusieurs objectifs.
+        const ouvrir = () => scanner.start({ facingMode: 'environment' }, options, lu).catch((e) => {
+            if (/NotAllowed|Permission/i.test(String(e))) throw e;
+            return Html5Qrcode.getCameras().then((cameras) => {
+                const c = cameras.find((x) => /back|arri[èe]re|rear|environment/i.test(x.label)) || cameras[cameras.length - 1];
+                if (!c) throw new Error('aucune');
+                return scanner.start(c.id, options, lu);
             });
-        }).catch(() => {
-            const aide = document.getElementById('camera-aide');
-            if (aide) aide.textContent = window.isSecureContext
-                ? 'Caméra refusée. Autorisez-la ou saisissez le numéro.'
-                : 'Caméra indisponible hors localhost sans HTTPS. Saisissez le numéro.';
+        });
+        const echec = (e) => aide(!window.isSecureContext ? 'Caméra indisponible sans HTTPS. Saisissez le numéro.'
+            : /aucune|NotFound/i.test(String(e)) ? 'Aucune caméra détectée. Saisissez le numéro du billet.'
+            : iphone ? 'Caméra refusée. Sur iPhone : Réglages, Apps, Safari, Appareil photo, Autoriser. Puis rouvrez cette page, ou saisissez le numéro.'
+            : 'Caméra refusée. Autorisez-la ou saisissez le numéro.');
+        ouvrir().catch(echec);
+
+        // iPhone : après un appel ou un passage par une autre application, l'image reste figée. On relance la caméra au retour.
+        let relance = false;
+        document.addEventListener('visibilitychange', async function retour() {
+            if (!document.body.contains(zone)) { document.removeEventListener('visibilitychange', retour); return; }
+            if (document.visibilityState !== 'visible' || relance) return;
+            relance = true;
+            await new Promise((r) => setTimeout(r, 600));
+            const video = zone.querySelector('video');
+            const piste = video?.srcObject?.getVideoTracks?.()[0];
+            if (video && (!piste || piste.readyState === 'ended' || piste.muted || video.paused)) {
+                try { await scanner.stop(); } catch (e) {}
+                await ouvrir().catch(echec);
+            }
+            relance = false;
         });
     };
     if (!document.getElementById('html5-qrcode-src')) {

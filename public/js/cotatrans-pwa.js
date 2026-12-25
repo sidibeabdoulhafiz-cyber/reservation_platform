@@ -11,8 +11,23 @@
     var dejaInstallee = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
     var ua = navigator.userAgent || '';
     var estIphone = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    var estSafariIos = estIphone && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+    // Safari, et Chrome ou Edge depuis iOS 16.4. Pas les pages ouvertes dans Facebook, Instagram ou TikTok.
+    var peutPoser = estIphone && /Safari/.test(ua) && !/FBAN|FBAV|Instagram|TikTok|musical_ly|FxiOS|OPiOS/.test(ua);
     var invite = null;
+
+    // Safari n'applique les effets d'appui (:active) que si la page écoute les touchers.
+    document.addEventListener('touchstart', function () {}, { passive: true });
+
+    // Retour en arrière sur iPhone : Safari remontre l'ancienne page telle quelle (« à payer » après un paiement). On la recharge.
+    window.addEventListener('pageshow', function (e) {
+        if (e.persisted && /^\/(reservations|mes-reservations|mon-trajet|reprise|controle)(\/|$)/.test(location.pathname)) location.reload();
+    });
+
+    // Application posée sur l'écran d'accueil de l'iPhone : un PDF ouvert à la place de la page n'a pas de bouton retour.
+    if (dejaInstallee && estIphone) document.addEventListener('click', function (e) {
+        var a = e.target.closest('a[href*="dl=1"]');
+        if (a) a.target = '_blank';
+    }, true);
 
     function boutons() { return document.querySelectorAll('[data-installer-app]'); }
     function montrer(oui) { boutons().forEach(function (b) { b.hidden = !oui; }); }
@@ -27,8 +42,8 @@
     window.addEventListener('appinstalled', function () { invite = null; montrer(false); });
 
     document.addEventListener('DOMContentLoaded', function () {
-        // iPhone : Apple ne propose pas d'invite automatique, on explique la marche à suivre (Safari seulement).
-        if (estSafariIos) montrer(true);
+        // iPhone : Apple ne propose pas d'invite automatique, on explique la marche à suivre .
+        if (peutPoser) montrer(true);
 
         document.addEventListener('click', function (e) {
             var b = e.target.closest('[data-installer-app]');

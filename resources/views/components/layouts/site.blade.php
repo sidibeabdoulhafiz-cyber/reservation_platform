@@ -380,11 +380,12 @@
     @endif
 
     <x-inviter-push />
+    <x-question-remboursement />
 
     <dialog id="aide-installer-iphone" class="aide-installer" aria-label="Installer CotaTrans sur iPhone">
         <h2 style="font-size:1.2rem">Installer CotaTrans sur iPhone</h2>
         <ol style="padding-left:20px;line-height:1.7;margin:0 0 16px">
-            <li>Dans Safari, touchez le bouton <b>Partager</b> (le carré avec une flèche vers le haut).</li>
+            <li>Touchez le bouton <b>Partager</b> (le carré avec une flèche vers le haut). Vous ne le voyez pas ? Touchez d’abord <b>•••</b>.</li>
             <li>Faites défiler et touchez <b>« Sur l’écran d’accueil »</b>.</li>
             <li>Touchez <b>Ajouter</b>. L’icône CotaTrans apparaît sur votre écran.</li>
         </ol>

@@ -42,6 +42,8 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 96px; }
 body { margin: 0; color: var(--fg); font: 16px/1.6 var(--body); background: var(--bg); min-height: 100vh; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+@supports (min-height: 100dvh) { body { min-height: 100dvh; } }
+button { color: inherit; }   /* iPhone : sans couleur indiquée, Safari écrit le texte des boutons en bleu */
 img { max-width: 100%; display: block; }
 a { color: inherit; }
 ::selection { background: var(--accent); color: #fff; }
@@ -180,6 +182,11 @@ legend .num { width: 30px; height: 30px; border-radius: 10px; background: var(--
 .field input, .field select, .field textarea, .panel input[type=text], .panel input[type=email], .panel input[type=password], .panel input[type=number], .panel input[type=tel], .auth input[type=text], .auth input[type=email], .auth input[type=password], .auth input[type=tel] {
     font: 400 16px var(--body); background: #fff; border: 1.5px solid var(--line-strong); border-radius: 14px; padding: 12px 16px; width: 100%; min-height: 54px; color: var(--fg); transition: border-color .15s, box-shadow .15s;
 }
+/* iPhone : Safari dessine lui-même les dates et heures (texte centré, champ qui déborde), les listes et la recherche. */
+.field input[type=date], .field input[type=time], .field input[type=datetime-local] { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; }
+input::-webkit-date-and-time-value { text-align: left; min-height: 1.5em; }
+input[type=search] { -webkit-appearance: none; appearance: none; }
+.field select { -webkit-appearance: none; appearance: none; padding-right: 44px; text-overflow: ellipsis; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230C4173' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 20px; }
 .field input::placeholder, .panel input::placeholder { color: #9aa5b4; }
 .field input:hover, .field select:hover, .field textarea:hover { border-color: #b9b1a3; }
 .field input:focus, .field select:focus, .field textarea:focus, .panel input:focus, .auth input:focus { border-color: var(--brand); outline: none; box-shadow: 0 0 0 4px rgba(12,65,115,.12); }
@@ -521,3 +528,22 @@ img, svg, video, canvas, iframe { max-width: 100%; }
 .nav-main .menu-pop a { color: var(--fg); padding: 11px 12px; font: 500 15px var(--body); border-radius: 12px; }
 .nav-main .menu-pop a:hover { background: var(--brand-soft); color: var(--brand); }
 @media (min-width: 861px) and (max-width: 1100px) { .menu-offres summary { padding: 8px 10px; font-size: 14.5px; } }
+
+/* ---------- iPhone et téléphones ---------- */
+/* Au doigt, l'effet de survol restait collé après un toucher : seulement un retour à l'appui. */
+@media (hover: none) {
+    .btn:hover, .cta:hover, .card:hover, .sh:hover, .app-btn:hover, .socials a:hover, .foot-col a:hover, .wa-float:hover, .card:hover .cover img, .btn:hover .ico:last-child, .cta:hover .ico:last-child { transform: none; }
+    .card:hover { box-shadow: var(--shadow-sm); border-color: var(--line); }
+    .wa-float:hover .wa-tip { opacity: 0; }
+    .btn:active, .cta:active, .card:active { transform: scale(.985); }
+}
+@media (pointer: coarse) {
+    .nav-btn { min-height: 44px; }
+}
+@media (max-width: 600px) { .annonce-x::after { content: ''; position: absolute; width: 48px; height: 48px; } }
+/* Téléphone couché : rien sous l'encoche. */
+@media (orientation: landscape) and (max-height: 500px) {
+    .nav, .wrap, .bleed > .in, .site-foot .in, .annonce-in { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+    .tabbar { left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); }
+    .wa-float { right: max(18px, env(safe-area-inset-right)); }
+}
