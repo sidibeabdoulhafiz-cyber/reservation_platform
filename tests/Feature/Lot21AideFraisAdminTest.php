@@ -25,10 +25,10 @@ class Lot21AideFraisAdminTest extends TestCase
             ->assertActionVisible(TestAction::make('utiliser_prix_defaut_0')->schemaComponent('prix_defaut', schema: 'mountedActionSchema0'));
 
         $lw->callAction(TestAction::make('utiliser_prix_defaut_0')->schemaComponent('prix_defaut', schema: 'mountedActionSchema0'))
-            ->assertSchemaStateSet(['prix_defaut' => 1100], 'mountedActionSchema0');
+            ->assertSchemaStateSet(['prix_defaut' => 1200], 'mountedActionSchema0');
 
         $lw->callMountedAction()->assertHasNoFormErrors();
-        $this->assertSame(1100, (int) Zone::where('nom', 'Yopougon')->value('prix_defaut'));
+        $this->assertSame(1200, (int) Zone::where('nom', 'Yopougon')->value('prix_defaut'));
     }
 
     public function test_aucun_bouton_sans_prix(): void

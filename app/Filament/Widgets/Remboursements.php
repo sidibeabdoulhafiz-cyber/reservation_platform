@@ -2,9 +2,11 @@
 
 namespace App\Filament\Widgets;
 
+use App\Actions\Departs\EvaluerSeuil;
 use App\Actions\Reservations\MarquerRembourse;
 use App\Enums\ReservationStatus;
 use App\Filament\Resources\Reservations\ReservationResource;
+use App\Filament\Support\AnnulationDepart;
 use App\Models\Depart;
 use App\Models\Reservation;
 use App\Support\ListeRemboursements;
@@ -19,7 +21,7 @@ use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\On;
 
-/** Remboursements imminents (départs sous le seuil de places) et remboursements à faire. */
+/** Départs peu remplis à décider (maintenir ou annuler, jamais automatique) et remboursements à faire. */
 class Remboursements extends Widget implements HasActions, HasSchemas
 {
     use InteractsWithActions, InteractsWithSchemas;
@@ -49,6 +51,26 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             });
     }
 
+    public function maintenirAction(): Action
+    {
+        return Action::make('maintenir')->label('Maintenir')->icon('heroicon-o-check')->color('success')->size('sm')
+            ->requiresConfirmation()->modalHeading(fn (array $arguments) => 'Maintenir le départ '.Depart::find($arguments['d'] ?? 0)?->nom.' ?')
+            ->modalDescription('Le car part même s’il n’est pas assez rempli. Le départ ne sera plus signalé.')
+            ->action(function (array $arguments) {
+                $fait = app(EvaluerSeuil::class)->maintenir(Depart::findOrFail($arguments['d'] ?? 0), auth()->user());
+                Notification::make()->title($fait ? 'Départ maintenu' : 'Déjà décidé')->color($fait ? 'success' : 'warning')->send();
+            });
+    }
+
+    public function annulerDepartAction(): Action
+    {
+        return Action::make('annulerDepart')->label('Annuler ce départ')->icon('heroicon-o-x-circle')->color('danger')->outlined()->size('sm')
+            ->requiresConfirmation()->modalHeading(fn (array $arguments) => 'Annuler le départ '.Depart::find($arguments['d'] ?? 0)?->nom.' ?')
+            ->modalDescription(fn (array $arguments) => ($d = Depart::find($arguments['d'] ?? 0)) ? EvaluerSeuil::consequences($d) : '')
+            ->modalSubmitActionLabel('Oui, annuler ce départ')
+            ->action(fn (array $arguments) => AnnulationDepart::executer(Depart::findOrFail($arguments['d'] ?? 0)));
+    }
+
     protected function getViewData(): array
     {
         $aFaire = ListeRemboursements::aFaire();
@@ -64,7 +86,7 @@ class Remboursements extends Widget implements HasActions, HasSchemas
         ];
     }
 
-    /** Départs des prochains jours, avec des clients, qui seraient annulés si la règle était appliquée maintenant (même calcul qu'EvaluerSeuil). */
+    /** Départs des prochains jours, avec des clients, encore sous le seuil de places (même calcul qu'EvaluerSeuil) : à l'administrateur de décider. */
     public static function imminents(): Collection
     {
         $seuil = (int) config('cotatrans.seuil_maintien_pourcent', 50);

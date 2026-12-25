@@ -63,6 +63,14 @@ class AFaire extends Widget
                 'icone' => 'heroicon-o-truck',
             ],
             [
+                'n' => Remboursements::imminents()->filter(fn (array $l) => $l['decision']->isPast())->count(),
+                'titre' => 'Départs peu remplis',
+                'aide' => 'À maintenir ou annuler ci-dessous',
+                'url' => DepartResource::getUrl(),
+                'couleur' => '#FB7212',
+                'icone' => 'heroicon-o-exclamation-triangle',
+            ],
+            [
                 'n' => (int) Reservation::where('remboursement_a_faire', true)->whereNull('rembourse_at')->sum('quantite'),
                 'titre' => 'Personnes à rembourser',
                 'aide' => 'Détail dans « Remboursements »',

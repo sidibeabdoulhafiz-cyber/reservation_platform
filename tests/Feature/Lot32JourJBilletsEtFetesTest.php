@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Departs\EvaluerSeuil;
+use App\Support\Fetes;
 use App\Actions\Reservations\CancelReservation;
 use App\Actions\Reservations\ChoisirJourJ;
 use App\Actions\Reservations\CreateReservation;
@@ -181,7 +182,8 @@ class Lot32JourJBilletsEtFetesTest extends TestCase
 
         $this->depart->update(['seuil_evalue_at' => null]);
         Setting::set('jour_j_compte_seuil', '0');
-        $this->assertSame('annule', app(EvaluerSeuil::class)->handle($this->depart));
+        $this->assertSame('a_decider', app(EvaluerSeuil::class)->handle($this->depart));
+        $this->assertTrue(app(EvaluerSeuil::class)->annuler($this->depart, User::factory()->create(['role' => 'admin', 'actif' => true])));
         $this->assertFalse((bool) $r->fresh()->remboursement_a_faire);
         Mail::assertSent(DepartAnnule::class, fn ($m) => str_contains($m->render(), 'rien à payer'));
     }
@@ -243,5 +245,69 @@ class Lot32JourJBilletsEtFetesTest extends TestCase
             ->call('save')->assertHasNoErrors();
         $this->assertSame('0', Setting::get('decor_mails'));
         $this->assertSame(['non', '0', '4'], [Setting::get('decor_noel'), Setting::get('jour_j_actif'), Setting::get('jour_j_places_max')]);
+    }
+
+    public function test_fetes_de_l_annee_aux_bonnes_dates(): void
+    {
+        foreach (['2027-02-07' => null, '2027-02-08' => 'ramadan', '2027-02-14' => 'ramadan', '2027-03-08' => 'femmes', '2027-03-09' => 'korite', '2027-03-12' => null,
+            '2027-03-28' => 'paques', '2027-03-30' => null, '2027-05-01' => 'travail', '2027-05-16' => 'tabaski', '2027-05-30' => 'meres', '2027-06-20' => 'peres',
+            '2027-08-07' => 'independance', '2027-08-14' => 'maouloud', '2027-08-15' => 'assomption', '2027-11-15' => 'paix', '2027-12-25' => 'noel',
+            '2028-01-03' => 'nouvel-an', '2028-04-16' => 'paques', '2029-02-13' => 'ramadan', '2031-02-14' => 'valentin', '2031-01-02' => 'nouvel-an', '2031-01-10' => 'ramadan'] as $jour => $attendu) {
+            $this->travelTo($jour.' 10:00');
+            $this->assertSame($attendu, Fetes::enCours(), $jour);
+        }
+    }
+
+    public function test_chaque_bande_s_affiche_sur_l_accueil_seulement(): void
+    {
+        $this->travelTo('2027-10-05 10:00');
+        $r = $this->jourJ();
+        $this->get('/')->assertOk()->assertDontSee('class="fm noprint"', false);
+        foreach (Fetes::BANDES as $cle => $b) {
+            Setting::set(Fetes::reglage($cle), 'oui');
+            $html = $this->get('/')->assertOk()->assertSee($b['titre'])->assertSee('class="fm noprint"', false)->assertDontSee('fete-chute', false)->getContent();
+            foreach ([...$b['gauche'], ...$b['droite']] as $m) {
+                $this->assertStringContainsString('id="m-'.$m.'"', $html);
+            }
+            $this->assertStringNotContainsString('images/fetes', (new BilletsConfirmes($r))->render());   // pas d'image cassée dans les e-mails
+            Setting::set(Fetes::reglage($cle), 'auto');
+        }
+        Setting::set('decor_ramadan', 'oui');
+        $this->travelTo('2027-12-25 10:00');
+        $this->assertSame('ramadan', Fetes::enCours());   // un essai de l'administrateur passe avant le décor du jour
+        $this->get(route('contact'))->assertOk()->assertDontSee('class="fm noprint"', false);
+    }
+
+    public function test_l_admin_corrige_la_date_annoncee(): void
+    {
+        $this->travelTo('2027-03-01 10:00');
+        Setting::set('wave_link', 'https://pay.wave.com/m/M_ci_x/c/ci/');
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'actif' => true]));
+        Livewire::test(Settings::class)->assertSee('Date officielle : Korité')->assertSee('du 9 mars au 11 mars 2027')
+            ->set('data.date_korite', '2027-03-10')->set('data.decor_paques', 'non')->call('save')->assertHasNoErrors();
+
+        $this->assertSame('2027-03-10', Setting::get('date_korite'));
+        Setting::set('decor_femmes', 'non');
+        $this->travelTo('2027-03-09 10:00');
+        $this->assertSame('ramadan', Fetes::enCours());
+        $this->travelTo('2027-03-10 10:00');
+        $this->assertSame('korite', Fetes::enCours());
+        $this->travelTo('2027-03-28 10:00');
+        $this->assertNull(Fetes::enCours());
+        $this->travelTo('2028-02-26 10:00');   // l'année suivante, la date calculée reprend
+        $this->assertSame('korite', Fetes::enCours());
+    }
+
+    public function test_annuler_a_la_main_une_reservation_payee_la_met_a_rembourser(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'actif' => true]);
+        $payee = $this->reserver(2);
+        $payee->update(['statut' => 'payee']);
+        app(CancelReservation::class)->handle($payee, $admin);
+        $this->assertTrue($payee->fresh()->remboursement_a_faire);
+
+        $impayee = $this->reserver(1);
+        app(CancelReservation::class)->handle($impayee, $admin);
+        $this->assertFalse((bool) $impayee->fresh()->remboursement_a_faire);
     }
 }

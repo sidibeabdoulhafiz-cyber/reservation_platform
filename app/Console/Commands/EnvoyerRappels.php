@@ -15,8 +15,8 @@ class EnvoyerRappels extends Command
 
     public function handle(): int
     {
-        // La veille, à partir de 9 h : départs de demain. On attend que la règle des 50 % soit passée (24 h avant),
-        // pour ne jamais donner rendez-vous à un client dont le départ serait annulé une heure plus tard.
+        // La veille, à partir de 9 h : départs de demain. Un départ peu rempli laisse d'abord à l'équipe
+        // le temps de décider (signalé 24 h avant) ; sans décision, il est maintenu et le rappel part.
         $veille = now()->hour >= 9
             ? $this->aRappeler('rappel_veille_at', now()->addDay()->startOfDay(), now()->addDay()->endOfDay())
                 ->filter(fn (Reservation $r) => $r->depart->seuil_evalue_at || $r->depart->depart_at->lte(now()->addHours(23)))

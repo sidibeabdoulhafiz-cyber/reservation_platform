@@ -276,6 +276,7 @@ class DepartResource extends Resource
                     ->url(fn ($record) => route('departs.liste', $record), shouldOpenInNewTab: true),
                 EditAction::make()->modalWidth('7xl')->after(fn (Depart $record) => self::apresEnregistrement($record)),
                 \App\Actions\Departs\CopierDepartsVersJour::actionLigne(),
+                \App\Filament\Support\AnnulationDepart::action(),
                 \App\Filament\Support\SuppressionDeparts::action(),
             ])
             ->toolbarActions([\App\Filament\Support\RetourDeparts::enMasse(), \App\Filament\Support\SuppressionDeparts::enMasse()]);

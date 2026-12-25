@@ -188,8 +188,8 @@ class Lot33PlacesEtVehiculesTest extends TestCase
     {
         $this->reserver(9);
         Livewire::actingAs($this->admin)->test(Remboursements::class)
-            ->assertSee('Remboursements imminents (1)')->assertSee('il en manque 5 pour partir')->assertSee('9 personnes, 45 000 FCFA');
+            ->assertSee('Départs peu remplis (1)')->assertSee('il en manque 5 pour atteindre 50 %')->assertSee('9 personnes, 45 000 FCFA');
         $this->reserver(5);
-        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee('Remboursements imminents (0)');
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee('Départs peu remplis (0)');
     }
 }

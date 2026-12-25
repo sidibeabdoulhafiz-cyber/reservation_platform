@@ -79,6 +79,8 @@
             <svg class="fete-parachute" viewBox="0 0 60 92" style="left:{{ $x }}%;animation-delay:{{ $delai }}s;color:{{ $couleur }}"><path d="M4 28C6-6 54-6 56 28c-7-6-12-6-17 0-6-6-12-6-18 0-5-6-10-6-17 0Z" fill="currentColor"/><path d="M21 28C20 10 25 2 30 2s10 8 9 26c-6-6-12-6-18 0Z" fill="#fff"/><path d="M4 28 26 60M21 28l7 32M39 28l-7 32M56 28 34 60" stroke="#8ea3bc" stroke-width="1.2" fill="none"/><svg x="16" y="58" width="28" height="30"><use href="#f-cadeau"/></svg></svg>
         @endforeach
     </div>
+@elseif ($fete !== 'nouvel-an')
+    @include('partials.fete-motifs')
 @else
     <div class="fete-bande noprint" aria-hidden="true">
         <div class="fete-etoiles"></div>

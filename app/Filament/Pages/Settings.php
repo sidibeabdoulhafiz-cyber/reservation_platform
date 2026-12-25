@@ -108,6 +108,8 @@ class Settings extends Page
             'email_reserve' => \App\Support\QuotaEmails::reserve(),
             'decor_noel' => \App\Support\Fetes::mode('decor_noel'),
             'decor_nouvel_an' => \App\Support\Fetes::mode('decor_nouvel_an'),
+            ...collect(\App\Support\Fetes::BANDES)->mapWithKeys(fn ($b, $f) => [($k = \App\Support\Fetes::reglage($f)) => \App\Support\Fetes::mode($k)])->all(),
+            ...collect(\App\Support\Fetes::LUNAIRES)->mapWithKeys(fn ($lib, $f) => ['date_'.$f => Setting::get('date_'.$f) ?: null])->all(),
             'decor_mails' => (string) Setting::get('decor_mails', '1') === '1',
             'vip_actif' => (string) Setting::get('vip_actif', '1') === '1',
             'vip_validation_requise' => (string) Setting::get('vip_validation_requise', '1') === '1',
@@ -216,8 +218,8 @@ class Settings extends Page
                     ->description('Le client garde ses places sans payer, reçoit ses billets QR et paie à la montée. L’agent voit le montant à encaisser quand il scanne le billet. Ces réservations ne comptent dans les ventes qu’une fois encaissées.')
                     ->schema([
                         Toggle::make('jour_j_actif')->label('Proposer « Payer le jour J »'),
-                        Toggle::make('jour_j_compte_seuil')->label('Compter ces places pour maintenir le départ')
-                            ->helperText('Désactivé : seules les places déjà payées comptent, et un départ réservé surtout « jour J » peut être annulé automatiquement.'),
+                        Toggle::make('jour_j_compte_seuil')->label('Compter ces places dans le remplissage du départ')
+                            ->helperText('Désactivé : seules les places déjà payées comptent, et un départ réservé surtout « jour J » vous est signalé comme peu rempli. Rien n’est annulé automatiquement.'),
                         TextInput::make('jour_j_places_max')->label('Places maximum par client et par départ')->numeric()->minValue(1)->maxValue(100)->required()
                             ->helperText('Évite qu’une personne bloque un car entier sans payer.'),
                     ])->columnSpanFull(),
@@ -231,15 +233,19 @@ class Settings extends Page
                     ])->columnSpanFull(),
 
                 Section::make('Décors de fête')->columns(2)
-                    ->description('Affichés sur la page d’accueil, et en bannière dans certains e-mails. « Automatique » : le décor apparaît et disparaît tout seul aux dates indiquées.')
+                    ->description('Affichés sur la page d’accueil, et en bannière dans certains e-mails. « Automatique » : le décor apparaît et disparaît tout seul aux dates indiquées. « Activé » l’affiche tout de suite, à la place des autres : pensez à remettre « Automatique » après un essai.')
                     ->schema([
                         Select::make('decor_noel')->label('Noël : neige et rennes qui défilent')->selectablePlaceholder(false)->required()
                             ->options(['auto' => 'Automatique (du 15 au 31 décembre)', 'oui' => 'Activé', 'non' => 'Désactivé']),
                         Select::make('decor_nouvel_an')->label('Nouvel An : écran « Bonne année » et animations')->selectablePlaceholder(false)->required()
                             ->options(['auto' => 'Automatique (du 1er au 7 janvier)', 'oui' => 'Activé', 'non' => 'Désactivé'])
                             ->helperText('S’il est affiché, il remplace le décor de Noël.'),
+                        ...collect(\App\Support\Fetes::BANDES)->map(fn (array $b, string $f) => Select::make(\App\Support\Fetes::reglage($f))->label($b['nom'])->selectablePlaceholder(false)
+                            ->options(['auto' => 'Automatique ('.\App\Support\Fetes::prochaine($f).')', 'oui' => 'Activé', 'non' => 'Désactivé']))->values()->all(),
+                        ...collect(\App\Support\Fetes::LUNAIRES)->map(fn (string $lib, string $f) => \Filament\Forms\Components\DatePicker::make('date_'.$f)->label('Date officielle : '.$lib)
+                            ->native(false)->displayFormat('d/m/Y')->closeOnDateSelection()->helperText('Facultatif. À remplir si la date annoncée diffère de la date calculée.'))->values()->all(),
                         Toggle::make('decor_mails')->label('Ajouter la bannière animée aux e-mails')->columnSpanFull()
-                            ->helperText('Aux mêmes dates que le site, dans les e-mails de réservation, de billets et de rappel. Jamais dans les annulations, les reçus refusés ni les codes.'),
+                            ->helperText('Pour Noël et le Nouvel An, aux mêmes dates que le site, dans les e-mails de réservation, de billets et de rappel. Jamais dans les annulations, les reçus refusés ni les codes.'),
                     ])->columnSpanFull(),
 
                 Section::make('Transport privé (VIP)')->columns(2)
@@ -318,7 +324,10 @@ class Settings extends Page
         Setting::set('jour_j_places_max', (string) max(1, min(100, (int) ($data['jour_j_places_max'] ?? 10))));
         Setting::set('renfort_actif', ! empty($data['renfort_actif']) ? '1' : '0');
         Setting::set('renfort_heures_min', (string) max(0, min(720, (int) ($data['renfort_heures_min'] ?? 24))));
-        foreach (['decor_noel', 'decor_nouvel_an'] as $cle) {
+        foreach (array_keys(\App\Support\Fetes::LUNAIRES) as $f) {
+            Setting::set('date_'.$f, filled($data['date_'.$f] ?? null) ? \Illuminate\Support\Carbon::parse($data['date_'.$f])->toDateString() : '');
+        }
+        foreach (['decor_noel', 'decor_nouvel_an', ...array_map(\App\Support\Fetes::reglage(...), array_keys(\App\Support\Fetes::BANDES))] as $cle) {
             Setting::set($cle, in_array($data[$cle] ?? null, ['oui', 'non'], true) ? $data[$cle] : 'auto');
         }
         Setting::set('email_limite_jour', (string) max(1, (int) ($data['email_limite_jour'] ?? 300)));

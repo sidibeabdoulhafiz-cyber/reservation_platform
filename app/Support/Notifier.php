@@ -72,6 +72,33 @@ final class Notifier
         Alertes::envoyer($reservation->user, '🎟️ Vos billets sont prêts', 'Paiement validé'.self::rendezVous($reservation).' Touchez pour les ouvrir.', route('reservations.show', $reservation), ['tag' => 'resa-'.$reservation->id, 'image' => $reservation->evenement()?->imageUrl(), 'bouton' => 'Ouvrir mes billets']);
     }
 
+    /**
+     * Départs peu remplis : l'équipe est prévenue (cloche, notification, un seul e-mail groupé). Les clients ne reçoivent rien.
+     *
+     * @param  \Illuminate\Support\Collection<int, \App\Models\Depart>  $departs
+     */
+    public static function departsADecider(\Illuminate\Support\Collection $departs): void
+    {
+        $n = $departs->count();
+        $titre = $n > 1 ? $n.' départs peu remplis : à vous de décider' : 'Départ peu rempli : à vous de décider';
+        $lignes = $departs->map(fn ($d) => $d->nom.' ('.$d->evenement?->titre.'), '.$d->depart_at->locale('fr')->translatedFormat('l j F à H\hi').' : '
+            .(int) Reservation::where('depart_id', $d->id)->attendues()->sum('quantite').' place(s) réservée(s) sur '.$d->places_total)->values()->all();
+        \App\Models\User::where('role', 'admin')->where('actif', true)->get()
+            ->each(fn ($u) => Alertes::envoyer($u, $titre, implode(' · ', $lignes).'. Rien n’est annulé sans vous.', url('/admin')));
+
+        $email = Setting::get('email_reception') ?: config('mail.from.address');
+        if (! $email) {
+            return;
+        }
+        try {
+            $mail = new \App\Mail\DepartsADecider($titre, $lignes);
+            config('mail.en_file') ? Mail::to($email)->queue($mail) : Mail::to($email)->send($mail);
+        } catch (Throwable $e) {
+            report($e);
+            JournalEmails::echec((string) $email, 'DepartsADecider', $e);
+        }
+    }
+
     /** Un groupe a payé mais n'a pas encore de véhicule : l'équipe est prévenue tout de suite. */
     private static function vehiculeAPrevoir(Reservation $reservation): void
     {

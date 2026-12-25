@@ -38,7 +38,7 @@ class VehiculesAPrevoir extends Widget implements HasActions, HasSchemas
     {
         return Action::make('ajouter')->label('Ajouter un véhicule')->icon('heroicon-o-plus')
             ->modalHeading(fn (array $arguments) => 'Ajouter un véhicule pour '.$this->depart($arguments)?->nom)
-            ->modalDescription('Un nouveau départ est créé à la même heure, avec les mêmes arrêts et les mêmes prix. Les clients en attente y sont placés, ceux qui ont payé d’abord, et ils sont prévenus. Ce véhicule est maintenu d’office : la règle des '.config('cotatrans.seuil_maintien_pourcent', 50).' % ne l’annulera pas.')
+            ->modalDescription('Un nouveau départ est créé à la même heure, avec les mêmes arrêts et les mêmes prix. Les clients en attente y sont placés, ceux qui ont payé d’abord, et ils sont prévenus. Ce véhicule est maintenu d’office : il ne sera pas signalé comme peu rempli.')
             ->schema(fn (array $arguments) => [
                 Select::make('vehicule_id')->label('Véhicule')->required()->searchable()
                     ->options($this->vehicules($this->depart($arguments)))

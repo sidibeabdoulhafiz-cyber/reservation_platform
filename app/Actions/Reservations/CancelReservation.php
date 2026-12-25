@@ -41,14 +41,17 @@ class CancelReservation
                 $locked->billets()->update(['siege' => null]);
             }
 
+            // Déjà payée et pas encore remboursée : elle entre dans « Remboursements à faire », pour ne jamais être oubliée.
+            $aRembourser = $locked->statut === ReservationStatus::Payee && (int) $locked->montant > 0 && ! $locked->rembourse_at;
             $locked->update([
                 'statut' => ReservationStatus::Annulee,
                 'expire_at' => null,
+                'remboursement_a_faire' => $aRembourser || $locked->remboursement_a_faire,
             ]);
 
             if (! $estClient) {
                 \App\Support\Audit::noter('reservation.annulee_par_admin', 'Réservation annulée par un administrateur : '.$locked->ref, $locked, [
-                    'montant' => (int) $locked->montant,
+                    'montant' => (int) $locked->montant, 'a_rembourser' => $aRembourser,
                 ], null, $acteur);
             }
 

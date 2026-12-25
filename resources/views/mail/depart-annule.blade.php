@@ -4,7 +4,7 @@
 Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, @if ($r->renfort_at)
 nous n’avons pas trouvé de véhicule supplémentaire pour votre groupe (**{{ $r->titreAvecDate() }}**, réservation {{ $r->ref }}).
 @else
-le départ lié à **{{ $r->titreAvecDate() }}** (réservation {{ $r->ref }}) n’a pas atteint {{ $seuil }} % de places vendues. Il est donc annulé.
+nous avons dû annuler le départ lié à **{{ $r->titreAvecDate() }}** (réservation {{ $r->ref }}).
 @endif
 
 <x-mail::panel>

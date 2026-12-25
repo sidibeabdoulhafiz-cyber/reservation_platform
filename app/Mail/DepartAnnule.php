@@ -24,7 +24,6 @@ class DepartAnnule extends Mailable
     {
         return new Content(markdown: 'mail.depart-annule', with: [
             'r' => $this->reservation->loadMissing(['depart.evenement', 'user']),
-            'seuil' => (int) config('cotatrans.seuil_maintien_pourcent', 50),
         ]);
     }
 }

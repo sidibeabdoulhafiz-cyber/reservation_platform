@@ -130,6 +130,9 @@ class ReservationResource extends Resource
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->requiresConfirmation()
+                    ->modalDescription(fn (Reservation $record) => $record->statut === ReservationStatus::Payee
+                        ? 'Cette réservation est payée : '.number_format((int) $record->montant, 0, ',', ' ').' FCFA seront ajoutés à « À rembourser » sur le tableau de bord. Les billets ne seront plus valables.'
+                        : 'Les places sont libérées et les billets ne seront plus valables.')
                     ->visible(fn (Reservation $record) => $record->statut !== ReservationStatus::Annulee)
                     ->action(function (Reservation $record) {
                         app(CancelReservation::class)->handle($record, auth()->user());

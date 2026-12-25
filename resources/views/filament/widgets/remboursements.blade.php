@@ -1,7 +1,7 @@
 <x-filament-widgets::widget wire:poll.60s>
     @php $f = fn ($n) => number_format($n, 0, ',', ' ').' FCFA'; $p = fn ($n) => $n.' personne'.($n > 1 ? 's' : ''); @endphp
     <x-filament::section icon="heroicon-o-banknotes" heading="Remboursements"
-        description="Un départ qui n’atteint pas {{ $seuil }} % de places prises est annulé {{ (int) config('cotatrans.seuil_evaluation_heures', 24) }} h avant, et ses clients sont à rembourser.">
+        description="Rien n’est annulé sans vous. Un départ sous {{ $seuil }} % de places prises vous est signalé {{ (int) config('cotatrans.seuil_evaluation_heures', 24) }} h avant : vous le maintenez ou vous l’annulez. Sans décision, il est maintenu.">
         <style>
             .rmb { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
             .rmb h3 { font-weight: 700; margin: 0 0 10px; }
@@ -24,9 +24,9 @@
         </style>
         <div class="rmb">
             <div>
-                <h3>Remboursements imminents ({{ $imminents->count() }})</h3>
+                <h3>Départs peu remplis ({{ $imminents->count() }})</h3>
                 @if ($imminents->isEmpty())
-                    <p class="rien">Aucun départ des {{ $jours }} prochains jours n’est menacé.</p>
+                    <p class="rien">Aucun départ des {{ $jours }} prochains jours n’est peu rempli.</p>
                 @else
                     <ul>
                         @foreach ($imminents as $l)
@@ -34,9 +34,13 @@
                             <li @class(['proche' => $l['decision']->lt(now()->addDay())]) wire:key="im-{{ $d->id }}">
                                 <b>{{ $d->nom }} · {{ $d->evenement?->titre }}</b>
                                 <span>{{ $d->depart_at->locale('fr')->translatedFormat('l j F à H\hi') }} · {{ $d->vehicule?->nom ?? 'Véhicule à affecter' }}</span>
-                                <span>{{ $l['comptees'] }} place{{ $l['comptees'] > 1 ? 's' : '' }} prise{{ $l['comptees'] > 1 ? 's' : '' }} sur {{ $d->places_total }} : il en manque {{ $l['manque'] }} pour partir</span>
+                                <span>{{ $l['comptees'] }} place{{ $l['comptees'] > 1 ? 's' : '' }} prise{{ $l['comptees'] > 1 ? 's' : '' }} sur {{ $d->places_total }} : il en manque {{ $l['manque'] }} pour atteindre {{ $seuil }} %</span>
                                 <span class="fort">{{ $l['personnes'] ? 'À rembourser si annulé : '.$p($l['personnes']).', '.$f($l['montant']) : 'Personne à rembourser (paiement le jour J)' }}</span>
-                                <span>{{ $l['decision']->isPast() ? 'Décision imminente' : 'Décision '.$l['decision']->locale('fr')->diffForHumans() }}</span>
+                                <span>{{ $l['decision']->isPast() ? 'À décider maintenant : départ '.$d->depart_at->locale('fr')->diffForHumans() : 'Vous serez alerté '.$l['decision']->locale('fr')->diffForHumans().' s’il reste peu rempli' }}</span>
+                                <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+                                    {{ ($this->maintenirAction)(['d' => $d->id]) }}
+                                    {{ ($this->annulerDepartAction)(['d' => $d->id]) }}
+                                </div>
                                 @if ($l['clients']->isNotEmpty())
                                     <details wire:ignore.self wire:key="det-{{ $d->id }}">
                                         <summary>Noms et numéros ({{ $l['clients']->count() }})</summary>
