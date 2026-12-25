@@ -61,7 +61,8 @@ class UserResource extends Resource
             TextInput::make('password')->label('Mot de passe')->password()->revealable()
                 ->dehydrated(fn ($state) => filled($state))
                 ->required(fn (string $operation) => $operation === 'create')
-                ->helperText('Laissez vide pour conserver le mot de passe actuel.'),
+                ->rule(\Illuminate\Validation\Rules\Password::defaults())
+                ->helperText('12 caractères au moins, avec des lettres et des chiffres. Laissez vide pour conserver le mot de passe actuel.'),
         ]);
     }
 

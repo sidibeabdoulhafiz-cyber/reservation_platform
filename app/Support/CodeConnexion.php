@@ -106,6 +106,13 @@ final class CodeConnexion
         }
 
         $request->session()->put(self::SESSION, $user->getKey());
+        if ($user->estAdmin()) {
+            Audit::noter('securite.nouvel_appareil', 'Administration ouverte sur un nouvel appareil : '.$user->email, $user);
+            GardeConnexion::alerter($user, 'Connexion sur un nouvel appareil', [
+                'Votre compte administrateur vient d’être ouvert sur un nouvel appareil.', GardeConnexion::origine(),
+                'Si ce n’est pas vous, changez tout de suite votre mot de passe : les autres appareils seront déconnectés.',
+            ]);
+        }
 
         if ($faireConfiance) {
             $jours = (int) config('cotatrans.appareil_confiance_jours', 30);
@@ -118,6 +125,15 @@ final class CodeConnexion
         $actuel = Cache::get(self::cle($user));
 
         return $actuel ? max(0, self::DELAI_RENVOI - (now()->timestamp - $actuel['envoye'])) : 0;
+    }
+
+    /** Compte auquel appartient cet appareil déjà vérifié (cookie signé et encore valable). */
+    public static function proprietaireAppareil(?Request $request): ?User
+    {
+        $id = (int) explode('|', (string) $request?->cookie(self::COOKIE))[0];
+        $user = $id ? User::find($id) : null;
+
+        return $user && self::appareilConnu($request, $user) ? $user : null;
     }
 
     private static function appareilConnu(Request $request, User $user): bool

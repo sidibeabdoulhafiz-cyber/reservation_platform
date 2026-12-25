@@ -28,7 +28,7 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            ->login(\App\Filament\Pages\Auth\Connexion::class)
             ->profile()
             // Double authentification par application (Google Authenticator, etc.). Facultative tant que
             // ADMIN_2FA_OBLIGATOIRE=false : on la rend obligatoire après que chaque admin l'a configurée.

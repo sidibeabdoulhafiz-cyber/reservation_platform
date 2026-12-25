@@ -39,11 +39,11 @@ class CodeVerificationController extends Controller
         $request->validate(['code' => ['required', 'string', 'max:12']], ['code.required' => 'Saisissez le code à 6 chiffres reçu par e-mail.']);
 
         $user = $request->user();
-        $cle = 'code-essai:'.$user->getKey().'|'.$request->ip();
-        if (RateLimiter::tooManyAttempts($cle, 10)) {
-            return back()->withErrors(['code' => 'Trop d’essais. Réessayez dans quelques minutes.']);
+        // Par compte et non par adresse IP ; compté avant la vérification (essais simultanés).
+        $cle = 'code-essai:'.$user->getKey();
+        if (RateLimiter::hit($cle, 3600) > 15) {
+            return back()->withErrors(['code' => 'Trop d’essais. Réessayez dans une heure.']);
         }
-        RateLimiter::hit($cle, 600);
 
         $resultat = CodeConnexion::verifier($user, $request->string('code'));
 

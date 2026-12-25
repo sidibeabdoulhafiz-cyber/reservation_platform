@@ -43,6 +43,9 @@ class NewPasswordController extends Controller
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $user) use ($request) {
+                if ($user->estAdmin() && mb_strlen((string) $request->password) < 12) {
+                    throw ValidationException::withMessages(['password' => 'Pour ce compte, choisissez un mot de passe d’au moins 12 caractères.']);
+                }
                 $user->forceFill([
                     'password' => Hash::make($request->password),
                     'remember_token' => Str::random(60),

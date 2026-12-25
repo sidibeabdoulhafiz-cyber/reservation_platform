@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use App\Support\Audit;
 use App\Support\GardeAdministrateurs;
+use App\Support\GardeConnexion;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthentication;
 use Filament\Auth\MultiFactor\App\Concerns\InteractsWithAppAuthenticationRecovery;
 use Filament\Auth\MultiFactor\App\Contracts\HasAppAuthentication;
@@ -28,6 +29,8 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     protected static function booted(): void
     {
+        static::updated(fn (User $user) => self::prevenirAdministrateur($user));
+
         static::updating(function (User $user) {
             GardeAdministrateurs::verifier($user);
 
@@ -43,7 +46,29 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             if ($user->isDirty('password')) {
                 Audit::noter('utilisateur.mot_de_passe', 'Mot de passe modifié : '.$user->email, $user);
             }
+
+            if ($user->isDirty('app_authentication_secret')) {
+                $active = filled($user->app_authentication_secret);
+                Audit::noter('securite.double_authentification', 'Double authentification '.($active ? 'activée' : 'retirée').' : '.$user->email, $user);
+                // L'administrateur vient de prouver qu'il a l'application : cette session reste ouverte.
+                if ($active && $user->is(auth()->user())) {
+                    session()->put(GardeConnexion::SESSION_ADMIN, $user->getKey());
+                }
+            }
         });
+    }
+
+    /** Changement sensible sur un compte administrateur : son propriétaire est toujours prévenu. */
+    private static function prevenirAdministrateur(User $user): void
+    {
+        $quoi = match (true) {
+            $user->wasChanged('password') => 'Votre mot de passe a été changé',
+            $user->wasChanged('app_authentication_secret') && blank($user->app_authentication_secret) => 'La double authentification a été retirée',
+            default => null,
+        };
+        if ($quoi) {
+            GardeConnexion::alerter($user, $quoi, [$quoi.' sur votre compte administrateur.', GardeConnexion::origine(), 'Si ce n’est pas vous, utilisez tout de suite « Mot de passe oublié ».']);
+        }
     }
 
     public function reservations(): HasMany

@@ -3,7 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Support\CodeConnexion;
+use App\Support\GardeConnexion;
 use Closure;
+use Filament\Notifications\Notification;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -21,6 +23,20 @@ class ExigerCodeEmail
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->withErrors(['email' => 'Ce compte est désactivé. Contacte CotaTrans si besoin.']);
+        }
+
+        // Double authentification activée : entrer par la page client ou par « rester connecté » ne suffit pas.
+        if ($user?->estAdmin() && filled($user->getAppAuthenticationSecret())
+            && $request->session()->get(GardeConnexion::SESSION_ADMIN) !== $user->getKey()) {
+            auth()->guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Connexion administrateur requise.'], 403);
+            }
+            Notification::make()->warning()->title('Connectez-vous ici avec le code de votre application')->send();
+
+            return redirect('/admin/login');
         }
 
         if (! $user || ! CodeConnexion::actif() || CodeConnexion::estValide($request, $user)) {

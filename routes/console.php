@@ -15,6 +15,9 @@ Schedule::command('emails:suivre')->everyTenMinutes()->withoutOverlapping();
 Schedule::command('departs:evaluer-seuil')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::call(fn () => \App\Services\SasPay::estConfigure() && app(\App\Services\SasPay::class)->verifierEnAttente())->name('saspay-verifier')->everyFiveMinutes()->withoutOverlapping();
 
+// Lit le solde SasPay et signale les sorties d'argent à classer (ne déplace jamais d'argent).
+Schedule::call(fn () => app(\App\Actions\Comptabilite\SuivreArgent::class)->relever())->name('saspay-solde')->everyTenMinutes()->withoutOverlapping();
+
 // Remplit la bibliothèque d'itinéraires avec les départs déjà créés (une fois, après la mise à jour du lot 24).
 \Illuminate\Support\Facades\Artisan::command('itineraires:remplir', function () {
     $m = app(\App\Actions\Itineraires\MemoriserItineraire::class);

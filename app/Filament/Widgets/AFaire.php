@@ -27,6 +27,9 @@ class AFaire extends Widget
 
     protected ?string $pollingInterval = '60s';
 
+    #[\Livewire\Attributes\On('remboursements-changes')]
+    public function actualiser(): void {}
+
     protected function getViewData(): array
     {
         $taches = [

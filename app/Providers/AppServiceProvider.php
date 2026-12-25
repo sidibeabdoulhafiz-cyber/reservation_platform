@@ -3,7 +3,11 @@
 namespace App\Providers;
 
 use App\Mail\Transport\BrevoTransport;
+use App\Support\GardeConnexion;
 use App\Support\JournalEmails;
+use Illuminate\Auth\Events\Attempting;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
@@ -35,8 +39,13 @@ class AppServiceProvider extends ServiceProvider
             $classe::configureUsing(fn ($action) => $action->stickyModalFooter()->stickyModalHeader());
         }
 
-        // Mot de passe : 8 caractères minimum, avec au moins une lettre et un chiffre.
-        Password::defaults(fn () => Password::min(8)->letters()->numbers());
+        // Mot de passe : 8 caractères minimum, avec au moins une lettre et un chiffre (12 pour un administrateur connecté).
+        Password::defaults(fn () => Password::min(auth()->user()?->estAdmin() ? 12 : 8)->letters()->numbers());
+
+        // Essais de mot de passe comptés par compte, même si l'adresse IP change.
+        Event::listen(Attempting::class, [GardeConnexion::class, 'tentative']);
+        Event::listen(Login::class, [GardeConnexion::class, 'reussie']);
+        Event::listen(PasswordReset::class, [GardeConnexion::class, 'motDePasseRefait']);
 
         Event::listen(MessageSent::class, [JournalEmails::class, 'remis']);
 

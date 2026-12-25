@@ -232,6 +232,41 @@ class SasPay
         return $rep->successful() ? $this->donnees($rep) : [];
     }
 
+    /**
+     * Argent sur le compte SasPay, en francs CFA (tous pays confondus). LECTURE SEULE : CotaTrans ne sait ni retirer ni envoyer d'argent.
+     *
+     * @return array{disponible: int, attente: int, bloque: bool}|null null si SasPay ne répond pas correctement
+     */
+    public function soldes(): ?array
+    {
+        if (! self::estConfigure()) {
+            return null;
+        }
+        try {
+            $rep = $this->http()->timeout(12)->get('/merchant-balances/', ['page_size' => 100]);
+        } catch (\Throwable $e) {
+            Log::warning('SasPay : solde illisible', ['erreur' => class_basename($e)]);
+
+            return null;
+        }
+        $lignes = $rep->json('data.results') ?? $rep->json('results') ?? $rep->json('data');
+        if (! $rep->successful() || ! is_array($lignes) || ! array_is_list($lignes)) {
+            Log::warning('SasPay : solde illisible', ['statut' => $rep->status(), 'code' => $rep->json('error.code')]);
+
+            return null;
+        }
+        $cfa = collect($lignes)->filter(fn ($l) => is_array($l) && strtoupper((string) ($l['currency'] ?? '')) === 'XOF');
+        if ($cfa->contains(fn ($l) => ! is_numeric($l['available_amount'] ?? null) || ! is_numeric($l['pending_amount'] ?? 0))) {
+            return null;   // réponse inattendue : ne jamais afficher un faux solde
+        }
+
+        return [
+            'disponible' => (int) floor($cfa->sum(fn ($l) => (float) $l['available_amount'])),
+            'attente' => (int) floor($cfa->sum(fn ($l) => (float) ($l['pending_amount'] ?? 0))),
+            'bloque' => $cfa->contains(fn ($l) => (bool) ($l['is_frozen'] ?? false)),
+        ];
+    }
+
     /** Notification signée : HMAC-SHA256 de « horodatage.corps brut », 5 minutes de tolérance. */
     public static function signatureValide(string $corps, ?string $signature, ?string $horodatage): bool
     {
@@ -245,6 +280,7 @@ class SasPay
 
     public function traiterNotification(array $evenement): void
     {
+        rescue(fn () => app(\App\Actions\Comptabilite\SuivreArgent::class)->notification($evenement));
         if (! in_array($evenement['event'] ?? '', ['transaction.success', 'transaction.failed'], true)) {
             return;
         }
