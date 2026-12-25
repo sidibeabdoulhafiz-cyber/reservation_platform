@@ -25,14 +25,14 @@ class LeverAnnulation
 {
     public function __construct(private GererPlaces $places) {}
 
-    /** Annulés avec leur départ (pas à leur demande), payés, pas remboursés, et dont le voyage n'est pas passé. */
-    public static function possibles(): Builder
+    /** Annulés, payés, pas remboursés, et dont le voyage n'est pas passé. $aPart = false : sans les réservations annulées une par une. */
+    public static function possibles(bool $aPart = true): Builder
     {
         return Reservation::query()->where('type', ReservationType::Transport->value)
             ->where('statut', ReservationStatus::Annulee->value)->where('remboursement_a_faire', true)->whereNull('rembourse_at')->whereNull('renfort_at')
             ->whereHas('billets')
             ->whereHas('depart', fn ($q) => $q->where('depart_at', '>', now())->whereNull('parti_at'))
-            ->whereNotExists(fn ($q) => $q->from('journal_audit')->where('action', 'reservation.annulee_par_admin')->where('cible_type', 'Reservation')->whereColumn('cible_id', 'reservations.id'));
+            ->when(! $aPart, fn ($w) => $w->whereNotExists(fn ($q) => $q->from('journal_audit')->where('action', 'reservation.annulee_par_admin')->where('cible_type', 'Reservation')->whereColumn('cible_id', 'reservations.id')));
     }
 
     /**
@@ -88,7 +88,7 @@ class LeverAnnulation
                 return 'passe';
             }
             // Sans administrateur, il faut une proposition en cours (le client peut encore changer un « non » en « oui »).
-            if (! self::possibles()->whereKey($r->id)->exists() || (! $admin && (! $r->reprise_proposee_at || $r->depart->statut === 'annule'))) {
+            if (! self::possibles()->whereKey($r->id)->exists() || (! $admin && (! ($r->enReprise() || $r->reprise_reponse === 'non') || $r->depart->statut === 'annule'))) {
                 return 'indisponible';
             }
             $billets = $r->billets()->orderByDesc('id')->limit($r->quantite)->get()->sortBy('id')->values();

@@ -87,19 +87,37 @@ class Remboursements extends Widget implements HasActions, HasSchemas
         return Action::make('lever')->label('Annuler les annulations')->icon('heroicon-o-arrow-path')->size('sm')
             ->modalHeading('Annuler les annulations ?')
             ->modalDescription('Les départs rouvrent sur le site et les places de ces clients sont gardées. Chacun reçoit un e-mail pour confirmer. Vérifiez d’abord que vous avez un véhicule et un chauffeur. Décochez un client déjà remboursé, même en partie.')
-            ->modalSubmitActionLabel('Oui, prévenir les clients')
-            ->schema(fn () => [CheckboxList::make('clients')->label('Clients')->bulkToggleable()->required()
+            ->modalSubmitActionLabel('Oui, prévenir les clients')->modalCancelActionLabel('Fermer')
+            ->schema(function () {
+                $enMasse = LeverAnnulation::possibles(false)->pluck('id');
+
+                return [CheckboxList::make('clients')->label('Clients')->bulkToggleable()->required()
                 ->options($this->reprenables()->mapWithKeys(fn (Reservation $r) => [$r->id => ($r->user?->name ?? 'Client').' · '.$r->quantite.' place'.($r->quantite > 1 ? 's' : '').' · '.$r->depart->nom.', '.$r->depart->depart_at->format('d/m à H\hi')
-                    .($r->enReprise() ? ' (déjà prévenu : lui renvoyer l’e-mail)' : ($r->reprise_reponse === 'non' ? ' (préfère être remboursé)' : ''))])->all())
-                ->default($this->reprenables()->filter(fn (Reservation $r) => ! $r->reprise_proposee_at)->modelKeys())])
-            ->action(function (array $data) {
-                try {
-                    $n = app(LeverAnnulation::class)->proposer($data['clients'] ?? [], auth()->user());
-                    Notification::make()->success()->title('Clients prévenus : '.$n->count())->body('Leurs QR codes seront valables dès leur confirmation.')->send();
-                } catch (ValidationException $e) {
-                    Notification::make()->danger()->title('Rien n’a été changé')->body(collect($e->errors())->flatten()->first())->persistent()->send();
-                }
-            });
+                    .($r->enReprise() ? ' (déjà prévenu : lui renvoyer l’e-mail)' : ($r->reprise_reponse === 'non' ? ' (préfère être remboursé)' : (! $enMasse->contains($r->id) ? ' (annulé à part)' : '')))])->all())
+                ->default($this->reprenables()->filter(fn (Reservation $r) => ! $r->reprise_proposee_at && $enMasse->contains($r->id))->modelKeys())];
+            })
+            ->action(fn (array $data) => $this->prevenir($data['clients'] ?? []));
+    }
+
+    /** La même chose pour une seule personne ; les autres clients du départ ne changent pas. */
+    public function leverUnAction(): Action
+    {
+        return Action::make('leverUn')->icon('heroicon-o-arrow-path')->size('sm')
+            ->label(fn (array $arguments) => ($arguments['prevenu'] ?? false) ? 'Renvoyer l’e-mail' : 'Annuler son annulation')
+            ->requiresConfirmation()->modalHeading(fn (array $arguments) => 'Annuler l’annulation de '.Reservation::with('user')->find($arguments['r'] ?? 0)?->user?->name.' ?')
+            ->modalDescription('Seul ce client reçoit l’e-mail. Sa place est gardée et ses QR codes redeviennent valables dès qu’il confirme. Si son départ était annulé, il rouvre sur le site. Les autres clients restent annulés.')
+            ->modalSubmitActionLabel('Oui, prévenir ce client')->modalCancelActionLabel('Fermer')
+            ->action(fn (array $arguments) => $this->prevenir([$arguments['r'] ?? 0]));
+    }
+
+    private function prevenir(array $ids): void
+    {
+        try {
+            $n = app(LeverAnnulation::class)->proposer($ids, auth()->user())->count();
+            Notification::make()->success()->title($n > 1 ? 'Clients prévenus : '.$n : 'Client prévenu')->body('Les QR codes seront valables dès la confirmation.')->send();
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title('Rien n’a été changé')->body(collect($e->errors())->flatten()->first())->persistent()->send();
+        }
     }
 
     public function reactiverAction(): Action

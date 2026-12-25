@@ -1,7 +1,7 @@
 <x-mail::message>
 # Votre voyage est maintenu
 
-Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, nous vous avions annoncé l’annulation de votre départ pour **{{ $r->titreAvecDate() }}**. **Cette annulation est levée : le voyage a bien lieu.** Nous nous excusons pour ce changement.
+Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }}, votre réservation pour **{{ $r->titreAvecDate() }}** avait été annulée. **Cette annulation est levée : le voyage a bien lieu.** Nous nous excusons pour ce changement.
 
 <x-mail::panel>
 **Rendez-vous :** {{ $rendezVous }}

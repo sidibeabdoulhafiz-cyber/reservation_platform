@@ -166,7 +166,7 @@ class Lot50AnnulationsLeveesTest extends TestCase
     public function test_les_autres_reservations_ne_sont_jamais_touchees(): void
     {
         [$d, $r] = $this->annule();
-        // Annulée une par une par l'administrateur, déjà remboursée, voyage passé : pas proposées.
+        // Déjà remboursée, voyage passé : jamais proposées. Annulée une par une : seulement si l'administrateur la choisit.
         Billet::query()->update(['siege' => null]);
         $seule = $this->resa($d, $r->zone_id, 1);
         app(CancelReservation::class)->handle($seule, $this->admin);
@@ -174,7 +174,10 @@ class Lot50AnnulationsLeveesTest extends TestCase
         app(MarquerRembourse::class)->handle($rendue, $this->admin);
         [, $passe] = $this->annule('Adjamé', 1, '09:00');
         $this->travelTo('2027-10-02 10:00');
-        $this->assertSame([$r->id], LeverAnnulation::possibles()->pluck('id')->all());
+        $this->assertSame([$r->id], LeverAnnulation::possibles(false)->pluck('id')->all());
+        $this->assertEqualsCanonicalizing([$r->id, $seule->id], LeverAnnulation::possibles()->pluck('id')->all());
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->mountAction('lever')->assertActionDataSet(['clients' => [$r->id]])->assertMountedActionModalSee('annulé à part');
+        auth()->logout();
         $this->assertSame('passe', app(LeverAnnulation::class)->confirmer($passe, $this->admin));
 
         $avant = Reservation::orderBy('id')->get()->toArray();
@@ -189,6 +192,30 @@ class Lot50AnnulationsLeveesTest extends TestCase
         $this->post('/reprise/'.$r->id, ['reponse' => 'oui'])->assertForbidden();
         $this->expectException(HttpException::class);
         app(LeverAnnulation::class)->proposer([$r->id], $r->user);
+    }
+
+    public function test_annuler_l_annulation_d_une_seule_personne(): void
+    {
+        [$d, $r] = $this->annule();
+        Billet::query()->update(['siege' => null]);
+        $seule = $this->resa($d, $r->zone_id, 1);
+        app(CancelReservation::class)->handle($seule, $this->admin);
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee('Annuler son annulation')
+            ->callAction('leverUn', arguments: ['r' => $seule->id])->assertHasNoErrors()->assertSee('Renvoyer l’e-mail');
+        auth()->logout();
+
+        Mail::assertSent(RepriseVoyage::class, 1);
+        Mail::assertSent(RepriseVoyage::class, fn ($m) => $m->hasTo($seule->user->email));
+        $this->assertFalse($r->fresh()->enReprise());
+        $this->assertSame(['ouvert', 1], [$d->fresh()->statut, $d->fresh()->places_reservees]);
+        $lien = $seule->fresh()->lienReprise();
+        $this->post($lien, ['reponse' => 'oui']);
+        $this->assertSame(['payee', 'annulee'], [$seule->fresh()->statut->value, $r->fresh()->statut->value]);
+
+        // Annulée de nouveau : l'ancien lien ne permet pas au client de se réactiver seul.
+        app(CancelReservation::class)->handle($seule->fresh(), $this->admin);
+        $this->post($lien, ['reponse' => 'oui']);
+        $this->assertSame(['annulee', 0], [$seule->fresh()->statut->value, $d->fresh()->places_reservees]);
     }
 
     public function test_depart_deja_rempli_par_d_autres(): void

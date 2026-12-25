@@ -69,7 +69,7 @@
                 @if ($reprises['places'])
                     <div class="rmb-f" wire:key="reprises">
                         <b>{{ $p($reprises['places']) }} : le voyage peut encore avoir lieu</b>
-                        <span>Réservations annulées, mais pas encore remboursées. Annulez ces annulations : les clients reçoivent un e-mail, confirment, et leurs QR codes redeviennent valables.</span>
+                        <span>Réservations annulées, mais pas encore remboursées. Annulez ces annulations : les clients reçoivent un e-mail, confirment, et leurs QR codes redeviennent valables. Pour une seule personne, utilisez le bouton à côté de son nom.</span>
                         @if ($reprises['attente'])<span><strong>{{ $p($reprises['attente']) }}</strong> déjà prévenue{{ $reprises['attente'] > 1 ? 's' : '' }}, en attente de confirmation.</span>@endif
                         <div style="margin-top:10px">{{ $this->leverAction }}</div>
                     </div>
