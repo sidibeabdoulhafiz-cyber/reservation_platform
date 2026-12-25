@@ -6,6 +6,7 @@ use App\Actions\Reservations\GererPlaces;
 use App\Enums\BilletStatus;
 use App\Enums\ReservationStatus;
 use App\Models\Depart;
+use App\Models\DepartZone;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Support\Audit;
@@ -14,12 +15,14 @@ use App\Support\Renfort;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Regroupe plusieurs départs peu remplis du même événement dans un seul véhicule, qui passe par chaque commune.
  * Règle du propriétaire : l'application PROPOSE seulement. Rien ne change sans la validation de l'administrateur.
- * Les réservations, les montants payés et les QR codes restent les mêmes ; seuls le véhicule, le siège et l'heure de passage changent.
+ * L'arrêt et le point de ramassage choisis par le client sont toujours gardés, comme le prix et les QR codes :
+ * seuls le véhicule, le siège et, si besoin, l'heure de passage changent.
  */
 class FusionnerDeparts
 {
@@ -61,7 +64,8 @@ class FusionnerDeparts
         }
         $choix = collect([$grand]);
         foreach ($faibles->where('id', '!=', $grand->id)->sortBy('places_reservees') as $d) {
-            if ($this->proches($grand, $d) && $choix->sum('places_reservees') + $d->places_reservees <= $grand->places_total) {
+            if ($this->proches($grand, $d) && $choix->sum('places_reservees') + $d->places_reservees <= $grand->places_total
+                && ! $this->pointsDifferents($choix->concat([$d]))) {
                 $choix->push($d);
             }
         }
@@ -73,7 +77,7 @@ class FusionnerDeparts
     private function rattacher(Collection $faibles, Collection $autres): ?array
     {
         foreach ($faibles as $d) {
-            $hote = $autres->first(fn (Depart $a) => $this->proches($a, $d) && $a->placesRestantes() >= $d->places_reservees);
+            $hote = $autres->first(fn (Depart $a) => $this->proches($a, $d) && $a->placesRestantes() >= $d->places_reservees && ! $this->pointsDifferents(collect([$a, $d])));
             if ($hote) {
                 return ['departs' => collect([$hote, $d]), 'cible' => $hote, 'places' => $hote->places_reservees + $d->places_reservees];
             }
@@ -108,13 +112,11 @@ class FusionnerDeparts
     {
         $departs = $departs->each->loadMissing('tarifs.zone')->keyBy('id');
         $arrets = $this->enCours($departs->keys()->all())->with('zone')->get()->groupBy('zone_id')->map(function (Collection $r, $zoneId) use ($departs) {
-            $passages = $r->map(function (Reservation $x) use ($departs) {
-                $t = $departs[$x->depart_id]->tarifs->firstWhere('zone_id', $x->zone_id);
+            $quand = $r->map(fn (Reservation $x) => $this->passage($departs[$x->depart_id]->depart_at, $departs[$x->depart_id]->tarifs->firstWhere('zone_id', $x->zone_id)?->heure_ramassage))
+                ->sortBy(fn (Carbon $q) => $q->timestamp)->first();
 
-                return ['quand' => $this->passage($departs[$x->depart_id]->depart_at, $t?->heure_ramassage), 'point' => $t?->point_rdv];
-            })->sortBy(fn ($p) => $p['quand']->timestamp)->first();
-
-            return ['zone_id' => (int) $zoneId, 'nom' => $r->first()->zone?->nom ?? 'Arrêt', 'personnes' => (int) $r->sum('quantite'), 'quand' => $passages['quand'], 'point_rdv' => $passages['point']];
+            return ['zone_id' => (int) $zoneId, 'nom' => $r->first()->zone?->nom ?? 'Arrêt', 'personnes' => (int) $r->sum('quantite'), 'quand' => $quand,
+                'point_rdv' => $this->arretDe($departs, $r)?->point_rdv];
         })->sortByDesc(fn ($a) => $a['quand']->timestamp)->values();
 
         $suivant = null;
@@ -137,6 +139,7 @@ class FusionnerDeparts
             $departs->contains(fn (Depart $d) => $d->statut !== 'ouvert' || $d->parti_at || $d->depart_at->isPast()) => 'Un de ces départs est fermé, annulé ou déjà parti.',
             Renfort::enAttente()->whereIn('depart_id', $departs->pluck('id'))->exists() => 'Un groupe attend un véhicule supplémentaire sur un de ces départs : réglez d’abord son cas.',
             $departs->sum('places_reservees') < 1 => 'Aucun client sur ces départs.',
+            ($deux = $this->pointsDifferents($departs)) !== null => $deux,
             $this->vehiculesPossibles($departs)->isEmpty() => 'Aucun de ces véhicules n’a assez de places pour '.$departs->sum('places_reservees').' personnes.',
             default => null,
         };
@@ -146,14 +149,14 @@ class FusionnerDeparts
      * Applique le regroupement validé par l'administrateur.
      *
      * @param  list<int>  $ids  départs regroupés, celui du véhicule gardé compris
-     * @param  array<int, array{heure: string, point_rdv?: ?string}>  $arrets  par zone_id
+     * @param  array<int, string>  $heures  heure de passage par zone_id
      * @return Depart le départ gardé
      */
-    public function handle(array $ids, int $cibleId, array $arrets, User $admin): Depart
+    public function handle(array $ids, int $cibleId, array $heures, User $admin): Depart
     {
         abort_unless($admin->estAdmin(), 403);
 
-        return DB::transaction(function () use ($ids, $cibleId, $arrets, $admin) {
+        return DB::transaction(function () use ($ids, $cibleId, $heures, $admin) {
             $departs = Depart::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
             $departs->load('tarifs.zone', 'evenement', 'vehicule');
             $cible = $departs->firstWhere('id', $cibleId);
@@ -165,10 +168,10 @@ class FusionnerDeparts
 
             $resas = $this->enCours($ids)->with('zone', 'user')->orderBy('id')->lockForUpdate()->get();
             $zones = $resas->pluck('zone_id')->unique();
-            $this->refuser($zones->diff(array_keys($arrets))->isNotEmpty() ? 'Une nouvelle réservation vient d’arriver. Fermez cette fenêtre et recommencez.' : null);
+            $this->refuser($zones->diff(array_keys($heures))->isNotEmpty() ? 'Une nouvelle réservation vient d’arriver. Fermez cette fenêtre et recommencez.' : null);
 
             // Heures choisies : l'ordre de passage suit les heures.
-            $passages = $zones->mapWithKeys(fn ($z) => [$z => $this->passage($cible->depart_at, $arrets[$z]['heure'] ?? null)])->sortBy(fn (Carbon $q) => $q->timestamp);
+            $passages = $zones->mapWithKeys(fn ($z) => [$z => $this->passage($cible->depart_at, $heures[$z] ?? null)])->sortBy(fn (Carbon $q) => $q->timestamp);
             $this->refuser($passages->map->timestamp->unique()->count() < $passages->count() ? 'Deux arrêts ont la même heure : le car ne peut pas être aux deux endroits. Changez une des heures.' : null);
             $this->refuser($passages->first()->isPast() ? 'L’heure du premier arrêt est déjà passée.' : null);
 
@@ -178,15 +181,13 @@ class FusionnerDeparts
             $cible->tarifs()->whereNotIn('zone_id', $zones)->update(['actif' => false]);
             $ordre = 0;
             foreach ($passages as $zone => $quand) {
-                $modele = $cible->tarifs->firstWhere('zone_id', $zone)
-                    ?? $departs->map(fn (Depart $d) => $d->tarifs->firstWhere('zone_id', $zone))->filter()->first();
+                $modele = $this->arretDe($departs, $resas->where('zone_id', $zone));
                 $prix = $modele?->prix ?? (int) $resas->where('zone_id', $zone)->max(fn (Reservation $r) => $r->prix_initial ?: $r->prix_unitaire);
                 $ligne = $cible->tarifs->firstWhere('zone_id', $zone) ?? $cible->tarifs()->make(
-                    ['zone_id' => $zone, 'prix' => $prix, 'principal' => false, 'actif' => (bool) ($modele?->actif ?? true), 'lat' => $modele?->lat, 'lng' => $modele?->lng]);
-                $point = array_key_exists('point_rdv', $arrets[$zone]) ? (trim((string) $arrets[$zone]['point_rdv']) ?: null) : $modele?->point_rdv;
-                // Lieu changé : l'ancienne position GPS enverrait les clients au mauvais endroit.
-                $lieu = $point !== $modele?->point_rdv ? ['lat' => null, 'lng' => null] : [];
-                $ligne->fill(['ordre' => ++$ordre, 'heure_ramassage' => $quand->format('H:i:s'), 'point_rdv' => $point] + $lieu)->saveQuietly();
+                    ['zone_id' => $zone, 'prix' => $prix, 'principal' => false, 'actif' => (bool) ($modele?->actif ?? true)]);
+                // Le point de ramassage et sa position GPS sont ceux que le client a choisis.
+                $ligne->fill(['ordre' => ++$ordre, 'heure_ramassage' => $quand->format('H:i:s'), 'point_rdv' => $modele?->point_rdv,
+                    'lat' => $modele?->lat, 'lng' => $modele?->lng])->saveQuietly();
             }
 
             $places = app(GererPlaces::class);
@@ -214,7 +215,8 @@ class FusionnerDeparts
                     $r = $r->fresh(['user']);
                     $confirmee = $r->statut === ReservationStatus::Payee || $r->jour_j_at;
                     if ($confirmee && ($deplacees->contains('id', $r->id) || $avant[$r->id] !== $this->rendezVous($cible, (int) $r->zone_id))) {
-                        rescue(fn () => Notifier::infoTrajet($r, 'Votre nouveau rendez-vous', $this->message($cible, $r)));
+                        $deplacee = $deplacees->contains('id', $r->id);
+                        rescue(fn () => Notifier::infoTrajet($r, $deplacee ? 'Nouveau véhicule, même arrêt' : 'Heure de passage modifiée', $this->message($cible, $r, $deplacee)));
                     }
                 }
             });
@@ -223,12 +225,12 @@ class FusionnerDeparts
         }, 3);
     }
 
-    private function message(Depart $d, Reservation $r): string
+    private function message(Depart $d, Reservation $r, bool $deplacee): string
     {
         $retour = $d->retourTexte();
 
-        return 'votre voyage est maintenu : nous regroupons plusieurs départs dans le même car. Votre rendez-vous : '.$this->rendezVous($d, (int) $r->zone_id).'.'
-            .($d->vehicule ? ' Véhicule : '.$d->vehicule->nom.'.' : '').($retour ? ' Retour : '.$retour.'.' : '')
+        return 'votre voyage est maintenu : nous regroupons plusieurs départs dans le même car. Votre point de ramassage ne change pas. Rendez-vous : '.$this->rendezVous($d, (int) $r->zone_id).'.'
+            .($d->vehicule ? ($deplacee ? ' Nouveau véhicule : ' : ' Véhicule : ').$d->vehicule->nom.'.' : '').($retour ? ' Retour : '.$retour.'.' : '')
             .' Vos billets QR restent valables et le prix ne change pas.';
     }
 
@@ -251,6 +253,28 @@ class FusionnerDeparts
         $ecart = $depart->diffInMinutes($quand, false);
 
         return $ecart < -720 ? $quand->addDay() : ($ecart > 720 ? $quand->subDay() : $quand);
+    }
+
+    /** Arrêt choisi par ces clients (même commune) : celui de leur départ, de préférence avec un point de ramassage indiqué. */
+    private function arretDe(Collection $departs, Collection $resas): ?DepartZone
+    {
+        return $resas->map(fn (Reservation $r) => $departs->firstWhere('id', $r->depart_id)?->tarifs->firstWhere('zone_id', $r->zone_id))
+            ->filter()->unique('id')->sortByDesc(fn (DepartZone $t) => (filled($t->point_rdv) ? 2 : 0) + ($t->lat !== null ? 1 : 0))->first();
+    }
+
+    /** Une commune avec deux points de ramassage différents : un seul car ne garderait pas l'arrêt de tout le monde. */
+    private function pointsDifferents(Collection $departs): ?string
+    {
+        $departs->each->loadMissing('tarifs.zone');
+        foreach ($this->enCours($departs->pluck('id')->all())->get()->groupBy('zone_id') as $zone => $resas) {
+            $arrets = $resas->map(fn (Reservation $r) => $departs->firstWhere('id', $r->depart_id)?->tarifs->firstWhere('zone_id', $zone))->filter();
+            $points = $arrets->pluck('point_rdv')->filter()->unique(fn ($p) => Str::of($p)->ascii()->lower()->squish()->toString());
+            if ($points->count() > 1) {
+                return 'À '.$arrets->first()->zone?->nom.', les clients ont choisi deux points de ramassage différents ('.$points->implode(' et ').'). Regrouper leur ferait perdre leur arrêt.';
+            }
+        }
+
+        return null;
     }
 
     private function enCours(array $ids): \Illuminate\Database\Eloquent\Builder

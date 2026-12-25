@@ -32,7 +32,7 @@
                         <b>Proposition : un seul car pour {{ $fus['departs']->count() }} départs</b>
                         <span>{{ $fus['departs']->first()->evenement?->titre }} · {{ $fus['departs']->first()->depart_at->locale('fr')->translatedFormat('l j F') }}</span>
                         <span>{{ $fus['departs']->map(fn ($x) => $x->nom.' ('.$x->places_reservees.')')->implode(' + ') }}</span>
-                        <span><strong>{{ $fus['places'] }} places prises sur {{ $fus['cible']->places_total }}</strong> dans {{ $fus['cible']->vehicule?->nom ?? 'le véhicule du départ '.$fus['cible']->nom }}. Aucun client annulé.</span>
+                        <span><strong>{{ $fus['places'] }} places prises sur {{ $fus['cible']->places_total }}</strong> dans {{ $fus['cible']->vehicule?->nom ?? 'le véhicule du départ '.$fus['cible']->nom }}. Aucun client annulé, chacun garde son arrêt.</span>
                         <div style="margin-top:10px">{{ ($this->fusionnerAction)(['d' => $fus['departs']->pluck('id')->all()]) }}</div>
                     </div>
                 @endforeach

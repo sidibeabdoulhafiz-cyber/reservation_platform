@@ -70,7 +70,7 @@ class Lot47FusionDepartsTest extends TestCase
         $this->assertSame($ids, Reservation::orderBy('id')->pluck('depart_id')->all());
 
         $z = fn ($nom) => Zone::where('nom', $nom)->value('id');
-        $page->mountAction('fusionner', ['d' => $ids])->assertMountedActionModalSee(['Adjamé (5 pers.)', 'Personne n’est annulé'])
+        $page->mountAction('fusionner', ['d' => $ids])->assertMountedActionModalSee(['Adjamé (5 pers.)', 'Personne n’est annulé', 'Point de ramassage gardé : Mairie Adjamé'])
             ->setActionData(['cible' => $ids[0], 'heure_'.$z('Adjamé') => '17:00', 'heure_'.$z('Treichville') => '17:20', 'heure_'.$z('Koumassi') => '17:40', 'heure_'.$z('Port-Bouët') => '18:00'])
             ->callMountedAction()->assertHasNoErrors();
 
@@ -85,7 +85,8 @@ class Lot47FusionDepartsTest extends TestCase
 
         // Un seul message chacun ; aucun avis d'annulation.
         Mail::assertSent(InfoTrajet::class, 4);
-        Mail::assertSent(InfoTrajet::class, fn ($m) => $m->hasTo($lignes[1][1]->user->email) && str_contains($h = $m->render(), 'samedi 2 octobre à 17h20, Treichville (Mairie Treichville)') && str_contains($h, 'Car Adjamé'));
+        Mail::assertSent(InfoTrajet::class, fn ($m) => $m->hasTo($lignes[1][1]->user->email) && str_contains($h = $m->render(), 'samedi 2 octobre à 17h20, Treichville (Mairie Treichville)') && str_contains($h, 'Nouveau véhicule : Car Adjamé') && str_contains($h, 'point de ramassage ne change pas'));
+        $this->assertSame(['Mairie Adjamé', 'Mairie Treichville', 'Mairie Koumassi', 'Mairie Port-Bouët'], $cible->tarifs()->pluck('point_rdv')->all());
         Mail::assertNotSent(DepartAnnule::class);
         Livewire::actingAs($this->admin)->test(Remboursements::class)->assertDontSee('un seul car pour');
     }
@@ -120,7 +121,7 @@ class Lot47FusionDepartsTest extends TestCase
         [$c] = $this->depart('Koumassi', 9, 20);
         [$d] = $this->depart('Bingerville', 9, 20);
         $this->assertSame('Aucun de ces véhicules n’a assez de places pour 26 personnes.', $f->motifRefus(collect([$a, $c, $d])));
-        $arrets = $f->arrets(collect([$a, $c]))->mapWithKeys(fn ($x) => [$x['zone_id'] => ['heure' => '18:00']])->all();
+        $arrets = $f->arrets(collect([$a, $c]))->mapWithKeys(fn ($x) => [$x['zone_id'] => '18:00'])->all();
         try {
             $f->handle([$a->id, $c->id], $a->id, $arrets, $this->admin);
             $this->fail('Deux arrêts à la même heure doivent être refusés.');
@@ -132,6 +133,29 @@ class Lot47FusionDepartsTest extends TestCase
 
         $this->expectException(HttpException::class);
         $f->handle([$a->id, $c->id], $a->id, $arrets, User::factory()->create(['role' => 'client']));
+    }
+
+    public function test_le_point_de_ramassage_choisi_n_est_jamais_perdu(): void
+    {
+        [$a] = $this->depart('Adjamé', 5);
+        [$b, $rb] = $this->depart('Adjamé', 4);
+        $b->tarifs()->update(['point_rdv' => 'Liberté', 'lat' => 5.35, 'lng' => -4.02]);
+        [$c] = $this->depart('Koumassi', 3);
+        $f = app(FusionnerDeparts::class);
+
+        // Même commune, deux endroits : jamais regroupés, mais Koumassi peut rejoindre un des deux.
+        $this->assertStringContainsString('Mairie Adjamé et Liberté', $f->motifRefus(collect([$a, $b->fresh()])));
+        $this->assertCount(2, $f->propositions(collect([$a, $b, $c]))->sole()['departs']);
+
+        // Même endroit écrit autrement : c'est le même arrêt. Point absent d'un côté : celui choisi est gardé, avec son GPS.
+        $b->tarifs()->update(['point_rdv' => ' mairie  adjame ']);
+        $this->assertNull($f->motifRefus(collect([$a, $b->fresh()])));
+        $b->tarifs()->update(['point_rdv' => 'Liberté']);
+        $a->tarifs()->update(['point_rdv' => null]);
+        $f->handle([$a->id, $b->id], $a->id, [$rb->zone_id => '18:00'], $this->admin);
+        $arret = $a->tarifs()->sole();
+        $this->assertSame(['Liberté', 5.35], [$arret->point_rdv, (float) $arret->lat]);
+        $this->assertSame([$a->id, $arret->zone_id], [$rb->fresh()->depart_id, $rb->fresh()->zone_id]);
     }
 
     public function test_l_admin_choisit_lui_meme_les_departs_dans_la_liste(): void

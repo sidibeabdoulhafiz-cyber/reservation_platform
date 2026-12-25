@@ -7,10 +7,8 @@ use App\Models\Depart;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Notifications\Notification;
-use Filament\Schemas\Components\Grid;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -46,7 +44,7 @@ final class FusionDeparts
             ->visible(fn () => (bool) auth()->user()?->estAdmin())
             ->modalHeading('Regrouper dans un seul car')
             ->modalDescription($avec(fn (Collection $d) => app(FusionnerDeparts::class)->motifRefus($d)
-                ?? $d->map(fn (Depart $x) => $x->nom.' ('.$x->places_reservees.')')->implode(' + ').' = '.$d->sum('places_reservees').' personnes. Personne n’est annulé ni remboursé, les billets QR restent valables. Les clients concernés reçoivent leur nouveau rendez-vous dès que vous validez. Les autres départs sont fermés : cette action ne peut pas être défaite.'))
+                ?? $d->map(fn (Depart $x) => $x->nom.' ('.$x->places_reservees.')')->implode(' + ').' = '.$d->sum('places_reservees').' personnes. Personne n’est annulé ni remboursé, les billets QR restent valables et chaque client garde son point de ramassage. Ceux dont le véhicule ou l’heure change sont prévenus dès que vous validez. Les autres départs sont fermés : cette action ne peut pas être défaite.'))
             ->schema($avec(fn (Collection $d) => self::champs($d)))
             ->modalSubmitActionLabel('Valider et prévenir les clients')
             ->modalSubmitAction($source === 'records'
@@ -70,10 +68,9 @@ final class FusionDeparts
             Select::make('cible')->label('Véhicule gardé')->required()->selectablePlaceholder(false)->default($vehicules->first()->id)
                 ->options($vehicules->mapWithKeys(fn (Depart $d) => [$d->id => ($d->vehicule?->nom ?? 'Véhicule à affecter').' · '.$d->places_total.' places (départ '.$d->nom.')'])->all())
                 ->helperText('Son conducteur, son contrôleur et son heure de retour sont gardés pour tout le monde.'),
-            ...$fusion->arrets($departs)->map(fn (array $a) => Grid::make(['default' => 1, 'sm' => 2])->schema([
-                TimePicker::make('heure_'.$a['zone_id'])->label($a['nom'].' ('.$a['personnes'].' pers.) : heure de passage')->seconds(false)->required()->default($a['heure']),
-                TextInput::make('point_'.$a['zone_id'])->label('Point de rendez-vous')->maxLength(120)->default($a['point_rdv']),
-            ]))->all(),
+            ...$fusion->arrets($departs)->map(fn (array $a) => TimePicker::make('heure_'.$a['zone_id'])
+                ->label($a['nom'].' ('.$a['personnes'].' pers.) : heure de passage')->seconds(false)->required()->default($a['heure'])
+                ->helperText('Point de ramassage gardé : '.($a['point_rdv'] ?: $a['nom'])))->all(),
             \Filament\Schemas\Components\Text::make('Vérifiez les heures : ce sont des propositions, sans calcul de circulation. Le car passe dans l’ordre des heures.'
                 .($evenement?->debut_at ? ' Début de l’événement : '.$evenement->debut_at->format('H\hi').'.' : '').' Les arrêts sans client sont désactivés.'),
         ];
@@ -81,14 +78,14 @@ final class FusionDeparts
 
     private static function executer(Collection $departs, array $data): void
     {
-        $arrets = [];
+        $heures = [];
         foreach ($data as $cle => $valeur) {
             if (preg_match('/^heure_(\d+)$/', $cle, $m)) {
-                $arrets[(int) $m[1]] = ['heure' => \Illuminate\Support\Carbon::parse($valeur)->format('H:i'), 'point_rdv' => $data['point_'.$m[1]] ?? null];
+                $heures[(int) $m[1]] = \Illuminate\Support\Carbon::parse($valeur)->format('H:i');
             }
         }
         try {
-            $d = app(FusionnerDeparts::class)->handle($departs->pluck('id')->all(), (int) ($data['cible'] ?? 0), $arrets, auth()->user());
+            $d = app(FusionnerDeparts::class)->handle($departs->pluck('id')->all(), (int) ($data['cible'] ?? 0), $heures, auth()->user());
             Notification::make()->success()->title('Départs regroupés')->body($d->places_reservees.' personnes sur '.$d->places_total.' places. Les clients concernés sont prévenus.')->send();
         } catch (ValidationException $e) {
             Notification::make()->danger()->title('Regroupement non fait')->body(collect($e->errors())->flatten()->first())->persistent()->send();
