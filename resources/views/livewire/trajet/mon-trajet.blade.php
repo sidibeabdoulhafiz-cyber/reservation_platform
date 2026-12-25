@@ -62,7 +62,7 @@
             {{-- 3. Une action principale --}}
             <a class="btn btn-lg mt-principal" :href="lienArret" target="_blank" rel="noopener"><x-ico name="navigation" size="18" /> Aller à mon arrêt</a>
             @if ($discussion !== null)
-                <a class="btn btn-lg mt-principal mt-ecrire" href="{{ route('discussion', $r->depart_id) }}"><x-ico name="chat" size="18" /> Écrire à l’agent de bord @if ($discussion)<span class="mt-nb" aria-label="{{ $discussion }} non lu{{ $discussion > 1 ? 's' : '' }}">{{ $discussion }}</span>@endif</a>
+                <a class="btn btn-lg mt-principal mt-ecrire" href="{{ route('discussion', $r->depart_id) }}"><x-ico name="chat" size="18" /> {{ $r->depart->controleur_id ? 'Écrire à l’agent de bord' : 'Écrire à l’équipe CotaTrans' }} @if ($discussion)<span class="mt-nb" aria-label="{{ $discussion }} non lu{{ $discussion > 1 ? 's' : '' }}">{{ $discussion }}</span>@endif</a>
             @endif
 
             {{-- 4. Le car en une ligne + actions discrètes --}}

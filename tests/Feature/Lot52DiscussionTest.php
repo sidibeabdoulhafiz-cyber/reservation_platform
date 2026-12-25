@@ -207,4 +207,72 @@ class Lot52DiscussionTest extends TestCase
         $this->assertCount(2, $envois, 'une notification par message, y compris sur iPhone');
         $this->assertSame('chat-'.$this->d->id.'-'.$this->awa->id, $envois[0]['request']->getHeaderLine('Topic'));
     }
+
+    public function test_en_ligne_ou_pas_des_deux_cotes(): void
+    {
+        $etat = fn (User $qui, array $plus = []) => $this->lire($qui, $this->awa, 0, $plus)->assertOk()->json('autre');
+        $this->assertSame(['la' => false, 'vu' => null, 'alerte' => false], $etat($this->awa), 'agent jamais venu');
+
+        // L'agent ouvre la discussion : le client le voit en ligne, et l'inverse.
+        $this->assertFalse($etat($this->agent, ['p' => 1, 'e' => 'ecranagent1'])['la']);
+        $this->assertTrue($etat($this->awa, ['p' => 1, 'e' => 'ecranawa'])['la']);
+        $this->assertTrue($etat($this->agent)['la']);
+
+        // Il change de page : la fermeture tardive de l'ancien écran ne le fait pas passer hors ligne.
+        $this->actingAs($this->agent)->get(route('presence', ['e' => 'ecranagent2']))->assertNoContent();
+        $etat($this->agent, ['quitte' => 1, 'e' => 'ecranagent1']);
+        $this->assertTrue($etat($this->awa)['la']);
+
+        // Il ferme CotaTrans : hors ligne après quelques secondes, avec l'heure (pas de clignotement entre deux pages).
+        $this->actingAs($this->agent)->get(route('presence', ['e' => 'ecranagent2', 'fin' => 1]))->assertNoContent();
+        $this->travel(9)->seconds();
+        $this->assertTrue($etat($this->awa)['la']);
+        $this->travel(2)->seconds();
+        $this->assertSame(['la' => false, 'vu' => 'à 10h00', 'alerte' => false], $etat($this->awa));
+
+        // Coupure Internet : aucun signe de vie pendant une minute.
+        $this->actingAs($this->agent)->get(route('presence', ['e' => 'ecranagent3']));
+        $this->travel(59)->seconds();
+        $this->assertTrue($etat($this->awa)['la']);
+        $this->travel(2)->seconds();
+        $this->assertFalse($etat($this->awa)['la']);
+        $this->travelTo('2027-10-02 09:00');
+        $this->assertSame('hier à 10h00', $etat($this->awa)['vu']);
+    }
+
+    public function test_la_notification_n_est_annoncee_que_si_elle_part_vraiment(): void
+    {
+        config(['cotatrans.vapid.public' => 'cle', 'cotatrans.vapid.private' => 'cle']);
+        $alerte = fn () => $this->lire($this->awa, $this->awa)->json('autre.alerte');
+        $this->assertFalse($alerte(), 'aucun appareil inscrit');
+        \App\Models\PushAbonnement::create(['user_id' => $this->agent->id, 'endpoint' => 'https://x.test/1', 'empreinte' => 'e1', 'cle_p256dh' => 'a', 'cle_auth' => 'b']);
+        $this->assertTrue($alerte());
+        $this->agent->forceFill(['alertes_actives' => false])->save();
+        $this->assertFalse($alerte(), 'alertes coupées');
+    }
+
+    public function test_sans_agent_c_est_l_equipe_qui_est_en_ligne(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin', 'actif' => true]);
+        $d = $this->depart(null);
+        $eva = $this->client('Eva Bamba', $d);
+        $this->actingAs($eva)->get(route('trajet'))->assertOk()->assertSee('Écrire à l’équipe CotaTrans')->assertDontSee('Écrire à l’agent de bord');
+        $this->get(route('discussion', $d))->assertOk()->assertSee('Équipe CotaTrans')->assertSee('L’équipe CotaTrans');
+        $this->assertFalse($this->getJson(route('discussion.messages', [$d, $eva]))->json('autre.la'));
+        $this->actingAs($admin)->get(route('presence', ['e' => 'admin1']));
+        $this->assertTrue($this->actingAs($eva)->getJson(route('discussion.messages', [$d, $eva]))->json('autre.la'));
+        $this->actingAs($admin)->get('/admin')->assertOk()->assertSee('cotatrans-presence.js', false);
+    }
+
+    public function test_plus_de_bouton_d_appel_et_presence_dans_la_liste(): void
+    {
+        $this->actingAs($this->awa)->get(route('discussion', $this->d))->assertOk()->assertDontSee('href="tel:0711111111"', false)->assertDontSee('Appeler');
+        $this->actingAs($this->agent)->get(route('controle.discussion', [$this->d, $this->awa]))->assertOk()->assertDontSee('Appeler');
+        Livewire::actingAs($this->agent)->test(Discussions::class)->assertDontSee('En ligne');
+        $this->actingAs($this->awa)->get(route('presence', ['e' => 'awa1']));
+        $liste = Livewire::actingAs($this->agent)->test(Discussions::class)->assertSee('En ligne')->instance()->conversations;
+        $this->assertSame([$this->awa->id], $liste->where('enLigne', true)->pluck('id')->all(), 'seulement le client connecté');
+        $this->actingAs($this->agent)->get(route('controle.passagers'))->assertSee('cotatrans-presence.js', false);
+        $this->actingAs($this->awa)->get(route('trajet'))->assertSee('cotatrans-presence.js', false);
+    }
 }

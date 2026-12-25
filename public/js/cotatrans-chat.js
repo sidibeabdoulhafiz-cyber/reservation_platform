@@ -9,10 +9,11 @@
     if (!chat) return;
     var d = JSON.parse(chat.dataset.donnees);
     var q = function (n) { return chat.querySelector('[data-' + n + ']'); };
-    var fil = q('fil'), liste = q('messages'), champ = q('champ'), envoi = q('envoi'), etat = q('etat'), sous = q('sous'), bas = q('bas'), plus = q('plus');
+    var fil = q('fil'), liste = q('messages'), champ = q('champ'), envoi = q('envoi'), etat = q('etat'), la = q('la'), absent = q('absent'), bas = q('bas'), plus = q('plus');
     var connus = {}, dernier = 0, premier = 0, lu = d.lu, aujourdhui = d.aujourdhui;
-    var file = [], enCours = false, activite = Date.now(), frappe = 0, presence = 0, minuteur = null, lecture = false, arret = false;
-    var memoire = 'ct-chat:' + d.url;
+    var file = [], enCours = false, activite = Date.now(), frappe = 0, presence = 0, minuteur = null, renvoi = null, tour = 0, coupe = false, lecture = false, arret = false;
+    var memoire = 'ct-chat:' + d.moi + ':' + d.url;   // par personne : un autre compte sur ce téléphone ne renvoie jamais ces messages
+    var ouvertes = [], ecran = numero();
 
     function garder(cle, v) { try { v ? sessionStorage.setItem(memoire + cle, v) : sessionStorage.removeItem(memoire + cle); } catch (e) {} }
     function repris(cle) { try { return sessionStorage.getItem(memoire + cle) || ''; } catch (e) { return ''; } }
@@ -21,12 +22,24 @@
         return Array.prototype.map.call(o, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
     }
     function requete(url, donnees) {
-        var stop = new AbortController(), t = setTimeout(function () { stop.abort(); }, 15000);
+        var stop = new AbortController(); ouvertes.push(stop);
+        var t = setTimeout(function () { stop.abort(); }, 15000);
         var h = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
         if (donnees) { h['Content-Type'] = 'application/json'; h['X-CSRF-TOKEN'] = document.querySelector('meta[name=csrf-token]').content; }
         return fetch(url, { method: donnees ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: h, body: donnees ? JSON.stringify(donnees) : undefined, signal: stop.signal })
-            .then(function (r) { if (r.ok) return r.json(); var e = new Error(r.status); e.code = r.status; throw e; })
-            .finally(function () { clearTimeout(t); });
+            .then(function (r) { if (r.ok) return r.json(); var e = new Error(r.status); e.statut = r.status; throw e; })
+            .finally(function () { clearTimeout(t); ouvertes = ouvertes.filter(function (x) { return x !== stop; }); });
+    }
+    /** Au retour sur l'écran, l'iPhone laisse les anciennes demandes bloquées : on les coupe et on repart. */
+    function reprendre() {
+        coupe = enCours;
+        ouvertes.splice(0).forEach(function (x) { x.abort(); });
+        lecture = false; activite = Date.now(); presence = 0; tour++;
+        sonder(); clearTimeout(renvoi); renvoi = setTimeout(vider, 300);
+    }
+    function partir() {
+        clearTimeout(minuteur);
+        if (!arret) fetch(d.url + '?quitte=1&e=' + ecran, { credentials: 'same-origin', keepalive: true, headers: { 'Accept': 'application/json' } }).catch(function () {});
     }
     function dire(texte, recharger) {
         etat.hidden = !texte;
@@ -34,9 +47,27 @@
         if (recharger) { var a = document.createElement('a'); a.href = location.href; a.textContent = 'Recharger la page'; etat.append(' ', a); }
     }
 
+    /** « En ligne », « écrit… » ou « Pas en ligne ». Sans réseau ici, on ne sait plus rien de l'autre : on n'affirme rien. */
+    var autre = d.autre, ecrit = false, coupure = false;
+    function presenceAutre() {
+        var perdu = coupure || navigator.onLine === false, oui = !perdu && (ecrit || autre.la);
+        la.style.visibility = perdu ? 'hidden' : '';   // garde sa place : l'écran ne saute pas
+        la.classList.toggle('oui', oui);
+        var t = ecrit ? 'écrit…' : autre.la ? 'En ligne' : 'Pas en ligne' + (autre.vu ? ' · vu ' + autre.vu : '');
+        if (la.textContent !== t) la.textContent = t;
+        absent.hidden = perdu || oui || q('pied').hidden;
+        t = absent.dataset.lui + ' n’est pas en ligne : CotaTrans est fermé ou il n’y a pas d’Internet. Votre message l’attend ici.' + (autre.alerte ? ' Une notification lui est aussi envoyée.' : '');
+        if (absent.textContent !== t) absent.textContent = t;
+    }
+    function sansReseau(texte) {
+        coupure = true; presenceAutre();
+        dire(navigator.onLine === false ? 'Vous n’êtes pas connecté à Internet. Vos messages partiront dès le retour du réseau.' : texte);
+    }
+
     /* ---- Affichage ---- */
     function pres() { return fil.scrollHeight - fil.scrollTop - fil.clientHeight < 120; }
-    function descendre() { fil.scrollTop = fil.scrollHeight; bas.hidden = true; bas.classList.remove('neuf'); }
+    var colle = true;   // on lit le dernier message : il doit rester visible quand un avis ou le clavier prend de la place
+    function descendre() { colle = true; fil.scrollTop = fil.scrollHeight; bas.hidden = true; bas.classList.remove('neuf'); }
     function nomJour(j) {
         if (j === aujourdhui) return 'Aujourd’hui';
         var x = new Date(j + 'T12:00:00'), a = new Date(aujourdhui + 'T12:00:00');
@@ -110,13 +141,15 @@
         var m = file[0];
         requete(d.url, { texte: m.texte, uuid: m.uuid }).then(function (r) {
             file.shift(); sauver(); ajouter([r.message]); dire('');
-            enCours = false; vider();
+            enCours = coupe = false; vider();
         }).catch(function (e) {
             enCours = false;
-            if (e.code === 401 || e.code === 419) { arret = true; dire('Votre session a expiré. Votre message est gardé.', true); return; }
-            if (e.code && e.code !== 429 && e.code < 500) { file.shift(); sauver(); echec(m, e.code); vider(); return; }
-            dire(e.code === 429 ? 'Vous écrivez très vite. L’envoi reprend dans un instant.' : 'Connexion faible. Votre message part dès que le réseau revient.');
-            setTimeout(vider, e.code === 429 ? 10000 : 3000);
+            if (coupe) { coupe = false; clearTimeout(renvoi); renvoi = setTimeout(vider, 100); return; }
+            if (e.statut === 401 || e.statut === 419) { arret = true; dire('Votre session a expiré. Votre message est gardé.', true); return; }
+            if (e.statut && e.statut !== 429 && e.statut < 500) { file.shift(); sauver(); echec(m, e.statut); vider(); return; }
+            if (e.statut === 429) dire('Vous écrivez très vite. L’envoi reprend dans un instant.');
+            else sansReseau('Connexion faible. Votre message partira dès que le réseau revient.');
+            clearTimeout(renvoi); renvoi = setTimeout(vider, e.statut === 429 ? 10000 : 3000);
         });
     }
     function echec(m, code) {
@@ -146,22 +179,24 @@
     function sonder() {
         if (lecture || arret || document.hidden) return;
         lecture = true;
-        var u = d.url + '?apres=' + dernier, maintenant = Date.now();
-        if (maintenant - presence > 9000) { u += '&p=1'; presence = maintenant; }
+        var ici = ++tour, u = d.url + '?apres=' + dernier, maintenant = Date.now();
+        if (maintenant - presence > 9000) { u += '&p=1&e=' + ecran; presence = maintenant; }
         if (maintenant - frappe < 4000) u += '&ecrit=1';
         requete(u).then(function (r) {
+            if (ici !== tour) return;
             aujourdhui = r.aujourdhui;
             var enBas = pres(), n = ajouter(r.messages);
             lus(r.lu); ouverte(r.ouverte);
-            sous.textContent = r.ecrit ? 'écrit…' : sous.dataset.texte;
+            autre = r.autre; ecrit = r.ecrit; coupure = false; presenceAutre();
             if (n) { activite = Date.now(); if (enBas) descendre(); else { bas.hidden = false; bas.classList.add('neuf'); } }
             if (r.ecrit) activite = Date.now();
-            if (!file.length) dire('');
+            if (!file.length && navigator.onLine !== false) dire('');
         }).catch(function (e) {
-            if (e.code === 401 || e.code === 419) { arret = true; dire('Votre session a expiré.', true); }
-            else if (e.code === 404) { arret = true; ouverte(false); }
-            else if (e.code !== 429) dire('Connexion faible. Nouvel essai…');
-        }).finally(function () { lecture = false; planifier(); });
+            if (ici !== tour) return;
+            if (e.statut === 401 || e.statut === 419) { arret = true; dire('Votre session a expiré.', true); }
+            else if (e.statut === 404) { arret = true; ouverte(false); }
+            else if (e.statut !== 429) sansReseau('Connexion faible. Nouvel essai…');
+        }).finally(function () { if (ici === tour) { lecture = false; planifier(); } });
     }
 
     /* ---- Champ, clavier, défilement ---- */
@@ -178,7 +213,8 @@
         b.addEventListener('click', function () { champ.value = (champ.value.trim() ? champ.value.trim() + ' ' : '') + b.textContent; taille(); garder('brouillon', champ.value); champ.focus(); });
     });
     bas.addEventListener('click', descendre);
-    fil.addEventListener('scroll', function () { if (pres()) { bas.hidden = true; bas.classList.remove('neuf'); } else bas.hidden = false; }, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(function () { if (colle) descendre(); }).observe(fil);
+    fil.addEventListener('scroll', function () { colle = pres(); if (pres()) { bas.hidden = true; bas.classList.remove('neuf'); } else bas.hidden = false; }, { passive: true });
     plus.addEventListener('click', function () {
         plus.disabled = true;
         requete(d.url + '?avant=' + premier).then(function (r) {
@@ -198,13 +234,15 @@
     }
     if (vv) { vv.addEventListener('resize', ajuster); vv.addEventListener('scroll', ajuster); }
 
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) { activite = Date.now(); presence = 0; sonder(); vider(); } else clearTimeout(minuteur); });
-    window.addEventListener('pageshow', function (e) { if (e.persisted) { lecture = false; sonder(); vider(); } });
-    window.addEventListener('online', function () { sonder(); vider(); });
+    document.addEventListener('visibilitychange', function () { if (document.hidden) partir(); else reprendre(); });
+    window.addEventListener('pagehide', partir);
+    window.addEventListener('pageshow', function (e) { if (e.persisted) reprendre(); });
+    window.addEventListener('online', reprendre);
+    window.addEventListener('offline', function () { sansReseau(''); });
 
     ajouter(d.messages);
     plus.hidden = !d.plus;
-    ouverte(d.ouverte);
+    ouverte(d.ouverte); presenceAutre();
     try { file = JSON.parse(repris('file') || '[]'); } catch (e) { file = []; }
     ajouter(file);
     champ.value = repris('brouillon');

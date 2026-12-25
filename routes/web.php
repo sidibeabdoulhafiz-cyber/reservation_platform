@@ -124,6 +124,12 @@ Route::middleware(['auth', 'code'])->group(function () {
     Route::get('/discussion/{depart}', [\App\Http\Controllers\DiscussionController::class, 'client'])->whereNumber('depart')->name('discussion');
     Route::get('/discussion/{depart}/{client}/messages', [\App\Http\Controllers\DiscussionController::class, 'messages'])->whereNumber(['depart', 'client'])->middleware('throttle:150,1,chat-lire')->name('discussion.messages');
     Route::post('/discussion/{depart}/{client}/messages', [\App\Http\Controllers\DiscussionController::class, 'envoyer'])->whereNumber(['depart', 'client'])->middleware('throttle:40,1,chat-ecrire');
+    // Signe de vie des écrans ouverts : « En ligne » dans les discussions.
+    Route::get('/presence', function (\Illuminate\Http\Request $request) {
+        $request->boolean('fin') ? \App\Support\Presence::partir($request->user(), (string) $request->query('e')) : \App\Support\Presence::ici($request->user(), (string) $request->query('e'));
+
+        return response()->noContent();
+    })->middleware('throttle:30,1,presence')->name('presence');
     Route::get('/remboursements/liste/{depart?}', \App\Http\Controllers\ListeRemboursementsController::class)->name('remboursements.liste');
     Route::get('/evenements/{evenement:id}/participants', \App\Http\Controllers\ListeParticipantsController::class)->whereNumber('evenement')->name('evenements.participants');
     Route::get('/departs/{depart}/liste', \App\Http\Controllers\ListePassagersController::class)->name('departs.liste');

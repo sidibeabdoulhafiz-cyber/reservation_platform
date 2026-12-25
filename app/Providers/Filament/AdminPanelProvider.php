@@ -60,6 +60,8 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarCollapsibleOnDesktop()
             // Aperçu modifiable de l'import des départs : chargé dans l'en-tête pour exister avant l'ouverture des fenêtres.
             ->renderHook(\Filament\View\PanelsRenderHook::HEAD_END, fn (): string => '<script src="'.e(asset('js/cotatrans-import-departs.js')).'?v='.@filemtime(public_path('js/cotatrans-import-departs.js')).'"></script>')
+            // L'équipe au travail dans le back-office compte comme « en ligne » pour les départs sans agent.
+            ->renderHook(\Filament\View\PanelsRenderHook::BODY_END, fn (): string => auth()->check() ? view('components.presence')->render() : '')
             ->maxContentWidth('7xl')
             ->middleware([
                 EncryptCookies::class,

@@ -44,8 +44,8 @@
             @forelse ($this->conversations as $c)
                 <li wire:key="c-{{ $d->id }}-{{ $c['id'] }}" x-show="net(@js($c['nom'])).includes(net(q))">
                     <a href="{{ route('controle.discussion', [$d, $c['id']]) }}" @class(['nonlu' => $c['nonLus']])>
-                        <span class="ds-rond" aria-hidden="true">{{ mb_strtoupper(mb_substr($c['nom'], 0, 1)) }}</span>
-                        <span class="ds-txt"><b>{{ $c['nom'] }}</b><small>{{ $c['apercu'] ?? 'Écrire un message' }}</small><small class="ds-det">{{ $c['detail'] }}</small></span>
+                        <span @class(['ds-rond', 'la' => $c['enLigne']]) aria-hidden="true">{{ mb_strtoupper(mb_substr($c['nom'], 0, 1)) }}</span>
+                        <span class="ds-txt"><b>{{ $c['nom'] }}</b><small>{{ $c['apercu'] ?? 'Écrire un message' }}</small><small class="ds-det">@if ($c['enLigne'])<span class="ds-la">En ligne</span> · @endif{{ $c['detail'] }}</small></span>
                         <span class="ds-fin">@if ($c['quand'])<time>{{ $c['quand'] }}</time>@endif @if ($c['nonLus'])<span class="ds-nb" aria-label="{{ $c['nonLus'] }} non lu{{ $c['nonLus'] > 1 ? 's' : '' }}">{{ $c['nonLus'] }}</span>@endif</span>
                     </a>
                 </li>
@@ -61,6 +61,7 @@
         .ds-liste a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 72px; text-decoration: none; }
         .ds-liste a:active { background: var(--brand-soft); }
         .ds-rond { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font: 700 18px var(--body); }
+        .ds-rond { position: relative; } .ds-rond.la::after { content: ''; position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%; background: #1f9d57; border: 2px solid #fff; } .ds-la { color: #12723f; font-weight: 600; }
         .ds-txt { flex: 1; min-width: 0; display: grid; } .ds-txt b, .ds-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .ds-txt small { font-size: 14px; color: var(--muted); } .ds-txt .ds-det { font-size: 12.5px; }
         .nonlu .ds-txt small:not(.ds-det) { color: var(--fg); font-weight: 600; }

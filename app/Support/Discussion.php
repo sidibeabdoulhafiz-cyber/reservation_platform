@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\Alerte;
 use App\Models\Depart;
 use App\Models\MessageVoyage;
+use App\Models\PushAbonnement;
 use App\Models\Reservation;
 use App\Models\Setting;
 use App\Models\User;
@@ -54,6 +55,12 @@ final class Discussion
     public static function participe(Depart $d, User $client): bool
     {
         return Reservation::where('depart_id', $d->id)->where('user_id', $client->id)->attendues()->dansLeVehicule()->exists();
+    }
+
+    /** Retire les caractères invisibles qui servent à piéger un texte (commandes, sens d'écriture inversé). Les émojis restent. */
+    public static function propre(string $texte): string
+    {
+        return trim((string) preg_replace('/[\x{0000}-\x{0008}\x{000B}-\x{001F}\x{007F}-\x{009F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', str_replace(["\r\n", "\r"], "\n", $texte)));
     }
 
     public static function fil(int $depart, int $client): Builder
@@ -126,6 +133,28 @@ final class Discussion
         return self::active() ? (int) rescue($n, 0, false) : 0;
     }
 
+    /** Les personnes en face : l'agent (ou les administrateurs sans agent désigné) pour un client, le client pour un agent. @return list<int> */
+    public static function enFace(Depart $d, User $client, string $role): array
+    {
+        return $role === 'agent' ? [$client->id] : self::agents($d)->modelKeys();
+    }
+
+    /** @return \Illuminate\Database\Eloquent\Collection<int, User> */
+    private static function agents(Depart $d): \Illuminate\Database\Eloquent\Collection
+    {
+        return User::where(fn ($q) => $d->controleur_id ? $q->whereKey($d->controleur_id) : $q->where('role', UserRole::Admin->value))->where('actif', true)->get();
+    }
+
+    /** @return array{la: bool, vu: ?string, alerte: bool} alerte : une notification part vraiment vers son appareil */
+    public static function presence(Depart $d, User $client, string $role): array
+    {
+        $ids = self::enFace($d, $client, $role);
+        $etat = Presence::etat($ids);
+
+        return $etat + ['alerte' => ! $etat['la'] && Alertes::actives() && Alertes::pushDisponible()
+            && PushAbonnement::whereIn('user_id', User::whereKey($ids)->where('alertes_actives', true)->select('id'))->exists()];
+    }
+
     public static function present(Depart|int $d, int $client, int $qui): string
     {
         return 'chat-la:'.($d instanceof Depart ? $d->id : $d).':'.$client.':'.$qui;
@@ -136,9 +165,9 @@ final class Discussion
     {
         $agents = null;
         $envois = [];
-        foreach (\Illuminate\Database\Eloquent\Collection::make($messages)->loadMissing('client') as $m) {
-            $agents ??= $m->de_client ? User::where(fn ($q) => $d->controleur_id ? $q->whereKey($d->controleur_id) : $q->where('role', UserRole::Admin->value))->where('actif', true)->get() : collect();
-            $titre = $m->de_client ? ($m->client?->name ?? 'Client') : 'Agent de bord · '.$d->nom;
+        foreach (\Illuminate\Database\Eloquent\Collection::make($messages)->loadMissing(['client', 'auteur']) as $m) {
+            $agents ??= $m->de_client ? self::agents($d) : collect();
+            $titre = $m->de_client ? ($m->client?->name ?? 'Client') : ($m->auteur?->estAdmin() ? 'Équipe CotaTrans' : 'Agent de bord').' · '.$d->nom;
             $texte = Str::limit((string) preg_replace('/\s+/u', ' ', $m->texte), 140);
             $url = self::lien($d, $m->client_id, ! $m->de_client);
             $premier = $m->a_tous || self::fil($d->id, $m->client_id)->where('de_client', $m->de_client)->whereNull('lu_at')->where('id', '<', $m->id)->doesntExist();

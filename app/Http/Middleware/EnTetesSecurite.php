@@ -20,6 +20,10 @@ class EnTetesSecurite
         $h->set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self), payment=()');
         $h->set('Cross-Origin-Opener-Policy', 'same-origin');
         $h->remove('X-Powered-By');
+        // Pages seulement : un PDF avec cette règle ne s'ouvre pas dans certains navigateurs.
+        if (str_contains((string) $h->get('Content-Type'), 'text/html') && ! $h->has('Content-Security-Policy')) {
+            $h->set('Content-Security-Policy', "base-uri 'self'; object-src 'none'; frame-ancestors 'self'");
+        }
 
         if ($request->isSecure() && app()->isProduction()) {
             $h->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

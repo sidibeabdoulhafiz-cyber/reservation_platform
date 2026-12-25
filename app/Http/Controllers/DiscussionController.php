@@ -7,6 +7,7 @@ use App\Models\Depart;
 use App\Models\MessageVoyage;
 use App\Models\User;
 use App\Support\Discussion;
+use App\Support\Presence;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -35,20 +36,20 @@ class DiscussionController extends Controller
         $moi = $request->user();
         Discussion::lire($depart, $client, $moi, $role);
         Alerte::where('user_id', $moi->id)->where('url', 'like', '%'.parse_url(Discussion::lien($depart, $client, $role === 'client'), PHP_URL_PATH))->whereNull('lu_at')->update(['lu_at' => now()]);
-        $depart->load(['evenement', 'controleur', 'conducteur', 'vehicule']);
+        $depart->load('controleur');
         $messages = $this->page($depart, $client, null);
-        $tel = $role === 'client' ? ($depart->controleur?->tel ?: $depart->conducteur?->tel ?: $depart->vehicule?->chauffeur_tel) : $client->tel;
 
         return view('pages.discussion', [
             'depart' => $depart, 'client' => $client, 'role' => $role,
             'nom' => $role === 'client' ? ($depart->controleur?->name ?? 'Équipe CotaTrans') : $client->name,
-            'tel' => preg_replace('/[^\d+]/', '', (string) $tel),
             'donnees' => [
                 'url' => route('discussion.messages', [$depart, $client]),
+                'moi' => $moi->id,
                 'messages' => $this->lignes($messages, $role, $moi),
                 'plus' => $messages->count() === self::PAGE,
                 'lu' => $this->dernierLu($depart, $client, $role),
                 'ouverte' => Discussion::ouverte($depart),
+                'autre' => Discussion::presence($depart, $client, $role),
                 'aujourdhui' => now()->toDateString(),
                 'habituel' => $depart->controleur_id ? 'Agent de bord' : 'Équipe CotaTrans',   // auteur déjà indiqué en haut de l'écran
             ],
@@ -66,9 +67,16 @@ class DiscussionController extends Controller
             return response()->json(['messages' => $this->lignes($messages, $role, $moi), 'plus' => $messages->count() === self::PAGE]);
         }
 
+        if ($request->boolean('quitte')) {   // écran fermé ou verrouillé : les notifications reprennent tout de suite
+            Cache::forget(Discussion::present($depart, $client->id, $moi->id));
+            Presence::partir($moi, (string) $request->query('e'));
+
+            return response()->json([]);
+        }
         $cle = 'chat-ecrit:'.$depart->id.':'.$client->id.':';
         if ($request->boolean('p')) {
             Cache::put(Discussion::present($depart, $client->id, $moi->id), 1, 20);
+            Presence::ici($moi, (string) $request->query('e'));
         }
         if ($request->boolean('ecrit')) {
             Cache::put($cle.$role, 1, 6);
@@ -86,6 +94,7 @@ class DiscussionController extends Controller
             'lu' => $this->dernierLu($depart, $client, $role),
             'ecrit' => Cache::has($cle.($role === 'client' ? 'agent' : 'client')),
             'ouverte' => Discussion::ouverte($depart),
+            'autre' => Discussion::presence($depart, $client, $role),
             'aujourdhui' => now()->toDateString(),
         ]);
     }
@@ -93,6 +102,9 @@ class DiscussionController extends Controller
     public function envoyer(Request $request, Depart $depart, User $client): JsonResponse
     {
         $role = $this->role($request, $depart, $client);
+        if (is_string($request->input('texte'))) {
+            $request->merge(['texte' => Discussion::propre($request->input('texte'))]);
+        }
         $data = $request->validate([
             'texte' => ['required', 'string', 'max:'.Discussion::LONGUEUR],
             'uuid' => ['required', 'string', 'regex:/^[A-Za-z0-9-]{16,40}$/'],

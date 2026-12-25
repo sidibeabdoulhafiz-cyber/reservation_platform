@@ -1,5 +1,7 @@
 <x-mail::message>
-{!! nl2br(e($texte)) !!}
+@foreach (preg_split('/\R/u', $texte) as $ligne)
+{{ $ligne }}<br>
+@endforeach
 
 <x-mail::panel>
 **Votre message du {{ $m->created_at->format('d/m/Y') }}**<br>

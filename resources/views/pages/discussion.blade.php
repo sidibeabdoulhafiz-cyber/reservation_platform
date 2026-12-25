@@ -3,6 +3,8 @@
     $rapides = $role === 'client'
         ? ['Je suis à l’arrêt', 'Je suis en route', 'J’ai un peu de retard', 'Où est le car ?', 'Où êtes-vous garé ?']
         : ['Nous arrivons bientôt', 'Le car est à l’arrêt', 'Où êtes-vous ?', 'Le car part dans 5 minutes', 'Merci, bien reçu'];
+    $qui = $role === 'client' ? ($depart->controleur_id ? 'Agent de bord' : 'Votre voyage') : $depart->nom;
+    $lui = $role === 'client' ? ($depart->controleur_id ? 'L’agent de bord' : 'L’équipe CotaTrans') : 'Ce client';
 @endphp
 <x-layouts.site :title="'Discussion · '.$nom" :noindex="true">
     <h1 class="sr">Discussion avec {{ $nom }}</h1>
@@ -10,8 +12,7 @@
         <header class="chat-tete">
             <a href="{{ $retour }}" class="chat-ico" aria-label="Retour"><x-ico name="arrow-left" size="22" /></a>
             <span class="chat-rond" aria-hidden="true">{{ mb_strtoupper(mb_substr($nom, 0, 1)) }}</span>
-            <span class="chat-qui"><b>{{ $nom }}</b><small data-sous data-texte="{{ $role === 'client' ? 'Agent de bord' : $depart->nom }} · {{ $depart->depart_at->format('d/m à H\hi') }}">{{ $role === 'client' ? 'Agent de bord' : $depart->nom }} · {{ $depart->depart_at->format('d/m à H\hi') }}</small></span>
-            @if ($tel)<a href="tel:{{ $tel }}" class="chat-ico" aria-label="Appeler"><x-ico name="phone" size="20" /></a>@endif
+            <span class="chat-qui"><b>{{ $nom }}</b><small>{{ $qui }} · {{ $depart->depart_at->format('d/m à H\hi') }}</small><small class="chat-la" data-la role="status"></small></span>
         </header>
         <x-activer-push class="chat-push" titre="Soyez prévenu à chaque message" texte="Même quand CotaTrans est fermé." />
         <p class="chat-etat" data-etat role="status" hidden></p>
@@ -21,6 +22,7 @@
             <div data-messages></div>
         </div>
         <button type="button" class="chat-bas" data-bas hidden aria-label="Aller au dernier message"><x-ico name="chevron-down" size="22" /></button>
+        <p class="chat-absent" data-absent data-lui="{{ $lui }}" role="status" hidden></p>
         <div class="chat-pied" data-pied>
             <div class="chat-rapides" aria-label="Réponses rapides">@foreach ($rapides as $t)<button type="button" data-rapide>{{ $t }}</button>@endforeach</div>
             <form data-form>
@@ -40,6 +42,8 @@
         .chat-qui { flex: 1; min-width: 0; display: grid; line-height: 1.25; } .chat-qui b, .chat-qui small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chat-qui small { font-size: 13px; opacity: .85; }
         .chat-etat { flex: none; margin: 0; padding: 7px 14px; text-align: center; font-size: 13.5px; background: #fff3ea; color: #7a3300; } .chat-etat a { font-weight: 700; }
         .chat .chat-push { flex: none; margin: 0; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; } .chat-push .btn { min-height: 44px; }
+        .chat-la { display: flex; align-items: center; gap: 6px; font-weight: 600; } .chat-la::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #b9c4d0; } .chat-la.oui::before { background: #4ade80; }
+        .chat-absent { flex: none; margin: 0; padding: 8px 14px; font-size: 13.5px; line-height: 1.4; text-align: center; background: #fff; border-top: 1px solid var(--line); color: var(--fg); }
         .chat-fil { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 12px 10px; outline: none; }
         .chat-note { margin: 0 auto 12px; max-width: 34ch; text-align: center; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
         .chat-plus { display: block; margin: 0 auto 12px; min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid var(--line); background: #fff; color: var(--brand); font: 600 14px var(--body); }
@@ -52,6 +56,7 @@
         .bulle.echec { background: #fde8e6; } .bulle .refaire { min-height: 44px; padding: 0; border: 0; background: none; color: var(--err); font: 600 13px var(--body); text-align: left; }
         .chat-bas { position: absolute; right: 14px; bottom: calc(136px + env(safe-area-inset-bottom)); width: 44px; height: 44px; border-radius: 50%; border: 0; background: #fff; color: var(--brand); display: grid; place-items: center; box-shadow: var(--shadow); } .chat-bas.neuf { background: var(--accent); color: #fff; }
         .chat-pied { flex: none; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+        .clavier .chat-absent { display: none; }
         .clavier .chat-pied { padding-bottom: 0; }
         .chat-rapides { display: flex; gap: 8px; overflow-x: auto; padding: 8px 10px 0; scrollbar-width: none; } .chat-rapides::-webkit-scrollbar { display: none; }
         .chat-rapides button { flex: none; min-height: 38px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line-strong); background: #fff; color: var(--brand); font: 500 14px var(--body); }

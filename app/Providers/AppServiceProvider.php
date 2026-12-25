@@ -24,6 +24,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Un client ne peut pas glisser un faux lien « [Cliquez ici](…) » dans un e-mail reçu par l'équipe.
+        \Illuminate\Mail\Markdown::withSecuredEncoding();
+
         if ($this->app->environment('production')) {
             URL::forceHttps();
             // Hébergement mutualisé : les liens restent https://domaine/… même si le site est servi via public/.

@@ -5,6 +5,7 @@ namespace App\Livewire\Controle;
 use App\Models\MessageVoyage;
 use App\Models\Reservation;
 use App\Support\Discussion;
+use App\Support\Presence;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -34,7 +35,10 @@ class Discussions extends MesPassagers
         $derniers = MessageVoyage::with('client:id,name')->whereIn('id', MessageVoyage::where('depart_id', $d->id)->groupBy('client_id')->selectRaw('max(id)'))->get()->keyBy('client_id');
         $nonLus = MessageVoyage::where('depart_id', $d->id)->where('de_client', true)->whereNull('lu_at')->groupBy('client_id')->selectRaw('client_id, count(*) as n')->pluck('n', 'client_id');
 
-        return $resas->keys()->merge($derniers->keys())->unique()->map(function ($id) use ($resas, $derniers, $nonLus) {
+        $ids = $resas->keys()->merge($derniers->keys())->unique();
+        $enLigne = Presence::enLigne($ids->map(fn ($id) => (int) $id)->values()->all());
+
+        return $ids->map(function ($id) use ($resas, $derniers, $nonLus, $enLigne) {
             $r = $resas->get($id);
             $m = $derniers->get($id);
 
@@ -44,6 +48,7 @@ class Discussions extends MesPassagers
                 'detail' => $r ? $r->first()->zone?->nom.' · '.$r->sum('quantite').' place'.($r->sum('quantite') > 1 ? 's' : '') : 'N’est plus sur ce départ',
                 'apercu' => $m ? ($m->de_client ? '' : 'Vous : ').\Illuminate\Support\Str::limit((string) preg_replace('/\s+/u', ' ', $m->texte), 70) : null,
                 'quand' => $m ? ($m->created_at->isToday() ? $m->created_at->format('H:i') : $m->created_at->format('d/m')) : null,
+                'enLigne' => in_array((int) $id, $enLigne, true),
                 'dernier' => (int) $m?->id,
                 'nonLus' => (int) ($nonLus[$id] ?? 0),
             ];
@@ -54,7 +59,7 @@ class Discussions extends MesPassagers
     {
         $d = $this->depart;
         abort_unless($d && Discussion::estAgent(Auth::user(), $d), 403);
-        $this->texte = trim($this->texte);
+        $this->texte = Discussion::propre($this->texte);
         $this->validate(['texte' => ['required', 'string', 'max:'.Discussion::LONGUEUR]], ['texte.required' => 'Écrivez votre message.', 'texte.max' => 'Message trop long.']);
         if (! Discussion::ouverte($d) || ! RateLimiter::attempt('chat-tous:'.Auth::id(), 5, fn () => true, 300)) {
             $this->addError('texte', Discussion::ouverte($d) ? 'Trop de messages à tous. Attendez quelques minutes.' : 'Les discussions de ce départ sont terminées.');

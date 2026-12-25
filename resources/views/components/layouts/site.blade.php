@@ -69,7 +69,7 @@
             ],
         ];
     @endphp
-    <script type="application/ld+json">{!! json_encode(array_merge(request()->routeIs('home') ? $ldBase : [], $jsonld ?? []), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}</script>
+    <script type="application/ld+json">{!! json_encode(array_merge(request()->routeIs('home') ? $ldBase : [], $jsonld ?? []), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
     <script>document.documentElement.classList.add('js');</script>
     <script>
         // Largeur de la barre de défilement (ordinateur) : garde les bandes pleine largeur bien centrées.
@@ -383,6 +383,9 @@
     @endif
 
     <x-inviter-push />
+    @if ($user && ($role === 'controleur' || request()->routeIs('controle*', 'trajet', 'reservations.show')) && ! request()->routeIs('discussion', 'controle.discussion'))
+        <x-presence />
+    @endif
     <x-question-remboursement />
 
     <dialog id="aide-installer-iphone" class="aide-installer" aria-label="Installer CotaTrans sur iPhone">
