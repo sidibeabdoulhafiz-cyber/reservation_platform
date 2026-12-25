@@ -279,7 +279,7 @@ class DepartResource extends Resource
                 \App\Filament\Support\AnnulationDepart::action(),
                 \App\Filament\Support\SuppressionDeparts::action(),
             ])
-            ->toolbarActions([\App\Filament\Support\RetourDeparts::enMasse(), \App\Filament\Support\SuppressionDeparts::enMasse()]);
+            ->toolbarActions([\App\Filament\Support\RetourDeparts::enMasse(), \App\Filament\Support\FusionDeparts::enMasse(), \App\Filament\Support\SuppressionDeparts::enMasse()]);
     }
 
     public static function getPages(): array

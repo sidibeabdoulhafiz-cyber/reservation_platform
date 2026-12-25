@@ -63,7 +63,7 @@ class DepartsRelationManager extends RelationManager
                 \App\Filament\Support\AnnulationDepart::action(),
                 \App\Filament\Support\SuppressionDeparts::action(),
             ])
-            ->toolbarActions([\App\Filament\Support\RetourDeparts::enMasse(), \App\Filament\Support\SuppressionDeparts::enMasse()]);
+            ->toolbarActions([\App\Filament\Support\RetourDeparts::enMasse(), \App\Filament\Support\FusionDeparts::enMasse(), \App\Filament\Support\SuppressionDeparts::enMasse()]);
     }
 
     /** Événement sur plusieurs jours : recopier en un clic les départs d'un jour sur un autre jour. */

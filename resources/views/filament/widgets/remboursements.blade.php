@@ -11,6 +11,8 @@
             .rmb li b, .rmb li span { display: block; }
             .rmb li span { font-size: .87rem; opacity: .8; margin-top: 2px; }
             .rmb li .fort { opacity: 1; font-weight: 700; color: #dc2626; }
+            .rmb-f { padding: 14px 16px; margin-bottom: 12px; border-radius: 12px; border: 1px solid #0C4173; border-left: 4px solid #0C4173; background: rgba(12,65,115,.08); }
+            .rmb-f b, .rmb-f > span { display: block; } .rmb-f > span { font-size: .9rem; margin-top: 3px; }
             .rmb details { margin-top: 8px; }
             .rmb summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
             .rmb ul.rmb-c { gap: 0; margin-top: 8px; }
@@ -25,6 +27,15 @@
         <div class="rmb">
             <div>
                 <h3>Départs peu remplis ({{ $imminents->count() }})</h3>
+                @foreach ($fusions as $fus)
+                    <div class="rmb-f" wire:key="fus-{{ $fus['departs']->pluck('id')->implode('-') }}">
+                        <b>Proposition : un seul car pour {{ $fus['departs']->count() }} départs</b>
+                        <span>{{ $fus['departs']->first()->evenement?->titre }} · {{ $fus['departs']->first()->depart_at->locale('fr')->translatedFormat('l j F') }}</span>
+                        <span>{{ $fus['departs']->map(fn ($x) => $x->nom.' ('.$x->places_reservees.')')->implode(' + ') }}</span>
+                        <span><strong>{{ $fus['places'] }} places prises sur {{ $fus['cible']->places_total }}</strong> dans {{ $fus['cible']->vehicule?->nom ?? 'le véhicule du départ '.$fus['cible']->nom }}. Aucun client annulé.</span>
+                        <div style="margin-top:10px">{{ ($this->fusionnerAction)(['d' => $fus['departs']->pluck('id')->all()]) }}</div>
+                    </div>
+                @endforeach
                 @if ($imminents->isEmpty())
                     <p class="rien">Aucun départ des {{ $jours }} prochains jours n’est peu rempli.</p>
                 @else

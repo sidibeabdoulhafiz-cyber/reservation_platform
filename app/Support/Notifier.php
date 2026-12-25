@@ -83,6 +83,10 @@ final class Notifier
         $titre = $n > 1 ? $n.' départs peu remplis : à vous de décider' : 'Départ peu rempli : à vous de décider';
         $lignes = $departs->map(fn ($d) => $d->nom.' ('.$d->evenement?->titre.'), '.$d->depart_at->locale('fr')->translatedFormat('l j F à H\hi').' : '
             .(int) Reservation::where('depart_id', $d->id)->attendues()->sum('quantite').' place(s) réservée(s) sur '.$d->places_total)->values()->all();
+        foreach (rescue(fn () => app(\App\Actions\Departs\FusionnerDeparts::class)->propositions(\App\Filament\Widgets\Remboursements::imminents()->pluck('depart'))
+            ->filter(fn ($f) => $f['departs']->pluck('id')->intersect($departs->pluck('id'))->isNotEmpty()), collect()) as $f) {
+            $lignes[] = 'Proposition : regrouper '.$f['departs']->map(fn ($d) => $d->nom)->implode(', ').' dans un seul car ('.$f['places'].' places sur '.$f['cible']->places_total.')';
+        }
         \App\Models\User::where('role', 'admin')->where('actif', true)->get()
             ->each(fn ($u) => Alertes::envoyer($u, $titre, implode(' · ', $lignes).'. Rien n’est annulé sans vous.', url('/admin')));
 

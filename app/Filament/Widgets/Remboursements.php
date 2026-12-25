@@ -3,10 +3,12 @@
 namespace App\Filament\Widgets;
 
 use App\Actions\Departs\EvaluerSeuil;
+use App\Actions\Departs\FusionnerDeparts;
 use App\Actions\Reservations\MarquerRembourse;
 use App\Enums\ReservationStatus;
 use App\Filament\Resources\Reservations\ReservationResource;
 use App\Filament\Support\AnnulationDepart;
+use App\Filament\Support\FusionDeparts;
 use App\Models\Depart;
 use App\Models\Reservation;
 use App\Support\ListeRemboursements;
@@ -71,14 +73,21 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             ->action(fn (array $arguments) => AnnulationDepart::executer(Depart::findOrFail($arguments['d'] ?? 0)));
     }
 
+    public function fusionnerAction(): Action
+    {
+        return FusionDeparts::proposition()->size('sm');
+    }
+
     protected function getViewData(): array
     {
+        $imminents = self::imminents();
         $aFaire = ListeRemboursements::aFaire();
 
         return [
             'seuil' => (int) config('cotatrans.seuil_maintien_pourcent', 50),
             'jours' => self::JOURS,
-            'imminents' => self::imminents(),
+            'imminents' => $imminents,
+            'fusions' => app(FusionnerDeparts::class)->propositions($imminents->pluck('depart')),
             'personnes' => (int) $aFaire->sum('places'),
             'montant' => (int) $aFaire->sum('montant'),
             'groupes' => $aFaire->groupBy('groupe'),
