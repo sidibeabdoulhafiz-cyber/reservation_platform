@@ -49,7 +49,7 @@ final class Discussion
 
     public static function estAgent(User $qui, Depart $d): bool
     {
-        return $qui->peutScanner() && ($qui->estAdmin() || (int) $d->controleur_id === (int) $qui->id);
+        return $qui->peutScanner() && ($qui->estAdmin() || in_array((int) $qui->id, $d->idsControleurs(), true));
     }
 
     public static function participe(Depart $d, User $client): bool
@@ -98,7 +98,7 @@ final class Discussion
     /** Les messages de l'autre deviennent lus. Un administrateur qui regarde ne les marque pas à la place de l'agent. */
     public static function lire(Depart $d, User $client, User $qui, string $role): void
     {
-        if ($role === 'agent' && $d->controleur_id && (int) $d->controleur_id !== (int) $qui->id) {
+        if ($role === 'agent' && $d->idsControleurs() !== [] && ! in_array((int) $qui->id, $d->idsControleurs(), true)) {
             return;
         }
         self::fil($d->id, $client->id)->where('de_client', $role === 'agent')->whereNull('lu_at')->update(['lu_at' => now()]);
@@ -119,7 +119,7 @@ final class Discussion
     public static function nonLusAgent(User $agent): int
     {
         return self::compter(fn () => MessageVoyage::where('de_client', true)->whereNull('lu_at')->whereHas('depart', fn ($q) => self::enCours($q)
-            ->where(fn ($w) => $w->where('controleur_id', $agent->id)->when($agent->estAdmin(), fn ($x) => $x->orWhereNull('controleur_id'))))->count());
+            ->where(fn ($w) => $w->confieA($agent->id)->when($agent->estAdmin(), fn ($x) => $x->orWhere(fn ($y) => $y->whereNull('controleur_id')->whereNull('controleur2_id')))))->count());
     }
 
     private static function enCours(Builder $q): Builder
@@ -142,7 +142,7 @@ final class Discussion
     /** @return \Illuminate\Database\Eloquent\Collection<int, User> */
     private static function agents(Depart $d): \Illuminate\Database\Eloquent\Collection
     {
-        return User::where(fn ($q) => $d->controleur_id ? $q->whereKey($d->controleur_id) : $q->where('role', UserRole::Admin->value))->where('actif', true)->get();
+        return User::where(fn ($q) => $d->idsControleurs() !== [] ? $q->whereKey($d->idsControleurs()) : $q->where('role', UserRole::Admin->value))->where('actif', true)->get();
     }
 
     /** @return array{la: bool, vu: ?string, alerte: bool} alerte : une notification part vraiment vers son appareil */

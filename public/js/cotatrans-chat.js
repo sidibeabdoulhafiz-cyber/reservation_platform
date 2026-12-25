@@ -56,7 +56,7 @@
         var t = ecrit ? 'écrit…' : autre.la ? 'En ligne' : 'Pas en ligne' + (autre.vu ? ' · vu ' + autre.vu : '');
         if (la.textContent !== t) la.textContent = t;
         absent.hidden = perdu || oui || q('pied').hidden;
-        t = absent.dataset.lui + ' n’est pas en ligne : CotaTrans est fermé ou il n’y a pas d’Internet. Votre message l’attend ici.' + (autre.alerte ? ' Une notification lui est aussi envoyée.' : '');
+        t = absent.dataset.lui + ' pas en ligne : CotaTrans est fermé ou il n’y a pas d’Internet. Votre message l’attend ici.' + (autre.alerte ? ' Une notification lui est aussi envoyée.' : '');
         if (absent.textContent !== t) absent.textContent = t;
     }
     function sansReseau(texte) {

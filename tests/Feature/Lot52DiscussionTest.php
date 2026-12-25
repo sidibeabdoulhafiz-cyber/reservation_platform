@@ -275,4 +275,88 @@ class Lot52DiscussionTest extends TestCase
         $this->actingAs($this->agent)->get(route('controle.passagers'))->assertSee('cotatrans-presence.js', false);
         $this->actingAs($this->awa)->get(route('trajet'))->assertSee('cotatrans-presence.js', false);
     }
+
+    public function test_deux_controleurs_a_bord_ont_les_memes_droits(): void
+    {
+        $paul = User::factory()->create(['name' => 'Paul Agent', 'role' => 'controleur', 'actif' => true, 'tel' => '0722222222']);
+        $intrus = User::factory()->create(['role' => 'controleur', 'actif' => true]);
+        $admin = User::factory()->create(['role' => 'admin', 'actif' => true]);
+        $this->actingAs($paul)->get(route('controle.discussion', [$this->d, $this->awa]))->assertNotFound();
+        $this->d->update(['controleur2_id' => $paul->id]);
+
+        // Le message du client arrive aux deux, avec une alerte chacun ; pas aux autres.
+        $this->ecrire($this->awa, $this->awa, 'Où êtes-vous ?')->assertOk();
+        foreach ([$this->agent, $paul] as $u) {
+            $this->assertSame(1, Discussion::nonLusAgent($u));
+            $this->assertSame(1, Alerte::where('user_id', $u->id)->count());
+            $this->actingAs($u)->get(route('controle.passagers'))->assertOk()->assertSee('Points de ramassage')->assertDontSee('Aucun véhicule ne vous est confié');
+            Livewire::actingAs($u)->test(Discussions::class)->assertSee('Awa Koné');
+        }
+        $this->assertSame([0, 0], [Discussion::nonLusAgent($intrus), Discussion::nonLusAgent($admin)]);
+        $this->actingAs($intrus)->get(route('controle.discussion', [$this->d, $this->awa]))->assertNotFound();
+
+        // Le deuxième lit et répond : lu pour les deux, et chacun sait qui a écrit.
+        $this->lire($paul, $this->awa)->assertOk();
+        $this->assertSame(0, Discussion::nonLusAgent($this->agent));
+        $this->ecrire($paul, $this->awa, 'Devant la mairie')->assertOk();
+        $this->assertSame('Paul Agent', $this->lire($this->awa, $this->awa)->json('messages.1.auteur'));
+        $collegue = $this->lire($this->agent, $this->awa)->json('messages.1');
+        $this->assertSame(['Paul Agent', 'moi'], [$collegue['auteur'], $collegue['cote']]);
+        $this->actingAs($this->awa)->get(route('discussion', $this->d))->assertOk()->assertSee('Koffi Agent et Paul Agent')->assertSee('Vos agents de bord ne sont');
+
+        // Un seul des deux ouvert suffit pour « En ligne ».
+        $this->actingAs($paul)->get(route('presence', ['e' => 'paul1']));
+        $this->assertTrue($this->lire($this->awa, $this->awa)->json('autre.la'));
+    }
+
+    public function test_le_deuxieme_controleur_seul_et_jamais_deux_fois_le_meme(): void
+    {
+        $paul = User::factory()->create(['role' => 'controleur', 'actif' => true, 'tel' => '0722222222']);
+        $this->d->update(['controleur2_id' => $this->agent->id]);
+        $this->assertSame([$this->agent->id], $this->d->fresh()->idsControleurs());
+        $this->assertNull($this->d->fresh()->controleur2_id);
+
+        $this->d->update(['controleur_id' => null, 'controleur2_id' => $paul->id]);
+        $this->assertSame($paul->id, (int) $this->d->fresh()->controleur_id);
+
+        // Compte supprimé directement en base : l'autre garde son accès.
+        \Illuminate\Support\Facades\DB::table('departs')->where('id', $this->d->id)->update(['controleur_id' => null, 'controleur2_id' => $paul->id]);
+        $this->assertTrue(Discussion::estAgent($paul, $this->d->fresh()));
+        $this->actingAs($this->awa)->get(route('trajet'))->assertOk()->assertSee('tel:0722222222', false);
+    }
+
+    public function test_le_controleur_voit_ou_monte_chaque_client(): void
+    {
+        $z2 = Zone::create(['nom' => 'Cocody', 'slug' => 'cocody', 'ville' => 'Abidjan', 'actif' => true]);
+        $this->d->tarifs()->create(['zone_id' => $z2->id, 'prix' => 3000, 'ordre' => 2, 'actif' => true, 'heure_ramassage' => '18:30', 'point_rdv' => 'Pharmacie Saint-Jean', 'lat' => 5.35, 'lng' => -3.99]);
+        Reservation::where('user_id', $this->yao->id)->update(['zone_id' => $z2->id]);
+        foreach (Reservation::all() as $k => $r) {
+            $r->billets()->create(['numero' => 'TR-RAM-'.$k, 'depart_id' => $this->d->id, 'siege' => $k + 1, 'statut' => 'valide', 'nom_passager' => $r->user->name]);
+        }
+        $this->travelTo('2027-10-02 17:00');
+        $a = 'Monte à Abobo · Mairie · 18h00';
+        $c = 'Monte à Cocody · Pharmacie Saint-Jean · 18h30';
+        $this->actingAs($this->agent);
+        $this->get(route('controle.passagers'))->assertOk()->assertSeeInOrder(['Points de ramassage', '18h00', 'Abobo', 'Mairie', '18h30', 'Cocody', 'Pharmacie Saint-Jean'])
+            ->assertSeeInOrder(['Awa Koné', $a, 'Yao Kouassi', $c])->assertSee('destination=5.35,-3.99', false);
+        $this->get(route('controle.discussions'))->assertOk()->assertSee($a)->assertSee($c);
+        $this->get(route('controle.scanner', ['depart' => $this->d->id]))->assertOk()->assertSee($a)->assertSee($c);
+        $this->get(route('departs.liste', $this->d))->assertOk()->assertSee('Cocody · Pharmacie Saint-Jean · 18h30');
+        $this->get(route('controle.discussion', [$this->d, $this->yao]))->assertOk()->assertSee('Cocody · Pharmacie Saint-Jean · 18h30')->assertDontSee('Mairie');
+        $this->actingAs($this->yao)->get(route('discussion', $this->d))->assertOk()->assertDontSee('Monte à');
+        Livewire::actingAs($this->agent)->test(\App\Livewire\Controle\Scanner::class)->set('departId', $this->d->id)->set('numero', 'TR-RAM-1')->call('verifier')->assertSet('detail.arret', 'Cocody · Pharmacie Saint-Jean · 18h30');
+    }
+
+    public function test_le_formulaire_du_depart_accepte_deux_controleurs(): void
+    {
+        $paul = User::factory()->create(['role' => 'controleur', 'actif' => true]);
+        $this->actingAs(User::factory()->create(['role' => 'admin', 'actif' => true]));
+        \Filament\Facades\Filament::setCurrentPanel(\Filament\Facades\Filament::getPanel('admin'));
+        $page = fn () => Livewire::test(\App\Filament\Resources\Evenements\RelationManagers\DepartsRelationManager::class, ['ownerRecord' => $this->d->evenement, 'pageClass' => \App\Filament\Resources\Evenements\Pages\EditEvenement::class]);
+        $page()->callTableAction('edit', $this->d, ['controleur_id' => $this->agent->id, 'controleur2_id' => $this->agent->id])->assertHasTableActionErrors(['controleur2_id']);
+        $page()->callTableAction('edit', $this->d, ['controleur_id' => $this->agent->id, 'controleur2_id' => $paul->id])->assertHasNoTableActionErrors();
+        $this->assertSame([$this->agent->id, $paul->id], $this->d->fresh()->idsControleurs());
+        $page()->callTableAction('edit', $this->d, ['controleur2_id' => null])->assertHasNoTableActionErrors();
+        $this->assertSame([$this->agent->id], $this->d->fresh()->idsControleurs());
+    }
 }

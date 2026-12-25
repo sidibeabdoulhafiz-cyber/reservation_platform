@@ -35,7 +35,7 @@ class GererRenfort
                 throw ValidationException::withMessages(['vehicule_id' => 'Ce véhicule est trop petit : le plus petit groupe en attente compte '.$attente->min().' personnes.']);
             }
 
-            $nouveau = $d->replicate(['places_reservees', 'seuil_evalue_at', 'annule_at', 'parti_at', 'arrive_at', 'pos_lat', 'pos_lng', 'pos_at', 'conducteur_id', 'controleur_id']);
+            $nouveau = $d->replicate(['places_reservees', 'seuil_evalue_at', 'annule_at', 'parti_at', 'arrive_at', 'pos_lat', 'pos_lng', 'pos_at', 'conducteur_id', 'controleur_id', 'controleur2_id']);
             $nouveau->fill(['vehicule_id' => $vehicule->id, 'conducteur_id' => $conducteurId, 'places_total' => $places, 'places_reservees' => 0, 'statut' => 'ouvert', 'seuil_evalue_at' => now()]);
             $nouveau->renfort_de_id = $d->renfort_de_id ?: $d->id;
             $nouveau->save();

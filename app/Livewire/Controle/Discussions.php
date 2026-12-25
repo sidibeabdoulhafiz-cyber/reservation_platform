@@ -38,14 +38,14 @@ class Discussions extends MesPassagers
         $ids = $resas->keys()->merge($derniers->keys())->unique();
         $enLigne = Presence::enLigne($ids->map(fn ($id) => (int) $id)->values()->all());
 
-        return $ids->map(function ($id) use ($resas, $derniers, $nonLus, $enLigne) {
+        return $ids->map(function ($id) use ($d, $resas, $derniers, $nonLus, $enLigne) {
             $r = $resas->get($id);
             $m = $derniers->get($id);
 
             return [
                 'id' => (int) $id,
                 'nom' => $r?->first()->user?->name ?? $m?->client?->name ?? 'Client',
-                'detail' => $r ? $r->first()->zone?->nom.' · '.$r->sum('quantite').' place'.($r->sum('quantite') > 1 ? 's' : '') : 'N’est plus sur ce départ',
+                'detail' => $r ? 'Monte à '.$r->unique('zone_id')->map(fn ($x) => $d->ramassage((int) $x->zone_id, $x->zone?->nom))->implode(' et ').' · '.$r->sum('quantite').' place'.($r->sum('quantite') > 1 ? 's' : '') : 'N’est plus sur ce départ',
                 'apercu' => $m ? ($m->de_client ? '' : 'Vous : ').\Illuminate\Support\Str::limit((string) preg_replace('/\s+/u', ' ', $m->texte), 70) : null,
                 'quand' => $m ? ($m->created_at->isToday() ? $m->created_at->format('H:i') : $m->created_at->format('d/m')) : null,
                 'enLigne' => in_array((int) $id, $enLigne, true),

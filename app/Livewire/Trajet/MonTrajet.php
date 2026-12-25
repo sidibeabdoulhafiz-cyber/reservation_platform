@@ -31,7 +31,7 @@ class MonTrajet extends Component
     public function trajets(): Collection
     {
         return Auth::user()->reservations()
-            ->with(['depart.evenement', 'depart.vehicule', 'depart.conducteur', 'depart.controleur', 'depart.tarifs.zone', 'zone'])
+            ->with(['depart.evenement', 'depart.vehicule', 'depart.conducteur', 'depart.controleur', 'depart.controleur2', 'depart.tarifs.zone', 'zone'])
             ->attendues()->dansLeVehicule()
             ->whereNotNull('depart_id')
             ->whereHas('depart', fn ($q) => $q->where('statut', '!=', 'annule')
@@ -58,9 +58,10 @@ class MonTrajet extends Component
         $arret = $d->tarifs->firstWhere('zone_id', $r->zone_id);
         $car = $d->positionRecente();
         $v = $d->vehicule;
+        $controleur = $d->controleurs()->first(fn ($u) => filled($u->tel));
         // Numéro à appeler : le contrôleur de ce départ, sinon le chauffeur (seulement pour les passagers payés de ce départ).
         [$telQui, $tel] = match (true) {
-            filled($d->controleur?->tel) => ['le contrôleur', $d->controleur->tel],
+            $controleur !== null => ['le contrôleur', $controleur->tel],
             filled($d->conducteur?->tel) => ['le chauffeur', $d->conducteur->tel],
             filled($v?->chauffeur_tel) => ['le chauffeur', $v->chauffeur_tel],
             default => [null, null],

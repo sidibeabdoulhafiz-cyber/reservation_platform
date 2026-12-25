@@ -3,8 +3,8 @@
     $rapides = $role === 'client'
         ? ['Je suis à l’arrêt', 'Je suis en route', 'J’ai un peu de retard', 'Où est le car ?', 'Où êtes-vous garé ?']
         : ['Nous arrivons bientôt', 'Le car est à l’arrêt', 'Où êtes-vous ?', 'Le car part dans 5 minutes', 'Merci, bien reçu'];
-    $qui = $role === 'client' ? ($depart->controleur_id ? 'Agent de bord' : 'Votre voyage') : $depart->nom;
-    $lui = $role === 'client' ? ($depart->controleur_id ? 'L’agent de bord' : 'L’équipe CotaTrans') : 'Ce client';
+    $qui = $role === 'client' ? match (count($depart->idsControleurs())) { 0 => 'Votre voyage', 1 => 'Agent de bord', default => 'Agents de bord' } : $depart->nom;
+    $lui = $role === 'client' ? match (count($depart->idsControleurs())) { 0 => 'L’équipe CotaTrans n’est', 1 => 'L’agent de bord n’est', default => 'Vos agents de bord ne sont' } : 'Ce client n’est';
 @endphp
 <x-layouts.site :title="'Discussion · '.$nom" :noindex="true">
     <h1 class="sr">Discussion avec {{ $nom }}</h1>
@@ -14,6 +14,7 @@
             <span class="chat-rond" aria-hidden="true">{{ mb_strtoupper(mb_substr($nom, 0, 1)) }}</span>
             <span class="chat-qui"><b>{{ $nom }}</b><small>{{ $qui }} · {{ $depart->depart_at->format('d/m à H\hi') }}</small><small class="chat-la" data-la role="status"></small></span>
         </header>
+        @if ($ramassages->isNotEmpty())<p class="chat-ou"><x-ico name="pin" size="16" /> <span>Monte à <b>{{ $ramassages->implode(' et ') }}</b></span></p>@endif
         <x-activer-push class="chat-push" titre="Soyez prévenu à chaque message" texte="Même quand CotaTrans est fermé." />
         <p class="chat-etat" data-etat role="status" hidden></p>
         <div class="chat-fil" data-fil role="log" aria-live="polite" aria-label="Messages" tabindex="0">
@@ -40,6 +41,7 @@
         .chat-ico { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #fff; } .chat-ico:active { background: rgba(255,255,255,.18); }
         .chat-rond { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); font: 700 17px var(--body); }
         .chat-qui { flex: 1; min-width: 0; display: grid; line-height: 1.25; } .chat-qui b, .chat-qui small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chat-qui small { font-size: 13px; opacity: .85; }
+        .chat-ou { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 14px; background: #fff; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.35; } .chat-ou svg { flex: none; color: var(--accent-dark); }
         .chat-etat { flex: none; margin: 0; padding: 7px 14px; text-align: center; font-size: 13.5px; background: #fff3ea; color: #7a3300; } .chat-etat a { font-weight: 700; }
         .chat .chat-push { flex: none; margin: 0; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; } .chat-push .btn { min-height: 44px; }
         .chat-la { display: flex; align-items: center; gap: 6px; font-weight: 600; } .chat-la::before { content: ''; flex: none; width: 9px; height: 9px; border-radius: 50%; background: #b9c4d0; } .chat-la.oui::before { background: #4ade80; }

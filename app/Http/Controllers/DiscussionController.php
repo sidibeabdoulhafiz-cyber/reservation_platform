@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Alerte;
 use App\Models\Depart;
 use App\Models\MessageVoyage;
+use App\Models\Reservation;
 use App\Models\User;
 use App\Support\Discussion;
 use App\Support\Presence;
@@ -36,22 +37,25 @@ class DiscussionController extends Controller
         $moi = $request->user();
         Discussion::lire($depart, $client, $moi, $role);
         Alerte::where('user_id', $moi->id)->where('url', 'like', '%'.parse_url(Discussion::lien($depart, $client, $role === 'client'), PHP_URL_PATH))->whereNull('lu_at')->update(['lu_at' => now()]);
-        $depart->load('controleur');
+        $depart->load(['controleur', 'controleur2', 'tarifs.zone']);
         $messages = $this->page($depart, $client, null);
 
         return view('pages.discussion', [
             'depart' => $depart, 'client' => $client, 'role' => $role,
-            'nom' => $role === 'client' ? ($depart->controleur?->name ?? 'Équipe CotaTrans') : $client->name,
+            // Pour l'agent : où ce client monte, sans quitter la discussion.
+            'ramassages' => $role === 'agent' ? Reservation::where('depart_id', $depart->id)->where('user_id', $client->id)->attendues()->dansLeVehicule()->with('zone:id,nom')->get()
+                ->map(fn (Reservation $r) => $depart->ramassage((int) $r->zone_id, $r->zone?->nom))->filter()->unique()->values() : collect(),
+            'nom' => $role === 'client' ? ($depart->controleurs()->pluck('name')->implode(' et ') ?: 'Équipe CotaTrans') : $client->name,
             'donnees' => [
                 'url' => route('discussion.messages', [$depart, $client]),
                 'moi' => $moi->id,
-                'messages' => $this->lignes($messages, $role, $moi),
+                'messages' => $this->lignes($messages, $role, $moi, $this->aDeux($depart)),
                 'plus' => $messages->count() === self::PAGE,
                 'lu' => $this->dernierLu($depart, $client, $role),
                 'ouverte' => Discussion::ouverte($depart),
                 'autre' => Discussion::presence($depart, $client, $role),
                 'aujourdhui' => now()->toDateString(),
-                'habituel' => $depart->controleur_id ? 'Agent de bord' : 'Équipe CotaTrans',   // auteur déjà indiqué en haut de l'écran
+                'habituel' => $depart->idsControleurs() !== [] ? 'Agent de bord' : 'Équipe CotaTrans',   // auteur déjà indiqué en haut de l'écran
             ],
         ]);
     }
@@ -64,7 +68,7 @@ class DiscussionController extends Controller
         if ($avant = $request->integer('avant')) {
             $messages = $this->page($depart, $client, $avant);
 
-            return response()->json(['messages' => $this->lignes($messages, $role, $moi), 'plus' => $messages->count() === self::PAGE]);
+            return response()->json(['messages' => $this->lignes($messages, $role, $moi, $this->aDeux($depart)), 'plus' => $messages->count() === self::PAGE]);
         }
 
         if ($request->boolean('quitte')) {   // écran fermé ou verrouillé : les notifications reprennent tout de suite
@@ -90,7 +94,7 @@ class DiscussionController extends Controller
         }
 
         return response()->json([
-            'messages' => $this->lignes($messages, $role, $moi),
+            'messages' => $this->lignes($messages, $role, $moi, $this->aDeux($depart)),
             'lu' => $this->dernierLu($depart, $client, $role),
             'ecrit' => Cache::has($cle.($role === 'client' ? 'agent' : 'client')),
             'ouverte' => Discussion::ouverte($depart),
@@ -113,7 +117,12 @@ class DiscussionController extends Controller
         $m = Discussion::envoyer($depart, $client, $request->user(), $role === 'client', $data['texte'], $data['uuid']);
         Cache::forget('chat-ecrit:'.$depart->id.':'.$client->id.':'.$role);
 
-        return response()->json(['message' => $this->lignes(collect([$m]), $role, $request->user())[0]]);
+        return response()->json(['message' => $this->lignes(collect([$m]), $role, $request->user(), $this->aDeux($depart))[0]]);
+    }
+
+    private function aDeux(Depart $d): bool
+    {
+        return count($d->idsControleurs()) > 1;
     }
 
     private function role(Request $request, Depart $depart, User $client): string
@@ -136,10 +145,11 @@ class DiscussionController extends Controller
         return (int) Discussion::fil($d->id, $client->id)->where('de_client', $role === 'client')->whereNotNull('lu_at')->max('id');
     }
 
-    private function lignes(Collection $messages, string $role, User $moi): array
+    private function lignes(Collection $messages, string $role, User $moi, bool $aDeux): array
     {
-        return $messages->map(function (MessageVoyage $m) use ($role, $moi) {
-            $equipe = $m->auteur === null || $m->auteur->estAdmin() ? 'Équipe CotaTrans' : 'Agent de bord';
+        return $messages->map(function (MessageVoyage $m) use ($role, $moi, $aDeux) {
+            // À deux contrôleurs, on indique lequel a écrit.
+            $equipe = $m->auteur === null || $m->auteur->estAdmin() ? 'Équipe CotaTrans' : ($aDeux ? $m->auteur->name : 'Agent de bord');
 
             return [
                 'id' => $m->id, 'uuid' => $m->uuid, 'cote' => $m->de_client === ($role === 'client') ? 'moi' : 'autre',

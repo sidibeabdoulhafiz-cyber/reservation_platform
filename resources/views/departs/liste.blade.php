@@ -7,10 +7,10 @@
 <h1>Départ {{ $depart->nom }} — {{ $depart->evenement?->titre }}</h1>
 <p>{{ $depart->depart_at->translatedFormat('l j F Y, H\hi') }} · {{ $depart->vehicule?->nom }} {{ $depart->vehicule?->immatriculation }}@if($depart->conducteur) · Conducteur : {{ $depart->conducteur->name }}@endif</p>
 <p class="noprint"><button onclick="window.print()">Imprimer / enregistrer en PDF</button></p>
-<table><thead><tr><th>#</th><th>Passager</th><th>Arrêt</th><th>Réf.</th><th>Présent</th></tr></thead><tbody>
+<table><thead><tr><th>#</th><th>Passager</th><th>Arrêt et point de ramassage</th><th>Réf.</th><th>Présent</th></tr></thead><tbody>
 @php $i = 0; @endphp
 @foreach ($reservations as $r) @foreach ($r->nomsPassagers() as $nom) @php $i++; @endphp
-<tr><td>{{ $i }}</td><td>{{ $nom }}</td><td>{{ $r->zone?->nom }}</td><td>{{ $r->ref }}@if ($r->aEncaisser()) <b>· à payer à la montée</b>@endif</td><td>&nbsp;</td></tr>
+<tr><td>{{ $i }}</td><td>{{ $nom }}</td><td>{{ $depart->ramassage((int) $r->zone_id, $r->zone?->nom) }}</td><td>{{ $r->ref }}@if ($r->aEncaisser()) <b>· à payer à la montée</b>@endif</td><td>&nbsp;</td></tr>
 @endforeach @endforeach
 </tbody></table>
 <p>{{ $i }} passager(s) · document confidentiel</p>

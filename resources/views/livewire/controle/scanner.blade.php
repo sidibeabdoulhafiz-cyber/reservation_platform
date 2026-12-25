@@ -81,6 +81,7 @@
 
     @if ((int) $departId)
         @php
+            $choisi = $this->departsControlables->firstWhere('id', (int) $departId);
             $aBord = $this->passagers->filter(fn ($b) => $sens === 'retour' ? $b->retour_scanne_at : $b->aller_scanne_at);
         @endphp
         <section class="panel" style="margin-top:16px" aria-label="Passagers du départ">
@@ -88,8 +89,9 @@
             <ul style="list-style:none;margin:0;padding:0;display:grid;gap:6px">
                 @foreach ($this->passagers as $b)
                     @php $ok = $sens === 'retour' ? $b->retour_scanne_at : $b->aller_scanne_at; @endphp
-                    <li style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
-                        <span>{{ $b->nom_passager ?: 'Passager' }}@if ($b->siege) <small class="muted">· siège {{ $b->siege }}</small>@endif</span>
+                    <li style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)">
+                        <span>{{ $b->nom_passager ?: 'Passager' }}@if ($b->siege) <small class="muted">· siège {{ $b->siege }}</small>@endif
+                            @if ($ou = $choisi?->ramassage((int) $b->reservation?->zone_id, $b->reservation?->zone?->nom))<small class="muted" style="display:block">Monte à {{ $ou }}</small>@endif</span>
                         <span class="badge {{ $ok ? 'payee' : 'a_payer' }}">{{ $ok ? 'À bord' : ($b->reservation?->aEncaisser() ? 'À encaisser' : 'Attendu') }}</span>
                     </li>
                 @endforeach

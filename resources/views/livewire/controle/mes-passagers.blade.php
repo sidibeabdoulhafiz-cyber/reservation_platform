@@ -43,6 +43,24 @@
             <a class="btn btn-ghost" href="{{ route('departs.liste', $d) }}" target="_blank">Imprimer</a>
         </div>
 
+        @php $arrets = $d->tarifs->filter(fn ($t) => $t->actif || $this->parArret->has($t->zone_id)); @endphp
+        @if ($arrets->isNotEmpty())
+            <section class="panel mp-route" aria-label="Points de ramassage">
+                <h3>Points de ramassage</h3>
+                <ol>
+                    @foreach ($arrets as $t)
+                        @php $ici = $this->parArret->get($t->zone_id, collect()); $montes = $ici->filter(fn ($b) => $b->aller_scanne_at)->count(); @endphp
+                        <li wire:key="route-{{ $t->id }}">
+                            <time>{{ $t->heure() ?? '—' }}</time>
+                            <span class="mp-nom"><b>{{ $t->zone?->nom }}</b><small>{{ $t->point_rdv ?: 'Point de rendez-vous à préciser' }}</small>
+                                <small>{{ $ici->isEmpty() ? 'Aucun client' : $ici->count().' client'.($ici->count() > 1 ? 's' : '').' · '.$montes.' à bord' }}</small></span>
+                            @if ($t->lat !== null && $t->lng !== null)<a class="mp-tel" href="https://www.google.com/maps/dir/?api=1&amp;destination={{ $t->lat }},{{ $t->lng }}" target="_blank" rel="noopener" aria-label="Itinéraire vers {{ $t->zone?->nom }}"><x-ico name="navigation" size="18" /></a>@endif
+                        </li>
+                    @endforeach
+                </ol>
+            </section>
+        @endif
+
         @if ($tous->isEmpty())
             <section class="panel"><p style="margin:0">Aucun client pour le moment. La liste se remplit à chaque réservation.</p></section>
         @else
@@ -62,6 +80,7 @@
                                 <span class="badge {{ $b->aller_scanne_at ? 'payee' : 'a_payer' }}">{{ $b->aller_scanne_at ? 'À bord' : ($r->aEncaisser() ? 'À encaisser' : 'Attendu') }}</span>
                                 @if ($r->user_id && \App\Support\Discussion::active())<a class="mp-tel" href="{{ route('controle.discussion', [$d, $r->user_id]) }}" aria-label="Écrire à {{ $r->user?->name }}"><x-ico name="chat" size="18" /></a>@endif
                                 @if ($tel)<a class="mp-tel" href="tel:{{ $tel }}" aria-label="Appeler {{ $b->tel_passager ? $b->nom_passager : $r->user?->name.', qui a réservé' }}" title="{{ $b->tel_passager ?: $r->user?->tel }}"><x-ico name="phone" size="18" /></a>@endif
+                                @if ($ou = $d->ramassage((int) $r->zone_id, $r->zone?->nom))<span class="mp-ou"><x-ico name="pin" size="15" /> Monte à {{ $ou }}</span>@endif
                             </li>
                         @endforeach
                     </ul>
@@ -80,6 +99,11 @@
         .mp-nb b { font-size: 1.4rem; }
         .mp-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
         .mp-actions .btn:first-child { flex: 1; justify-content: center; }
+        .mp-route { margin-bottom: 16px; } .mp-route h3 { margin: 0 0 4px; font-size: 1.05rem; } .mp-route ol { list-style: none; margin: 0; padding: 0; }
+        .mp-route li { display: flex; align-items: center; gap: 12px; padding: 10px 0; } .mp-route li + li { border-top: 1px solid var(--line); }
+        .mp-route time { flex: none; width: 52px; font: 700 15px var(--body); color: var(--brand); }
+        .mp-arret .mp-ou { flex-basis: 100%; display: flex; gap: 6px; margin-top: -4px; font-size: 13.5px; line-height: 1.35; } .mp-ou svg { flex: none; margin-top: 1px; color: var(--accent-dark); }
+        .mp-arret li { flex-wrap: wrap; }
         .mp-arret { margin-bottom: 12px; }
         .mp-arret h3 { margin: 0; font-size: 1.05rem; }
         .mp-arret > p { margin: 2px 0 0; font-size: 14px; }

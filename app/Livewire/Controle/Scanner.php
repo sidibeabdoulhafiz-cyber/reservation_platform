@@ -40,7 +40,7 @@ class Scanner extends Component
 
         // S'il n'y a qu'un seul départ contrôlable en ce moment, on le choisit pour l'agent.
         // Sinon, celui demandé depuis « Mes passagers », ou le seul qui lui est confié.
-        $siens = $this->departsControlables->where('controleur_id', Auth::id());
+        $siens = $this->departsControlables->filter(fn (Depart $d) => in_array((int) Auth::id(), $d->idsControleurs(), true));
         $this->departId = $this->departsControlables->firstWhere('id', request()->integer('depart'))?->id
             ?? match (true) {
                 $this->departsControlables->count() === 1 => $this->departsControlables->first()->id,
@@ -54,7 +54,7 @@ class Scanner extends Component
     public function departsControlables(): Collection
     {
         return Depart::query()
-            ->with(['evenement', 'vehicule'])
+            ->with(['evenement', 'vehicule', 'tarifs.zone'])
             ->where('depart_at', '<=', now()->addHours(12))
             ->whereRaw('coalesce(retour_at, depart_at) >= ?', [now()->subHours(24)])
             ->orderBy('depart_at')
@@ -75,7 +75,7 @@ class Scanner extends Component
             ->where('depart_id', (int) $this->departId)
             ->where('statut', '!=', \App\Enums\BilletStatus::Annule->value)
             ->whereHas('reservation', fn ($q) => $q->dansLeVehicule())
-            ->with('reservation:id,statut,jour_j_at')
+            ->with(['reservation:id,statut,jour_j_at,zone_id', 'reservation.zone:id,nom'])
             ->orderBy('nom_passager')
             ->get(['id', 'reservation_id', 'numero', 'nom_passager', 'siege', 'aller_scanne_at', 'retour_scanne_at']);
     }
@@ -103,7 +103,7 @@ class Scanner extends Component
             'passager' => $billet->nom_passager,
             'evenement' => $billet->depart?->evenement?->titre ?? $billet->typeBillet?->evenement?->titre,
             'jour' => $billet->depart ? \App\Models\Evenement::libelleJour($billet->depart->depart_at) : $billet->typeBillet?->libelleValidite(),
-            'arret' => $billet->reservation?->zone?->nom,
+            'arret' => $billet->depart?->ramassage((int) $billet->reservation?->zone_id, $billet->reservation?->zone?->nom) ?: null,
             'aller' => $billet->aller_scanne_at?->format('H:i'),
             'retour' => $billet->retour_scanne_at?->format('H:i'),
             'sens' => $resultat['sens'],

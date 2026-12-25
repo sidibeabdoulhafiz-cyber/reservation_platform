@@ -11,7 +11,7 @@ class Depart extends Model
 {
     protected $fillable = [
         'evenement_id', 'itineraire_id', 'vehicule_id', 'depart_at', 'retour_at',
-        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at', 'commune_depart', 'controleur_id', 'renfort_de_id', 'retour_apres_min',
+        'places_total', 'places_reservees', 'max_par_commande', 'statut', 'seuil_evalue_at', 'annule_at', 'conducteur_id', 'parti_at', 'arrive_at', 'commune_depart', 'controleur_id', 'controleur2_id', 'renfort_de_id', 'retour_apres_min',
     ];
 
     /** Choix du retour dans les formulaires. 0 = heure précise. */
@@ -24,6 +24,11 @@ class Depart extends Model
             $d->retour_apres_min = $d->retour_apres_min ?: null;
             if ($d->retour_apres_min) {
                 $d->retour_at = null;
+            }
+            // Un seul contrôleur : toujours à la première place. Jamais deux fois la même personne.
+            if ($d->controleur2_id && (! $d->controleur_id || (int) $d->controleur_id === (int) $d->controleur2_id)) {
+                $d->controleur_id = $d->controleur2_id;
+                $d->controleur2_id = null;
             }
         });
         // Changement d'horaire d'un départ : on prévient les passagers qui ont payé.
@@ -126,6 +131,29 @@ class Depart extends Model
         return $this->belongsTo(User::class, 'controleur_id');
     }
 
+    /** Deuxième contrôleur à bord (facultatif) : mêmes droits que le premier. */
+    public function controleur2(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'controleur2_id');
+    }
+
+    /** @return list<int> contrôleurs à bord : aucun, un ou deux */
+    public function idsControleurs(): array
+    {
+        return array_values(array_unique(array_map('intval', array_filter([$this->controleur_id, $this->controleur2_id]))));
+    }
+
+    /** @return \Illuminate\Support\Collection<int, User> */
+    public function controleurs(): \Illuminate\Support\Collection
+    {
+        return collect([$this->controleur, $this->controleur2])->filter()->unique('id')->values();
+    }
+
+    public function scopeConfieA(Builder $q, int $controleur): Builder
+    {
+        return $q->where(fn (Builder $w) => $w->where('controleur_id', $controleur)->orWhere('controleur2_id', $controleur));
+    }
+
     public function conducteur(): BelongsTo
     {
         return $this->belongsTo(User::class, 'conducteur_id');
@@ -134,6 +162,14 @@ class Depart extends Model
     public function tarifs(): HasMany
     {
         return $this->hasMany(DepartZone::class)->orderBy('ordre')->orderBy('heure_ramassage')->orderBy('id');
+    }
+
+    /** Où monte ce client : « Abobo · Mairie · 18h00 ». Vide si l'arrêt n'est pas connu. */
+    public function ramassage(?int $zoneId, ?string $nom = null): string
+    {
+        $t = $zoneId ? $this->tarifs->firstWhere('zone_id', $zoneId) : null;
+
+        return collect([$nom ?? $t?->zone?->nom, $t?->point_rdv, $t?->heure()])->filter()->unique()->implode(' · ');
     }
 
     public function reservations(): HasMany

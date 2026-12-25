@@ -309,7 +309,7 @@
         <div class="actions noprint">
             <a class="btn btn-ghost" href="{{ route('reservations.imprimer', $r) }}" target="_blank"><x-ico name="printer" size="18" /> Imprimer / PDF</a>
             @if ($r->depart && ! $r->renfort_at && (int) $r->user_id === (int) auth()->id() && \App\Support\Discussion::ouverte($r->depart))
-                <a class="btn" href="{{ route('discussion', $r->depart) }}"><x-ico name="chat" size="18" /> {{ $r->depart->controleur_id ? 'Écrire à l’agent de bord' : 'Écrire à l’équipe CotaTrans' }}</a>
+                <a class="btn" href="{{ route('discussion', $r->depart) }}"><x-ico name="chat" size="18" /> {{ $r->depart->idsControleurs() ? 'Écrire à l’agent de bord' : 'Écrire à l’équipe CotaTrans' }}</a>
             @endif
             @if ($r->depart)
                 @php $arretRdv = $r->depart->tarifs()->where('zone_id', $r->zone_id)->first(); @endphp

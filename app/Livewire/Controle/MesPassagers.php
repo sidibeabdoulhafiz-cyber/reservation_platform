@@ -31,7 +31,7 @@ class MesPassagers extends Component
     public function departs(): Collection
     {
         return Depart::query()->with(['evenement', 'vehicule', 'conducteur', 'tarifs.zone'])
-            ->when(! Auth::user()->estAdmin(), fn ($q) => $q->where('controleur_id', Auth::id()))
+            ->when(! Auth::user()->estAdmin(), fn ($q) => $q->confieA((int) Auth::id()))
             ->where('statut', '!=', 'annule')
             ->whereRaw('coalesce(retour_at, depart_at) >= ?', [now()->subHours(24)])
             ->orderBy('depart_at')->limit(100)->get();

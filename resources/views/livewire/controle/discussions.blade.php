@@ -63,7 +63,7 @@
         .ds-rond { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--brand); color: #fff; font: 700 18px var(--body); }
         .ds-rond { position: relative; } .ds-rond.la::after { content: ''; position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border-radius: 50%; background: #1f9d57; border: 2px solid #fff; } .ds-la { color: #12723f; font-weight: 600; }
         .ds-txt { flex: 1; min-width: 0; display: grid; } .ds-txt b, .ds-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        .ds-txt small { font-size: 14px; color: var(--muted); } .ds-txt .ds-det { font-size: 12.5px; }
+        .ds-txt small { font-size: 14px; color: var(--muted); } .ds-txt .ds-det { font-size: 13px; white-space: normal; }
         .nonlu .ds-txt small:not(.ds-det) { color: var(--fg); font-weight: 600; }
         .ds-fin { flex: none; display: grid; justify-items: end; gap: 6px; align-self: start; padding-top: 2px; } .ds-fin time { font-size: 12.5px; color: var(--muted); }
         .ds-nb { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: var(--accent); color: #fff; font: 700 12.5px/22px var(--body); text-align: center; }

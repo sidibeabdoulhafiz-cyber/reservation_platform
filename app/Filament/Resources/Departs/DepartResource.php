@@ -116,8 +116,11 @@ class DepartResource extends Resource
                 }),
             Select::make('conducteur_id')->label('Conducteur')->relationship('conducteur', 'name', fn ($query) => $query->where('role', 'conducteur')->where('actif', true))->searchable()->preload()
                 ->helperText('Le conducteur voit ce départ dans son espace (sans aucun montant).'),
-            Select::make('controleur_id')->label('Contrôleur à bord')->relationship('controleur', 'name', fn ($query) => $query->where('role', 'controleur')->where('actif', true))->searchable()->preload()
+            Select::make('controleur_id')->label('Contrôleur à bord')->relationship('controleur', 'name', fn ($query) => $query->where('role', 'controleur')->where('actif', true))->searchable()->preload()->live()
                 ->helperText('Son téléphone s’affiche aux passagers de ce départ (bouton « Appeler »). Sans contrôleur : celui du chauffeur.'),
+            Select::make('controleur2_id')->label('Deuxième contrôleur à bord')->relationship('controleur2', 'name', fn ($query, Get $get) => $query->where('role', 'controleur')->where('actif', true)->when($get('controleur_id'), fn ($q, $id) => $q->whereKeyNot($id)))->searchable()->preload()
+                ->different('controleur_id')->validationMessages(['different' => 'Choisissez une autre personne que le premier contrôleur.'])
+                ->helperText('Facultatif. Il voit les mêmes passagers et reçoit les mêmes messages que le premier.'),
             ...\App\Filament\Support\Dates::jourEtHeure('depart_at', 'Départ (aller)',
                 jourParDefaut: fn ($livewire, Get $get) => self::evenementDuFormulaire($livewire, $get)?->debut_at?->format('Y-m-d'),
                 heureParDefaut: fn ($livewire, Get $get) => self::evenementDuFormulaire($livewire, $get)?->debut_at?->copy()->subHours(2)->format('H:i'),

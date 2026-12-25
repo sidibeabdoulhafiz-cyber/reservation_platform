@@ -19,6 +19,6 @@ class ListePassagersController extends Controller
 
         Audit::noter('depart.liste_consultee', "Liste des passagers du départ {$depart->id}", $depart, ['reservations' => $reservations->count()]);
 
-        return view('departs.liste', ['depart' => $depart->load(['evenement', 'vehicule', 'conducteur']), 'reservations' => $reservations]);
+        return view('departs.liste', ['depart' => $depart->load(['evenement', 'vehicule', 'conducteur', 'tarifs.zone']), 'reservations' => $reservations]);
     }
 }
