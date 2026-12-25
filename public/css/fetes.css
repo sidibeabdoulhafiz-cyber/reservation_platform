@@ -10,6 +10,8 @@
 /* ---------- Noël ---------- */
 /* Coupé à gauche et à droite : le traîneau qui sort de l'écran n'élargit pas la page. */
 .fete-ciel { position: relative; z-index: 31; height: 0; overflow-x: clip; pointer-events: none; }
+/* Promotion en cours : la guirlande, le traîneau et le compteur descendent sous le bandeau (hauteur exacte mesurée, 56px en attendant). */
+body:has(.promo-ruban) .fete-ciel { top: var(--ruban, 56px); }
 @supports not (overflow-x: clip) { .fete-attelage { display: none !important; } }
 .fete-guirlande { position: absolute; top: -4px; left: 0; right: 0; height: 50px; background: url('../images/fetes/guirlande.svg') 50% 0 repeat-x; filter: drop-shadow(0 3px 3px rgba(6,29,54,.25)); }
 .fete-guirlande::after, .fete-noel .fete-pied::after { content: ''; position: absolute; inset: 0; background: url('../images/fetes/lueurs.svg') 50% 0 repeat-x; animation: fete-scintille 1.5s ease-in-out infinite alternate; }

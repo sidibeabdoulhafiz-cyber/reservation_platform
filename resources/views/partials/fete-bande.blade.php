@@ -54,6 +54,15 @@
             <p class="fete-compte"><svg width="17" height="18" color="#d62839"><use href="#f-cadeau"/></svg> <span>{{ now()->day === 25 && now()->month === 12 ? 'Joyeux Noël !' : 'Joyeuses fêtes !' }}</span></p>
         @endif
     </div>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var ruban = document.querySelector('.promo-ruban'), ciel = document.querySelector('.fete-ciel');
+            if (!ruban || !ciel) return;
+            // Bas du bandeau, mesuré depuis la place normale du décor : juste même si la page est défilée.
+            function caler() { ciel.style.setProperty('--ruban', ruban.getBoundingClientRect().bottom - ciel.getBoundingClientRect().top + (parseFloat(getComputedStyle(ciel).top) || 0) + 'px'); }
+            caler(); addEventListener('resize', caler); if (document.fonts) document.fonts.ready.then(caler);
+        });
+    </script>
     @if ($noel)
         <script>
             (function () {
