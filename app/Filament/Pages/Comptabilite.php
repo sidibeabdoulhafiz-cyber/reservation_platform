@@ -6,6 +6,7 @@ use App\Actions\Comptabilite\SuivreArgent;
 use App\Filament\Support\ClassementSortie;
 use App\Models\SortieArgent;
 use App\Support\Comptabilite as Calcul;
+use App\Support\FraisPaiement;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Tables\Columns\TextColumn;
@@ -67,13 +68,16 @@ class Comptabilite extends Page implements HasTable
                 TextColumn::make('montant')->label('Montant')->state(fn (SortieArgent $record) => ClassementSortie::montant($record))->weight('bold'),
                 TextColumn::make('categorie')->label('À quoi ça a servi')->badge()->placeholder('À classer')
                     ->formatStateUsing(fn (string $state) => SortieArgent::CATEGORIES[$state] ?? $state)
-                    ->color(fn (?string $state) => match ($state) { 'remboursement' => 'info', 'benefice' => 'success', 'ignore' => 'gray', default => 'warning' }),
-                TextColumn::make('note')->label('Note')->wrap()->placeholder('—'),
+                    ->color(fn (?string $state) => match ($state) { 'remboursement' => 'info', 'benefice' => 'success', 'especes', 'partage' => 'info', 'ignore' => 'gray', default => 'warning' }),
+                TextColumn::make('note')->label('Note')->wrap()
+                    ->state(fn (SortieArgent $record) => $record->categorie === 'partage'
+                        ? collect($record->lignes())->map(fn ($l) => (SortieArgent::CATEGORIES[$l['categorie']] ?? $l['categorie']).' : '.FraisPaiement::f($l['montant']).($l['note'] ? ' ('.$l['note'].')' : ''))->when($record->note, fn ($c) => $c->push($record->note))->all()
+                        : $record->note)->listWithLineBreaks()->placeholder('—'),
                 TextColumn::make('source')->label('Origine')->formatStateUsing(fn (string $state) => SortieArgent::SOURCES[$state] ?? $state)->toggleable(),
                 TextColumn::make('auteur.name')->label('Classé par')->placeholder('—')->toggleable(),
             ])
             ->recordActions([
-                ClassementSortie::classer(fn (array $arguments, $record) => $record)->visible(fn (SortieArgent $record) => $record->categorie !== 'remboursement'),
+                ClassementSortie::classer(fn (array $arguments, $record) => $record)->visible(fn (SortieArgent $record) => ! $record->reservation_ids),
             ]);
     }
 

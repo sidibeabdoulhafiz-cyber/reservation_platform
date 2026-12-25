@@ -160,6 +160,53 @@ class Lot49ComptabiliteTest extends TestCase
         $c->handle($s, ['categorie' => 'location'], $r->user);
     }
 
+    public function test_un_retrait_partage_entre_plusieurs_usages(): void
+    {
+        $r = $this->resa(20000);
+        $s = SortieArgent::create(['source' => 'saspay', 'reference' => 'B', 'montant' => 300000, 'fait_at' => now()]);
+        $bon = [['categorie' => 'carburant', 'montant' => 120000], ['categorie' => 'benefice', 'montant' => '100000'], ['categorie' => 'remboursement', 'montant' => 20000, 'clients' => [$r->id]], ['categorie' => 'especes', 'montant' => 60000]];
+        $faux = fn (int $i, array $x) => array_replace($bon, [$i => $x + $bon[$i]]);
+        foreach ([
+            [[$bon[0]], 'au moins deux'], [$faux(0, ['montant' => 130000]), 'doivent être égaux'], [$faux(0, ['categorie' => 'ignore']), 'chaque ligne'],
+            [$faux(0, ['categorie' => 'partage']), 'chaque ligne'], [$faux(0, ['categorie' => 'autre']), 'petite note'], [$faux(0, ['montant' => 0]), 'montant de chaque'],
+            [$faux(2, ['clients' => []]), 'Cochez'], [array_replace($bon, [0 => ['montant' => 130000] + $bon[0], 2 => ['montant' => 10000] + $bon[2]]), 'de cette ligne'],
+            [$faux(0, ['categorie' => 'remboursement', 'clients' => [$r->id]]), 'deux lignes'],
+        ] as [$parts, $texte]) {
+            try {
+                app(ClasserSortie::class)->handle($s, ['categorie' => 'partage', 'parts' => $parts], $this->admin);
+                $this->fail($texte);
+            } catch (ValidationException $e) {
+                $this->assertStringContainsString($texte, $e->getMessage());
+            }
+        }
+        $this->assertSame([null, null], [$s->fresh()->categorie, $r->fresh()->rembourse_at]);
+
+        // Par la fenêtre, comme l'administrateur.
+        Livewire::actingAs($this->admin)->test(ArgentSasPay::class)->mountAction('classer', ['s' => $s->id])
+            ->setActionData(['categorie' => 'partage', 'parts' => array_slice($bon, 0, 2)])->assertMountedActionModalSee('Reste à répartir : 80 000 F sur 300 000 F')
+            ->callMountedAction()->assertNotified('Rien n’a été enregistré')->assertMountedActionModalSee('Reste à répartir')
+            ->setActionData(['parts' => $bon])->assertMountedActionModalSee('Tout est réparti')->callMountedAction()->assertHasNoErrors();
+        $s->refresh();
+        $this->assertSame(['partage', 4, [$r->id]], [$s->categorie, count($s->parts), $s->reservation_ids]);
+        $this->assertNotNull($r->fresh()->rembourse_at);
+
+        // Chaque part est comptée à sa place ; l'argent gardé en espèces n'est pas une dépense.
+        $c = Calcul::resume(now()->startOfMonth(), now()->endOfMonth());
+        $this->assertSame([120000, ['carburant' => 120000], 100000, 60000, 20000], [$c['depenses'], $c['parDepense'], $c['benefice'], $c['especes'], $c['rembourse']]);
+        $this->actingAs($this->admin)->get('/admin/comptabilite')->assertOk()->assertSee(['Carburant : 120 000 F', 'Plusieurs choses à la fois', 'Gardé en espèces']);
+    }
+
+    public function test_un_partage_se_corrige_et_se_note_a_la_main(): void
+    {
+        $deux = [['categorie' => 'carburant', 'montant' => 30000], ['categorie' => 'chauffeur', 'montant' => 20000]];
+        $s = app(ClasserSortie::class)->noter(['source' => 'manuel', 'montant' => 50000, 'categorie' => 'partage', 'parts' => $deux], $this->admin);
+        $page = Livewire::actingAs($this->admin)->test(Comptabilite::class)
+            ->mountAction(\Filament\Actions\Testing\TestAction::make('classer')->table($s))->assertMountedActionModalSee('Tout est réparti');
+        $page->setActionData(['categorie' => 'location'])->callMountedAction()->assertHasNoErrors();
+        $this->assertSame(['location', null, 50000], [$s->fresh()->categorie, $s->fresh()->parts, $s->fresh()->montant]);
+        $this->assertSame(['location' => 50000], Calcul::resume(now()->startOfMonth(), now()->endOfMonth())['parDepense']);
+    }
+
     public function test_page_comptabilite_calcule_le_mois_et_reste_reservee_a_l_administrateur(): void
     {
         $this->resa(10000, false);

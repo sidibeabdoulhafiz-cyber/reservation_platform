@@ -14,6 +14,7 @@ use App\Models\Depart;
 use App\Models\Reservation;
 use App\Support\ListeRemboursements;
 use App\Support\PaiementJourJ;
+use App\Support\SuiviReprises;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -143,6 +144,7 @@ class Remboursements extends Widget implements HasActions, HasSchemas
     {
         $reprenables = $this->reprenables();
         $imminents = self::imminents();
+        $suivi = SuiviReprises::lignes();
         $aFaire = ListeRemboursements::aFaire();
 
         return [
@@ -150,6 +152,8 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             'jours' => self::JOURS,
             'imminents' => $imminents,
             'fusions' => app(FusionnerDeparts::class)->propositions($imminents->pluck('depart')),
+            'suivi' => $suivi,
+            'bilan' => SuiviReprises::bilan($suivi),
             'reprenables' => $reprenables->pluck('id'),
             'reprises' => ['places' => (int) $reprenables->where('reprise_reponse', null)->sum('quantite'), 'attente' => (int) $reprenables->filter->enReprise()->sum('quantite')],
             'personnes' => (int) $aFaire->sum('places'),

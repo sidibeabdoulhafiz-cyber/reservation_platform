@@ -26,7 +26,7 @@ class ClasserSortie
             ->orderBy('id')->get();
     }
 
-    /** @param array{categorie?: ?string, montant?: mixed, note?: ?string, clients?: array<int, mixed>} $data */
+    /** @param array{categorie?: ?string, montant?: mixed, note?: ?string, clients?: array<int, mixed>, parts?: array<array-key, array{categorie?: ?string, montant?: mixed, note?: ?string, clients?: array<int, mixed>}>} $data */
     public function handle(SortieArgent $sortie, array $data, User $admin): SortieArgent
     {
         abort_unless($admin->estAdmin(), 403);
@@ -38,24 +38,37 @@ class ClasserSortie
             $avant = $s->categorie;
             // Le montant donné par SasPay ne se modifie pas.
             $montant = $s->reference && $s->montant ? $s->montant : (int) (($data['montant'] ?? null) ?: $s->montant);
-            $ids = $categorie === 'remboursement' ? array_values(array_unique(array_map('intval', $data['clients'] ?? []))) : [];
+            // Une ligne par usage : une seule d'habitude, plusieurs pour un retrait partagé.
+            $partage = $categorie === 'partage';
+            $lignes = collect($partage ? array_values((array) ($data['parts'] ?? [])) : [['montant' => $montant] + $data])->map(fn ($l) => [
+                'categorie' => (string) ($l['categorie'] ?? ''), 'montant' => (int) ($l['montant'] ?? 0), 'note' => mb_substr(trim((string) ($l['note'] ?? '')), 0, 200) ?: null,
+                'clients' => ($l['categorie'] ?? '') === 'remboursement' ? array_values(array_unique(array_map('intval', $l['clients'] ?? []))) : [],
+            ]);
+            $ids = $lignes->pluck('clients')->flatten()->all();
             $clients = $ids ? self::clients()->whereIn('id', $ids) : collect();
 
             $this->refuser(match (true) {
                 ! isset(SortieArgent::CATEGORIES[$categorie]) => 'Choisissez à quoi a servi cet argent.',
-                $avant === 'remboursement' => 'Cette sortie est déjà reliée à des clients remboursés : elle ne peut plus changer.',
+                $avant === 'remboursement' || $s->reservation_ids => 'Cette sortie est déjà reliée à des clients remboursés : elle ne peut plus changer.',
                 $categorie !== 'ignore' && ($montant <= 0 || $montant >= 1_000_000_000) => 'Indiquez le montant.',
+                $partage && $lignes->count() < 2 => 'Ajoutez au moins deux usages, ou choisissez un seul usage.',
+                $partage && $lignes->contains(fn ($l) => ! isset(SortieArgent::usages()[$l['categorie']])) => 'Choisissez l’usage de chaque ligne.',
+                $partage && $lignes->contains(fn ($l) => $l['montant'] <= 0) => 'Indiquez le montant de chaque ligne.',
+                $partage && $lignes->contains(fn ($l) => $l['categorie'] === 'autre' && ! $l['note']) => 'Ajoutez une petite note à la ligne « Autre dépense ».',
+                $partage && $lignes->sum('montant') !== $montant => 'Le total des lignes fait '.FraisPaiement::f((int) $lignes->sum('montant')).', mais '.FraisPaiement::f($montant).' sont sortis. Les deux doivent être égaux.',
                 in_array($categorie, ['autre', 'ignore'], true) && ! $note => 'Ajoutez une petite note pour vous en souvenir.',
-                $categorie === 'remboursement' && ! $ids => 'Cochez les clients remboursés.',
+                $lignes->contains(fn ($l) => $l['categorie'] === 'remboursement' && ! $l['clients']) => 'Cochez les clients remboursés.',
+                count($ids) !== count(array_unique($ids)) => 'Le même client est coché dans deux lignes.',
                 $clients->count() !== count($ids) => 'Un de ces clients est déjà relié à une autre sortie. Recommencez.',
-                $clients->sum('montant') > $montant => 'Ces clients représentent '.FraisPaiement::f((int) $clients->sum('montant')).', plus que les '.FraisPaiement::f($montant).' sortis.',
+                ($trop = $lignes->first(fn ($l) => $clients->whereIn('id', $l['clients'])->sum('montant') > $l['montant'])) !== null => 'Ces clients représentent '.FraisPaiement::f((int) $clients->whereIn('id', $trop['clients'])->sum('montant')).', plus que les '.FraisPaiement::f($trop['montant']).' '.($partage ? 'de cette ligne.' : 'sortis.'),
                 default => null,
             });
 
             $clients->filter(fn (Reservation $r) => $r->rembourse_at === null)->each(fn (Reservation $r) => app(MarquerRembourse::class)->handle($r, $admin));
-            $s->update(['categorie' => $categorie, 'montant' => $montant ?: null, 'note' => $note ? mb_substr($note, 0, 500) : null, 'reservation_ids' => $ids ?: null, 'classe_par' => $admin->id, 'classe_at' => now()]);
+            $s->update(['categorie' => $categorie, 'montant' => $montant ?: null, 'note' => $note ? mb_substr($note, 0, 500) : null, 'reservation_ids' => $ids ?: null, 'classe_par' => $admin->id, 'classe_at' => now()]
+                + ($partage || $s->parts ? ['parts' => $partage ? $lignes->map(fn ($l) => collect($l)->except('clients')->all())->all() : null] : []));
             Audit::noter('argent.classe', 'Sortie de '.FraisPaiement::f((int) $s->montant).' : '.SortieArgent::CATEGORIES[$categorie].($avant ? ' (avant : '.SortieArgent::CATEGORIES[$avant].')' : ''), $s,
-                ['montant' => $s->montant, 'categorie' => $categorie, 'avant' => $avant, 'reservations' => $ids], $note, $admin);
+                ['montant' => $s->montant, 'categorie' => $categorie, 'avant' => $avant, 'reservations' => $ids] + ($partage ? ['parts' => $s->parts] : []), $note, $admin);
 
             return $s;
         }, 3);

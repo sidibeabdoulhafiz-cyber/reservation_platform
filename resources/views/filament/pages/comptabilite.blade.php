@@ -22,6 +22,7 @@
             @foreach ($r['parDepense'] as $c => $m)<div class="sous"><dt>{{ \App\Models\SortieArgent::DEPENSES[$c] }}</dt><dd>{{ $f($m) }}</dd></div>@endforeach
             <div class="tot"><dt>Résultat</dt><dd>{{ $f($r['resultat']) }}</dd></div>
             <div><dt>Déjà retiré pour vous</dt><dd>{{ $f($r['benefice']) }}</dd></div>
+            @if ($r['especes'])<div><dt>Gardé en espèces, pas encore dépensé</dt><dd>{{ $f($r['especes']) }}</dd></div>@endif
         </dl>
         <p style="margin:12px 0 0;font-size:.87rem;opacity:.75">Résumé pour vous aider, sans valeur de comptabilité officielle. Les frais de retrait ne sont pas comptés. Un mois peut différer du solde SasPay, qui garde l’argent des mois d’avant.</p>
     </x-filament::section>

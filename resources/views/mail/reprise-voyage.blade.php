@@ -19,7 +19,7 @@ Je confirme ma place
 
 Un véhicule est mis à votre disposition. Si nous devons vous regrouper avec d’autres passagers dans un autre véhicule, vous serez informé et votre arrêt ne changera pas.
 
-Vous ne pouvez plus venir ? Le même lien vous permet de demander votre remboursement.
+Vous ne venez plus, ou vous avez déjà trouvé un autre transport ? Dites-le avec le même lien : nous vous rembourserons {{ number_format((int) $r->montant, 0, ',', ' ') }} FCFA.
 
 L’équipe CotaTrans
 </x-mail::message>

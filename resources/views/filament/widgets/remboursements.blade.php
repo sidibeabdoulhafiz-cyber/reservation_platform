@@ -22,8 +22,37 @@
             .rmb .rmb-n small { display: block; opacity: .7; overflow-wrap: anywhere; }
             .rmb .rmb-t a { font-weight: 700; text-decoration: underline; }
             .rmb .rmb-t button { margin-left: 6px; padding: 2px 8px; border: 1px solid rgba(128,128,128,.5); border-radius: 8px; font-size: .8rem; }
+            .rmb-s { margin-bottom: 22px; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(128,128,128,.25); }
+            .rmb-s h3 { font-weight: 700; margin: 0 0 10px; }
+            .rmb-s .bilan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+            .rmb-s .bilan div { padding: 8px 10px; border-radius: 10px; background: rgba(128,128,128,.1); font-size: .85rem; } .rmb-s .bilan b { display: block; font-size: 1.4rem; line-height: 1.2; }
+            .rmb-s ul { list-style: none; margin: 10px 0 0; padding: 0; } .rmb-s summary { cursor: pointer; font-weight: 600; font-size: .9rem; margin-top: 10px; }
+            .rmb-s li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 9px 0; border-top: 1px solid rgba(128,128,128,.22); font-size: .9rem; }
+            .rmb-s li > span:first-child { flex: 1 1 220px; min-width: 0; } .rmb-s small { display: block; opacity: .75; overflow-wrap: anywhere; } .rmb-s a { font-weight: 700; text-decoration: underline; }
             .rmb .rien { font-size: .9rem; opacity: .7; }
         </style>
+        @if ($suivi->isNotEmpty())
+            <div class="rmb-s" wire:key="suivi">
+                <h3>Réponses des clients après l’annulation</h3>
+                <div class="bilan">
+                    <div><b>{{ $bilan['oui'] }}</b>Confirmé{{ $bilan['oui'] > 1 ? 's' : '' }}</div>
+                    <div><b>{{ $bilan['attente'] }}</b>Sans réponse</div>
+                    <div><b>{{ $bilan['non'] }}</b>Refusé{{ $bilan['non'] > 1 ? 's' : '' }}</div>
+                </div>
+                <details open wire:ignore.self wire:key="suivi-liste">
+                    <summary>Voir les noms ({{ $suivi->count() }} réservation{{ $suivi->count() > 1 ? 's' : '' }})</summary>
+                    <ul>
+                        @foreach ($suivi as $s)
+                            <li wire:key="sv-{{ $s['id'] }}">
+                                <span><b>{{ $s['nom'] }}</b><small>{{ $s['places'] }} place{{ $s['places'] > 1 ? 's' : '' }} · {{ $s['depart'] }} · {{ $s['ref'] }}</small><small>{{ $s['quand'] }}</small></span>
+                                <x-filament::badge :color="['attente' => 'warning', 'non' => 'danger', 'oui' => 'success'][$s['etat']]">{{ ['attente' => 'Sans réponse', 'non' => 'Remboursement', 'oui' => 'Confirmé'][$s['etat']] }}</x-filament::badge>
+                                @if ($s['telLien'])<a href="tel:{{ $s['telLien'] }}">{{ $s['tel'] }}</a>@endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </details>
+            </div>
+        @endif
         <div class="rmb">
             <div>
                 <h3>Départs peu remplis ({{ $imminents->count() }})</h3>

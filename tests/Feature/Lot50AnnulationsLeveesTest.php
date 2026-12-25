@@ -226,6 +226,35 @@ class Lot50AnnulationsLeveesTest extends TestCase
         $this->actingAs(User::factory()->create(['role' => 'controleur', 'actif' => true]))->get('/admin/remboursements')->assertForbidden();
     }
 
+    public function test_l_equipe_voit_et_recoit_chaque_reponse(): void
+    {
+        \App\Models\Setting::set('email_reception', 'equipe@cotatrans.test');
+        [, $oui] = $this->annule('Abobo', 3);
+        [, $non] = $this->annule('Yopougon', 2);
+        [, $muet] = $this->annule('Cocody', 1);
+        [, $tel] = $this->annule('Adjamé', 4);
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertDontSee('Réponses des clients');
+        $action = app(LeverAnnulation::class);
+        $action->proposer([$oui->id, $non->id, $muet->id], $this->admin);
+        $action->confirmer($tel, $this->admin);
+        auth()->logout();
+        Mail::assertNotSent(\App\Mail\ReponseReprise::class);   // rien quand c'est l'administrateur lui-même
+
+        $this->post($oui->fresh()->lienReprise(), ['reponse' => 'oui']);
+        $this->post($oui->fresh()->lienReprise(), ['reponse' => 'oui']);
+        $this->post($non->fresh()->lienReprise(), ['reponse' => 'non']);
+        Mail::assertSent(\App\Mail\ReponseReprise::class, 2);
+        Mail::assertSent(\App\Mail\ReponseReprise::class, fn ($m) => $m->hasTo('equipe@cotatrans.test') && str_contains($m->titre, 'a confirmé') && str_contains($m->render(), '7 confirmée(s), 3 en attente, 0 refusée(s)'));
+        $this->assertSame(2, \App\Models\Alerte::where('user_id', $this->admin->id)->where('url', url('/admin/remboursements'))->count());
+
+        $this->assertSame(['oui' => 7, 'attente' => 1, 'non' => 2], \App\Support\SuiviReprises::bilan());
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee(['Réponses des clients', 'A confirmé le 01/10 à 20h00', 'Réactivé par vous', 'pas encore de réponse', 'Préfère être remboursé, réponse du']);
+        app(MarquerRembourse::class)->handle($non->fresh(), $this->admin);
+        Livewire::test(Remboursements::class)->assertSee('Remboursé le 01/10');
+        $this->travelTo('2027-10-04 20:00');
+        $this->assertCount(0, \App\Support\SuiviReprises::lignes());
+    }
+
     public function test_depart_deja_rempli_par_d_autres(): void
     {
         [$d, $r] = $this->annule('Abobo', 3, '18:00', 4);

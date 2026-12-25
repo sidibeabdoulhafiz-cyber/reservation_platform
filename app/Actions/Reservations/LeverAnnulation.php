@@ -104,9 +104,12 @@ class LeverAnnulation
             // siegesLibres vient de vider les sièges des billets annulés : relire, sinon un siège identique ne serait pas réécrit.
             $billets->each(fn ($b, $i) => $b->refresh()->update(['statut' => BilletStatus::Valide, 'depart_id' => $r->depart_id, 'siege' => $sieges[$i]]));
             $r->update(['statut' => ReservationStatus::Payee, 'remboursement_a_faire' => false, 'expire_at' => null,
-                'reprise_proposee_at' => $r->reprise_proposee_at ?? now(), 'reprise_reponse' => 'oui', 'reprise_reponse_at' => now()]);
+                'reprise_proposee_at' => $r->reprise_proposee_at ?? now(), 'reprise_reponse' => $admin ? 'admin' : 'oui', 'reprise_reponse_at' => now()]);
             Audit::noter('reservation.reactivee', 'Billets réactivés : '.$r->ref.($admin ? ' (par un administrateur)' : ' (confirmé par le client)'), $r, ['places' => $r->quantite], null, $admin);
-            DB::afterCommit(fn () => rescue(fn () => Notifier::billetsConfirmes($r->fresh(['user', 'billets']))));
+            DB::afterCommit(function () use ($r, $admin) {
+                rescue(fn () => Notifier::billetsConfirmes($r->fresh(['user', 'billets'])));
+                $admin || rescue(fn () => Notifier::repriseReponse($r->fresh(['user', 'depart']), true));
+            });
 
             return 'ok';
         }, 3);
@@ -123,6 +126,7 @@ class LeverAnnulation
             }
             self::rendrePlaces($r, 'non');
             Audit::noter('reservation.reprise_refusee', 'Le client préfère être remboursé : '.$r->ref, $r, ['montant' => (int) $r->montant]);
+            DB::afterCommit(fn () => rescue(fn () => Notifier::repriseReponse($r->fresh(['user', 'depart']), false)));
 
             return true;
         }, 3);

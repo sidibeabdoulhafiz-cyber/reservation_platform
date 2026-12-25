@@ -154,6 +154,30 @@ final class Notifier
         Alertes::envoyer($r->user, 'Votre voyage est maintenu', 'L’annulation est levée. Rendez-vous '.$quand.'. Touchez pour confirmer et réactiver vos billets.', $r->lienReprise(), ['tag' => 'resa-'.$r->id]);
     }
 
+    /** Prévient l'équipe : un client a confirmé son voyage, ou préfère être remboursé. */
+    public static function repriseReponse(Reservation $r, bool $vient): void
+    {
+        $nom = $r->user?->name ?? 'Un client';
+        $places = $r->quantite.' place'.($r->quantite > 1 ? 's' : '');
+        $titre = $vient ? $nom.' a confirmé son voyage' : $nom.' préfère être remboursé';
+        $texte = $r->ref.', '.$places.', départ '.$r->depart?->nom.' du '.$r->depart?->depart_at->format('d/m à H\hi').'. '
+            .($vient ? 'Ses QR codes sont valables, plus rien à rembourser.' : 'À rembourser : '.number_format((int) $r->montant, 0, ',', ' ').' FCFA.');
+        \App\Models\User::where('role', 'admin')->where('actif', true)->get()
+            ->each(fn ($u) => Alertes::envoyer($u, $titre, $texte, url('/admin/remboursements'), ['tag' => 'reprise-'.$r->id]));
+
+        $email = Setting::get('email_reception') ?: config('mail.from.address');
+        if (! $email) {
+            return;
+        }
+        try {
+            $mail = new \App\Mail\ReponseReprise($r, $titre, $texte, SuiviReprises::bilan());
+            config('mail.en_file') ? Mail::to($email)->queue($mail) : Mail::to($email)->send($mail);
+        } catch (Throwable $e) {
+            report($e);
+            JournalEmails::echec((string) $email, 'ReponseReprise', $e);
+        }
+    }
+
     public static function departAnnule(Reservation $reservation): void
     {
         self::envoyer($reservation, new \App\Mail\DepartAnnule($reservation));
