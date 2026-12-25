@@ -6,7 +6,11 @@
 {{ \Illuminate\Support\Str::limit($m->message ?: $m->objet(), 300) }}
 </x-mail::panel>
 
-Pour nous répondre, il suffit de répondre à cet e-mail.
+Une autre question ? Écrivez-nous avec ce bouton. Merci de ne pas répondre directement à cet e-mail.
+
+<x-mail::button :url="$lien">
+Répondre à CotaTrans
+</x-mail::button>
 
 L’équipe CotaTrans
 </x-mail::message>

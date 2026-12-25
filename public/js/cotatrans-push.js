@@ -122,6 +122,7 @@
             });
             return;
         }
+        if (document.getElementById('chat')) return;   // la discussion a son propre rappel, en haut
         // iPhone : Apple n'autorise les notifications que pour l'application posée sur l'écran d'accueil.
         if (iphone && !window.navigator.standalone) setTimeout(function () { quandLibre(f, function () { f.hidden = false; }); }, 1800);
     }
@@ -134,6 +135,20 @@
         var aide = document.getElementById('aide-installer-iphone');
         if (e.target.closest('[data-push-oui]') && aide && aide.showModal) aide.showModal();
     });
+
+    /**
+     * Message envoyé dans une discussion : le meilleur moment pour la question du téléphone, la personne attend une réponse.
+     * À appeler pendant le toucher (Safari l'exige). Une fois par visite, même si la question avait été ignorée ailleurs.
+     */
+    window.ctPushDiscussion = function () {
+        var f = document.querySelector('[data-push-invite]');
+        if (!f || !possible || Notification.permission !== 'default') return;
+        try { if (sessionStorage.getItem('ct-push-chat')) return; sessionStorage.setItem('ct-push-chat', '1'); } catch (e) { return; }
+        Notification.requestPermission().then(function (r) {
+            if (r !== 'granted') return;
+            return verifier(f).then(function () { document.querySelectorAll('[data-push]').forEach(function (c) { c.hidden = true; }); });
+        }).catch(function () {});
+    };
 
     function demarrer() { preparer(); inviter(); }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer); else demarrer();

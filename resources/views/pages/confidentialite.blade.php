@@ -10,6 +10,7 @@
             <li><b>Paiement :</b> capture du reçu, montant et ID de transaction, pour vérifier votre paiement. Nous ne stockons aucun code secret Mobile Money.</li>
             <li><b>Remerciements et offres :</b> après un voyage, nous pouvons vous écrire pour vous remercier et vous présenter nos services. Un lien dans chaque e-mail permet de ne plus les recevoir.</li>
             <li><b>Avis :</b> votre note, votre commentaire et votre photo si vous en ajoutez une. Ils ne sont affichés sur le site qu’avec votre accord, avec votre prénom et l’initiale de votre nom.</li>
+            <li><b>Discussion avec l’agent de bord :</b> les messages échangés pour votre voyage. L’agent de votre départ et l’équipe CotaTrans peuvent les lire, jamais les autres passagers.</li>
             <li><b>Messages :</b> le contenu des formulaires « Organisateurs » et « Nous contacter », pour vous répondre.</li>
         </ul>
         <p>Ces données ne sont jamais vendues. Elles sont partagées uniquement avec les prestataires qui nous permettent de faire fonctionner le service (hébergement, envoi des e-mails), tenus à la confidentialité, et avec l’agent de bord pour le contrôle des billets.</p>

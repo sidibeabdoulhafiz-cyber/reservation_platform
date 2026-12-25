@@ -24,6 +24,7 @@ class DepartAnnule extends Mailable
     {
         return new Content(markdown: 'mail.depart-annule', with: [
             'r' => $this->reservation->loadMissing(['depart.evenement', 'user']),
+            'lien' => strlen($wa = (string) preg_replace('/\D/', '', (string) \App\Models\Setting::get('whatsapp_numero'))) >= 8 ? 'https://wa.me/'.$wa : route('contact'),
         ]);
     }
 }

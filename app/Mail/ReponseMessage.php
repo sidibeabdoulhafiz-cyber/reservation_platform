@@ -10,6 +10,7 @@ use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\URL;
 
 /** Réponse de l'équipe CotaTrans à une demande d'organisateur ou à un message de contact. */
 class ReponseMessage extends Mailable
@@ -30,6 +31,10 @@ class ReponseMessage extends Mailable
 
     public function content(): Content
     {
-        return new Content(markdown: 'mail.reponse-message', with: ['m' => $this->m, 'texte' => $this->texte]);
+        return new Content(markdown: 'mail.reponse-message', with: [
+            'm' => $this->m, 'texte' => $this->texte,
+            // Formulaire de contact déjà rempli : la suite arrive dans le back-office, pas dans une boîte e-mail.
+            'lien' => url(URL::signedRoute('contact', ['suite' => $this->m->id], absolute: false)),
+        ]);
     }
 }

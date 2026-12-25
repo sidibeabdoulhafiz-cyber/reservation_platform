@@ -11,6 +11,8 @@
         </div>
     </header>
 
+    <x-activer-push titre="Soyez prévenu à chaque message" texte="Vos clients vous écrivent : recevez leurs messages même quand CotaTrans est fermé." />
+
     @if (! $d)
         <section class="panel">
             <h2 style="font-size:1.15rem;margin-top:0">Aucun véhicule ne vous est confié</h2>
@@ -37,6 +39,7 @@
 
         <div class="mp-actions noprint">
             <a class="btn" href="{{ route('controle.scanner', ['depart' => $d->id]) }}"><x-ico name="scan" size="18" /> Scanner les billets</a>
+            @if (\App\Support\Discussion::active())<a class="btn btn-ghost" href="{{ route('controle.discussions', ['depart' => $d->id]) }}"><x-ico name="chat" size="18" /> Discussions</a>@endif
             <a class="btn btn-ghost" href="{{ route('departs.liste', $d) }}" target="_blank">Imprimer</a>
         </div>
 
@@ -57,6 +60,7 @@
                             <li wire:key="b-{{ $b->id }}" x-show="net(@js($b->nom_passager.' '.$r->user?->name.' '.$r->ref)).includes(net(q))">
                                 <span class="mp-nom"><b>{{ $b->nom_passager ?: 'Passager' }}</b><small>@if ($b->siege)Siège {{ $b->siege }} · @endif<span class="mono">{{ $r->ref }}</span>@if ($r->quantite > 1) · groupe de {{ $r->quantite }}@endif</small></span>
                                 <span class="badge {{ $b->aller_scanne_at ? 'payee' : 'a_payer' }}">{{ $b->aller_scanne_at ? 'À bord' : ($r->aEncaisser() ? 'À encaisser' : 'Attendu') }}</span>
+                                @if ($r->user_id && \App\Support\Discussion::active())<a class="mp-tel" href="{{ route('controle.discussion', [$d, $r->user_id]) }}" aria-label="Écrire à {{ $r->user?->name }}"><x-ico name="chat" size="18" /></a>@endif
                                 @if ($tel)<a class="mp-tel" href="tel:{{ $tel }}" aria-label="Appeler {{ $b->tel_passager ? $b->nom_passager : $r->user?->name.', qui a réservé' }}" title="{{ $b->tel_passager ?: $r->user?->tel }}"><x-ico name="phone" size="18" /></a>@endif
                             </li>
                         @endforeach

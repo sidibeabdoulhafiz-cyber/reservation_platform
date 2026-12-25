@@ -4,6 +4,7 @@ namespace App\Livewire\Trajet;
 
 use App\Models\Reservation;
 use App\Support\Approche;
+use App\Support\Discussion;
 use App\Support\Repere;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -109,6 +110,10 @@ class MonTrajet extends Component
             $this->dispatch('trajet-maj', data: $data);
         }
 
-        return view('livewire.trajet.mon-trajet', ['data' => $data, 'r' => $this->actuel]);
+        return view('livewire.trajet.mon-trajet', [
+            'data' => $data, 'r' => $r = $this->actuel,
+            // Messages non lus de l'agent ; null : discussion fermée.
+            'discussion' => $r && Discussion::ouverte($r->depart) ? Discussion::fil($r->depart_id, $r->user_id)->where('de_client', false)->whereNull('lu_at')->count() : null,
+        ]);
     }
 }

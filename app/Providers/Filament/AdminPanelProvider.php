@@ -51,6 +51,12 @@ class AdminPanelProvider extends PanelProvider
             ->pages([])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([])
+            ->navigationItems([
+                \Filament\Navigation\NavigationItem::make('Discussions')->group('Ventes')->sort(4)->icon('heroicon-o-chat-bubble-left-right')
+                    ->url(fn (): string => route('controle.discussions'))
+                    ->visible(fn (): bool => \App\Support\Discussion::active())
+                    ->badge(fn (): ?string => (string) (auth()->user() ? \App\Support\Discussion::nonLusAgent(auth()->user()) : 0) ?: null, 'danger'),
+            ])
             ->sidebarCollapsibleOnDesktop()
             // Aperçu modifiable de l'import des départs : chargé dans l'en-tête pour exister avant l'ouverture des fenêtres.
             ->renderHook(\Filament\View\PanelsRenderHook::HEAD_END, fn (): string => '<script src="'.e(asset('js/cotatrans-import-departs.js')).'?v='.@filemtime(public_path('js/cotatrans-import-departs.js')).'"></script>')

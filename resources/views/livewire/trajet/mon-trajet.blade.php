@@ -61,6 +61,9 @@
 
             {{-- 3. Une action principale --}}
             <a class="btn btn-lg mt-principal" :href="lienArret" target="_blank" rel="noopener"><x-ico name="navigation" size="18" /> Aller à mon arrêt</a>
+            @if ($discussion !== null)
+                <a class="btn btn-lg mt-principal mt-ecrire" href="{{ route('discussion', $r->depart_id) }}"><x-ico name="chat" size="18" /> Écrire à l’agent de bord @if ($discussion)<span class="mt-nb" aria-label="{{ $discussion }} non lu{{ $discussion > 1 ? 's' : '' }}">{{ $discussion }}</span>@endif</a>
+            @endif
 
             {{-- 4. Le car en une ligne + actions discrètes --}}
             <div class="mt-pied">
@@ -82,7 +85,7 @@
                     <span class="mt-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($data['vehicule']['chauffeur'] ?? 'C', 0, 1)) }}</span>
                     <span class="mt-ch-txt"><b>{{ $data['vehicule']['chauffeur'] ?? 'Équipe CotaTrans' }}</b><small>{{ $data['vehicule']['telQui'] ? ucfirst($data['vehicule']['telQui']) : 'Chauffeur' }} de votre car</small></span>
                     @if ($telNet)
-                        <a href="sms:{{ $telNet }}" class="mt-ch-btn" aria-label="Envoyer un message à {{ $data['vehicule']['telQui'] }}"><x-ico name="chat" size="18" /></a>
+                        @if ($discussion === null)<a href="sms:{{ $telNet }}" class="mt-ch-btn" aria-label="Envoyer un message à {{ $data['vehicule']['telQui'] }}"><x-ico name="chat" size="18" /></a>@endif
                         <a href="tel:{{ $telNet }}" class="mt-ch-btn mt-ch-appel" aria-label="Appeler {{ $data['vehicule']['telQui'] }}"><x-ico name="phone" size="18" /></a>
                     @endif
                 </div>
@@ -143,6 +146,8 @@
         .mt-dist { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border-radius: 14px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font: 600 14.5px var(--body); cursor: pointer; }
         .mt-moi { color: #1a8f3c !important; font-weight: 600; }
         .mt-principal { width: 100%; justify-content: center; }
+        .mt-ecrire, .mt-ecrire:hover { margin-top: 10px; background: #fff; color: var(--brand); box-shadow: none; }
+        .mt-nb { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 99px; background: var(--accent); color: #fff; font: 700 13px/24px var(--body); text-align: center; }
         .mt-pied { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 2px; }
         .mt-reco { display: flex; align-items: center; gap: 6px; font-size: 14.5px; min-width: 0; }
         .mt-reco .mono { font-family: ui-monospace, monospace; letter-spacing: .05em; }

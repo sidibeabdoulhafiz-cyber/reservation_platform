@@ -11,7 +11,7 @@ nous avons dû annuler le départ lié à **{{ $r->titreAvecDate() }}** (réserv
 @if ($r->remboursement_a_faire)
 **Vous serez remboursé de {{ number_format((int) $r->montant, 0, ',', ' ') }} FCFA.** Notre équipe vous contactera pour effectuer le remboursement.
 @else
-**Vous n’avez rien à payer.** Si vous avez déjà envoyé un paiement, répondez à cet e-mail avec votre reçu.
+**Vous n’avez rien à payer.** Si vous avez déjà envoyé un paiement, [écrivez-nous ici]({{ $lien }}) avec votre reçu ou l’ID de la transaction.
 @endif
 </x-mail::panel>
 

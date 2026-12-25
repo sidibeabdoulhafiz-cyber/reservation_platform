@@ -26,6 +26,14 @@ class Reservation extends Model
                 $r->forceFill(['a_rembourser_at' => now(), 'rembourse_question_at' => null, 'rembourse_client' => null, 'rembourse_client_at' => null]);
             }
         });
+        // Client changé de car (fusion, véhicule supplémentaire) : sa discussion le suit chez le nouvel agent.
+        static::updated(function (self $r) {
+            $avant = $r->getOriginal('depart_id');
+            if ($r->wasChanged('depart_id') && $avant && $r->depart_id && $r->user_id
+                && ! self::where('depart_id', $avant)->where('user_id', $r->user_id)->attendues()->exists()) {
+                MessageVoyage::where('depart_id', $avant)->where('client_id', $r->user_id)->update(['depart_id' => $r->depart_id]);
+            }
+        });
     }
 
     protected function casts(): array

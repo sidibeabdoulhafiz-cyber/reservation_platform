@@ -1,8 +1,8 @@
-@props(['texte' => 'Votre billet, puis l’arrivée de votre car minute par minute, directement sur votre téléphone.'])
+@props(['titre' => 'Suivez votre car sans ouvrir le site', 'texte' => 'Votre billet, puis l’arrivée de votre car minute par minute, directement sur votre téléphone.'])
 {{-- Invitation à activer les notifications. Le script l'affiche seulement si elle est utile sur cet appareil. --}}
 @if (auth()->check() && (auth()->user()->alertes_actives ?? true) && \App\Support\Alertes::actives() && \App\Support\Alertes::pushDisponible())
     <div {{ $attributes->merge(['class' => 'push-carte noprint']) }} data-push data-cle="{{ config('cotatrans.vapid.public') }}" data-compte="{{ auth()->id() }}" wire:ignore hidden>
-        <div class="push-txt" aria-live="polite"><b>Suivez votre car sans ouvrir le site</b><small data-push-texte>{{ $texte }}</small></div>
+        <div class="push-txt" aria-live="polite"><b>{{ $titre }}</b><small data-push-texte>{{ $texte }}</small></div>
         <button type="button" class="btn" data-push-bouton>Activer</button>
     </div>
     @once

@@ -101,6 +101,7 @@
         $role = ! $user ? 'visiteur' : ($user->estAdmin() ? 'admin' : ($user->estConducteur() ? 'conducteur' : ($user->peutScanner() ? 'controleur' : 'client')));
         $nbEnCours = $role === 'client' ? $user->reservations()->whereIn('statut', ['a_payer', 'en_verification'])->count() : 0;
         $nbAlertesNav = $user ? \App\Models\Alerte::where('user_id', $user->id)->whereNull('lu_at')->count() : 0;
+        $nbMessages = match ($role) { 'client' => \App\Support\Discussion::nonLusClient($user), 'controleur', 'admin' => \App\Support\Discussion::nonLusAgent($user), default => 0 };
         $onglets = match ($role) {
             'visiteur' => [
                 ['Accueil', route('home'), 'home', $estAccueil, 0],
@@ -117,6 +118,7 @@
             'controleur' => [
                 ['Passagers', route('controle.passagers'), 'users', request()->routeIs('controle.passagers'), 0],
                 ['Contrôle', route('controle.scanner'), 'scan', request()->routeIs('controle.scanner'), 0],
+                ...(\App\Support\Discussion::active() ? [['Messages', route('controle.discussions'), 'chat', request()->routeIs('controle.discussion*'), $nbMessages]] : []),
                 ['Alertes', route('alertes'), 'bell', request()->routeIs('alertes'), $nbAlertesNav],
                 ['Compte', route('profile.edit'), 'user', request()->routeIs('profile.*'), 0],
             ],
@@ -129,7 +131,7 @@
             default => [
                 ['Accueil', route('home'), 'home', $estAccueil || request()->routeIs('evenements.*'), 0],
                 ['Réservations', route('reservations.index'), 'ticket', request()->routeIs('reservations.*'), $nbEnCours],
-                ['Mon trajet', route('trajet'), 'route', request()->routeIs('trajet'), 0],
+                ['Mon trajet', route('trajet'), 'route', request()->routeIs('trajet', 'discussion'), $nbMessages],
                 ['Compte', route('profile.edit'), 'user', request()->routeIs('profile.*'), 0],
             ],
         };
@@ -218,6 +220,7 @@
                             @if ($user->peutScanner())
                                 <a href="{{ route('controle.scanner') }}"><x-ico name="scan" size="18" /> Contrôle des billets</a>
                                 <a href="{{ route('controle.passagers') }}"><x-ico name="users" size="18" /> Mes passagers</a>
+                                @if (\App\Support\Discussion::active())<a href="{{ route('controle.discussions') }}"><x-ico name="chat" size="18" /> Discussions{{ $nbMessages ? ' ('.$nbMessages.')' : '' }}</a>@endif
                             @endif
                             @if ($user->estAdmin())
                                 <a href="{{ url('/admin') }}"><x-ico name="settings" size="18" /> Administration</a>

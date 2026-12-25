@@ -5,7 +5,7 @@
 --}}
 @php
     $qr = null; $qrAuto = false;
-    if (auth()->check() && ! request()->routeIs('evenements.show', 'controle*', 'conducteur*', 'reprise', 'avis*', 'code.*', 'vip.*')) {
+    if (auth()->check() && ! request()->routeIs('evenements.show', 'controle*', 'conducteur*', 'discussion*', 'reprise', 'avis*', 'code.*', 'vip.*')) {
         $qr = rescue(function () {
             if (! request()->routeIs('reservations.show')) {
                 return \App\Support\QuestionRemboursement::pour(auth()->user());

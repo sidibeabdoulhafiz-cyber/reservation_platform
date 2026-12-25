@@ -56,6 +56,7 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'Disallow: /conducteur',
     'Disallow: /alertes',
     'Disallow: /mon-trajet',
+    'Disallow: /discussion/',
     'Disallow: /reservations/',
     'Disallow: /billet/',
     'Disallow: /offres/',
@@ -117,6 +118,12 @@ Route::middleware(['auth', 'code'])->group(function () {
 
     Route::get('/controle', Scanner::class)->name('controle.scanner');
     Route::get('/controle/passagers', \App\Livewire\Controle\MesPassagers::class)->name('controle.passagers');
+    // Discussion entre l'agent de bord et chaque client. Compteurs de limite à part : la lecture se répète toutes les 2 secondes.
+    Route::get('/controle/discussions', \App\Livewire\Controle\Discussions::class)->name('controle.discussions');
+    Route::get('/controle/discussions/{depart}/{client}', [\App\Http\Controllers\DiscussionController::class, 'agent'])->whereNumber(['depart', 'client'])->name('controle.discussion');
+    Route::get('/discussion/{depart}', [\App\Http\Controllers\DiscussionController::class, 'client'])->whereNumber('depart')->name('discussion');
+    Route::get('/discussion/{depart}/{client}/messages', [\App\Http\Controllers\DiscussionController::class, 'messages'])->whereNumber(['depart', 'client'])->middleware('throttle:150,1,chat-lire')->name('discussion.messages');
+    Route::post('/discussion/{depart}/{client}/messages', [\App\Http\Controllers\DiscussionController::class, 'envoyer'])->whereNumber(['depart', 'client'])->middleware('throttle:40,1,chat-ecrire');
     Route::get('/remboursements/liste/{depart?}', \App\Http\Controllers\ListeRemboursementsController::class)->name('remboursements.liste');
     Route::get('/evenements/{evenement:id}/participants', \App\Http\Controllers\ListeParticipantsController::class)->whereNumber('evenement')->name('evenements.participants');
     Route::get('/departs/{depart}/liste', \App\Http\Controllers\ListePassagersController::class)->name('departs.liste');

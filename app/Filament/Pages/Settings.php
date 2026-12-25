@@ -101,6 +101,7 @@ class Settings extends Page
             'mode_paiement' => Setting::get('mode_paiement', 'saspay'),
             'jour_j_actif' => \App\Support\PaiementJourJ::actif(),
             'jour_j_places_max' => \App\Support\PaiementJourJ::placesMax(),
+            'discussion_active' => \App\Support\Discussion::active(),
             'remboursement_question_jours' => \App\Support\QuestionRemboursement::jours(),
             'jour_j_compte_seuil' => \App\Support\PaiementJourJ::compteDansSeuil(),
             'renfort_actif' => \App\Support\Renfort::actif(),
@@ -225,10 +226,14 @@ class Settings extends Page
                             ->helperText('Évite qu’une personne bloque un car entier sans payer.'),
                     ])->columnSpanFull(),
 
+                Section::make('Discussions')->schema([
+                    Toggle::make('discussion_active')->label('Discussion entre l’agent de bord et ses clients')
+                        ->helperText('Chaque client du départ peut écrire à l’agent de bord. Sans agent désigné, les messages arrivent aux administrateurs.'),
+                ])->columnSpanFull(),
                 Section::make('Remboursements')->schema([
                     TextInput::make('remboursement_question_jours')->label('Demander au client s’il a été remboursé après')->numeric()->minValue(0)->maxValue(90)->required()->suffix('jours')
                         ->helperText('Une fenêtre s’affiche une seule fois, à sa prochaine visite, tant que vous n’avez pas coché « Remboursé ».'),
-                ]),
+                ])->columnSpanFull(),
                 Section::make('Véhicule supplémentaire')->columns(2)
                     ->description('Une commande plus grande que les places restantes est acceptée au lieu d’être refusée : le client paie, et le tableau de bord vous demande d’ajouter un véhicule. Sans véhicule, vous annulez et remboursez.')
                     ->schema([
@@ -325,6 +330,7 @@ class Settings extends Page
             Setting::set($cle, trim((string) ($data[$cle] ?? '')));
         }
         Setting::set('jour_j_actif', ! empty($data['jour_j_actif']) ? '1' : '0');
+        Setting::set('discussion_active', ($data['discussion_active'] ?? true) ? '1' : '0');
         Setting::set('remboursement_question_jours', (string) (int) ($data['remboursement_question_jours'] ?? \App\Support\QuestionRemboursement::JOURS));
         Setting::set('jour_j_compte_seuil', ! empty($data['jour_j_compte_seuil']) ? '1' : '0');
         Setting::set('jour_j_places_max', (string) max(1, min(100, (int) ($data['jour_j_places_max'] ?? 10))));
