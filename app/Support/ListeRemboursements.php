@@ -51,6 +51,12 @@ final class ListeRemboursements
             'groupe' => $r->depart ? $r->depart->nom.' · '.$r->depart->evenement?->titre.' · '.$r->depart->depart_at->format('d/m/Y')
                 : ($r->estPaiementDeDossier() ? $r->libelleOffre() : ($r->titreAvecDate() ?: 'Autre')),
             'paiement' => $moyen,
+            'reprise' => match (true) {
+                $r->enReprise() => 'attente',
+                $r->reprise_reponse === 'non' && ! $r->rembourse_at => 'non',
+                default => null,
+            },
+            'whatsapp' => $r->enReprise() && $tel !== '' ? 'https://wa.me/'.\App\Models\Billet::numeroWhatsapp($tel).'?text='.rawurlencode('Bonjour, ici CotaTrans. L’annulation de votre voyage ('.$r->ref.') est levée : le voyage a bien lieu. Confirmez ici pour réactiver vos QR codes : '.$r->lienReprise()) : null,
         ];
     }
 }

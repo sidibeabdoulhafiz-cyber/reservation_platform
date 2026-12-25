@@ -38,6 +38,9 @@ Route::get('/billet/{billet}/pdf', [\App\Http\Controllers\BilletPersonnelControl
 Route::get('/avis/{user}/{evenement:id}', [\App\Http\Controllers\AvisController::class, 'page'])->whereNumber(['user', 'evenement'])->withoutScopedBindings()->middleware('throttle:60,1')->name('avis');
 Route::post('/avis/{user}/{evenement:id}', [\App\Http\Controllers\AvisController::class, 'enregistrer'])->whereNumber(['user', 'evenement'])->withoutScopedBindings()->middleware('throttle:10,1');
 Route::post('/avis/{user}/{evenement:id}/accord', [\App\Http\Controllers\AvisController::class, 'accord'])->whereNumber(['user', 'evenement'])->withoutScopedBindings()->middleware('throttle:20,1')->name('avis.accord');
+// Annulation levée : le client confirme qu'il vient, par lien signé.
+Route::get('/reprise/{reservation:id}', [\App\Http\Controllers\RepriseController::class, 'page'])->whereNumber('reservation')->middleware('throttle:60,1')->name('reprise');
+Route::post('/reprise/{reservation:id}', [\App\Http\Controllers\RepriseController::class, 'repondre'])->whereNumber('reservation')->middleware('throttle:10,1');
 Route::view('/nos-services', 'pages.services')->name('services');
 Route::get('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'page'])->whereNumber('user')->middleware('throttle:30,1')->name('offres.refuser');
 Route::post('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'changer'])->whereNumber('user')->middleware('throttle:30,1');
@@ -57,6 +60,7 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'Disallow: /billet/',
     'Disallow: /offres/',
     'Disallow: /avis/',
+    'Disallow: /reprise/',
     'Disallow: /mes-reservations',
     'Disallow: /profile',
     'Disallow: /captures/',

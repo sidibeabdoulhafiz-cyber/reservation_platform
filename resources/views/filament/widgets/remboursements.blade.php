@@ -46,7 +46,7 @@
                                 <b>{{ $d->nom }} · {{ $d->evenement?->titre }}</b>
                                 <span>{{ $d->depart_at->locale('fr')->translatedFormat('l j F à H\hi') }} · {{ $d->vehicule?->nom ?? 'Véhicule à affecter' }}</span>
                                 <span>{{ $l['comptees'] }} place{{ $l['comptees'] > 1 ? 's' : '' }} prise{{ $l['comptees'] > 1 ? 's' : '' }} sur {{ $d->places_total }} : il en manque {{ $l['manque'] }} pour atteindre {{ $seuil }} %</span>
-                                <span class="fort">{{ $l['personnes'] ? 'À rembourser si annulé : '.$p($l['personnes']).', '.$f($l['montant']) : 'Personne à rembourser (paiement le jour J)' }}</span>
+                                <span class="fort">{{ $l['personnes'] ? 'À rembourser si annulé : '.$p($l['personnes']).', '.$f($l['montant']) : ($l['attente'] ? 'Personne n’a encore confirmé' : 'Personne à rembourser (paiement le jour J)') }}</span>@if ($l['attente'])<span>{{ $p($l['attente']) }} en attente de confirmation (annulation levée)</span>@endif
                                 <span>{{ $l['decision']->isPast() ? 'À décider maintenant : départ '.$d->depart_at->locale('fr')->diffForHumans() : 'Vous serez alerté '.$l['decision']->locale('fr')->diffForHumans().' s’il reste peu rempli' }}</span>
                                 <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
                                     {{ ($this->maintenirAction)(['d' => $d->id]) }}
@@ -66,6 +66,14 @@
             </div>
             <div>
                 <h3>À rembourser maintenant ({{ $p($personnes) }})</h3>
+                @if ($reprises['places'])
+                    <div class="rmb-f" wire:key="reprises">
+                        <b>{{ $p($reprises['places']) }} : le voyage peut encore avoir lieu</b>
+                        <span>Réservations annulées, mais pas encore remboursées. Annulez ces annulations : les clients reçoivent un e-mail, confirment, et leurs QR codes redeviennent valables.</span>
+                        @if ($reprises['attente'])<span><strong>{{ $p($reprises['attente']) }}</strong> déjà prévenue{{ $reprises['attente'] > 1 ? 's' : '' }}, en attente de confirmation.</span>@endif
+                        <div style="margin-top:10px">{{ $this->leverAction }}</div>
+                    </div>
+                @endif
                 @if ($groupes->isEmpty())
                     <p class="rien">Aucun remboursement en attente.</p>
                 @else

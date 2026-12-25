@@ -194,7 +194,7 @@ class FusionnerDeparts
             $deplacees = $resas->where('depart_id', '!=', $cible->id);
             foreach ($deplacees as $r) {
                 $places->liberer($r);
-                $r->billets()->where('statut', BilletStatus::Annule->value)->update(['siege' => null]);
+                $r->billets()->where('statut', BilletStatus::Annule->value)->update(['siege' => null] + ($r->enReprise() ? ['depart_id' => $cible->id] : []));
                 $billets = $r->billets()->where('statut', '!=', BilletStatus::Annule->value)->orderBy('id')->get();
                 $sieges = $billets->isEmpty() ? [] : $places->siegesLibres($cible, $billets->count());
                 $billets->each(fn ($b, $i) => $b->update(['depart_id' => $cible->id, 'siege' => $sieges[$i]]));
@@ -235,7 +235,7 @@ class FusionnerDeparts
     }
 
     /** « samedi 26 décembre à 17h40, Adjamé (devant la mairie) » */
-    private function rendezVous(Depart $d, int $zoneId): string
+    public function rendezVous(Depart $d, int $zoneId): string
     {
         $t = $d->tarifs->firstWhere('zone_id', $zoneId);
         $quand = $this->passage($d->depart_at, $t?->heure_ramassage);
@@ -279,8 +279,9 @@ class FusionnerDeparts
 
     private function enCours(array $ids): \Illuminate\Database\Eloquent\Builder
     {
+        // Les clients invités à confirmer ont leur place gardée : ils suivent le regroupement.
         return Reservation::query()->whereIn('depart_id', $ids)
-            ->whereIn('statut', [ReservationStatus::APayer->value, ReservationStatus::EnVerification->value, ReservationStatus::Payee->value]);
+            ->where(fn ($q) => $q->whereIn('statut', [ReservationStatus::APayer->value, ReservationStatus::EnVerification->value, ReservationStatus::Payee->value])->orWhere(fn ($w) => $w->enReprise()));
     }
 
     private function refuser(?string $motif): void

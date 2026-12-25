@@ -4,6 +4,7 @@ namespace App\Filament\Widgets;
 
 use App\Actions\Departs\EvaluerSeuil;
 use App\Actions\Departs\FusionnerDeparts;
+use App\Actions\Reservations\LeverAnnulation;
 use App\Actions\Reservations\MarquerRembourse;
 use App\Enums\ReservationStatus;
 use App\Filament\Resources\Reservations\ReservationResource;
@@ -16,11 +17,13 @@ use App\Support\PaiementJourJ;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\On;
 
 /** Départs peu remplis à décider (maintenir ou annuler, jamais automatique) et remboursements à faire. */
@@ -78,8 +81,49 @@ class Remboursements extends Widget implements HasActions, HasSchemas
         return FusionDeparts::proposition()->size('sm');
     }
 
+    /** « Annuler les annulations » : e-mail à chaque client, billets réactivés dès sa confirmation. */
+    public function leverAction(): Action
+    {
+        return Action::make('lever')->label('Annuler les annulations')->icon('heroicon-o-arrow-path')->size('sm')
+            ->modalHeading('Annuler les annulations ?')
+            ->modalDescription('Les départs rouvrent sur le site et les places de ces clients sont gardées. Chacun reçoit un e-mail pour confirmer. Vérifiez d’abord que vous avez un véhicule et un chauffeur. Décochez un client déjà remboursé, même en partie.')
+            ->modalSubmitActionLabel('Oui, prévenir les clients')
+            ->schema(fn () => [CheckboxList::make('clients')->label('Clients')->bulkToggleable()->required()
+                ->options($this->reprenables()->mapWithKeys(fn (Reservation $r) => [$r->id => ($r->user?->name ?? 'Client').' · '.$r->quantite.' place'.($r->quantite > 1 ? 's' : '').' · '.$r->depart->nom.', '.$r->depart->depart_at->format('d/m à H\hi')
+                    .($r->enReprise() ? ' (déjà prévenu : lui renvoyer l’e-mail)' : ($r->reprise_reponse === 'non' ? ' (préfère être remboursé)' : ''))])->all())
+                ->default($this->reprenables()->filter(fn (Reservation $r) => ! $r->reprise_proposee_at)->modelKeys())])
+            ->action(function (array $data) {
+                try {
+                    $n = app(LeverAnnulation::class)->proposer($data['clients'] ?? [], auth()->user());
+                    Notification::make()->success()->title('Clients prévenus : '.$n->count())->body('Leurs QR codes seront valables dès leur confirmation.')->send();
+                } catch (ValidationException $e) {
+                    Notification::make()->danger()->title('Rien n’a été changé')->body(collect($e->errors())->flatten()->first())->persistent()->send();
+                }
+            });
+    }
+
+    public function reactiverAction(): Action
+    {
+        return Action::make('reactiver')->label('Réactiver sans attendre')->icon('heroicon-o-qr-code')->color('info')->size('sm')
+            ->requiresConfirmation()->modalHeading(fn (array $arguments) => 'Réactiver les billets de '.Reservation::with('user')->find($arguments['r'] ?? 0)?->user?->name.' ?')
+            ->modalDescription('Si le client vous a confirmé au téléphone qu’il vient. Ses QR codes sont valables tout de suite et il les reçoit par e-mail. Il ne sera plus à rembourser.')
+            ->action(function (array $arguments) {
+                $etat = app(LeverAnnulation::class)->confirmer(Reservation::findOrFail($arguments['r'] ?? 0), auth()->user());
+                Notification::make()->title(match ($etat) {
+                    'ok' => 'Billets réactivés', 'deja' => 'Déjà réactivés', 'rembourse' => 'Ce client a déjà été remboursé',
+                    'passe' => 'Ce départ est passé', default => 'Impossible : plus assez de places ou billets incomplets',
+                })->color(in_array($etat, ['ok', 'deja'], true) ? 'success' : 'danger')->send();
+            });
+    }
+
+    private function reprenables(): Collection
+    {
+        return LeverAnnulation::possibles()->with(['user', 'depart'])->orderBy('depart_id')->orderBy('id')->get();
+    }
+
     protected function getViewData(): array
     {
+        $reprenables = $this->reprenables();
         $imminents = self::imminents();
         $aFaire = ListeRemboursements::aFaire();
 
@@ -88,6 +132,8 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             'jours' => self::JOURS,
             'imminents' => $imminents,
             'fusions' => app(FusionnerDeparts::class)->propositions($imminents->pluck('depart')),
+            'reprenables' => $reprenables->pluck('id'),
+            'reprises' => ['places' => (int) $reprenables->where('reprise_reponse', null)->sum('quantite'), 'attente' => (int) $reprenables->filter->enReprise()->sum('quantite')],
             'personnes' => (int) $aFaire->sum('places'),
             'montant' => (int) $aFaire->sum('montant'),
             'groupes' => $aFaire->groupBy('groupe'),
@@ -101,12 +147,12 @@ class Remboursements extends Widget implements HasActions, HasSchemas
         $seuil = (int) config('cotatrans.seuil_maintien_pourcent', 50);
         $departs = Depart::with(['evenement', 'vehicule', 'tarifs.zone'])->where('statut', 'ouvert')->whereNull('seuil_evalue_at')
             ->whereBetween('depart_at', [now(), now()->addDays(self::JOURS)])->orderBy('depart_at')->get();
-        $parDepart = Reservation::whereIn('depart_id', $departs->pluck('id'))->attendues()->get()->groupBy('depart_id');
+        $parDepart = Reservation::whereIn('depart_id', $departs->pluck('id'))->where(fn ($q) => $q->where(fn ($w) => $w->attendues())->orWhere(fn ($w) => $w->enReprise()))->get()->groupBy('depart_id');
 
         return $departs->map(function (Depart $d) use ($parDepart, $seuil) {
             $r = $parDepart->get($d->id, collect());
             $payees = $r->where('statut', ReservationStatus::Payee);
-            $comptees = (int) (PaiementJourJ::compteDansSeuil() ? $r : $payees)->sum('quantite');
+            $comptees = (int) (PaiementJourJ::compteDansSeuil() ? $r : $r->filter(fn (Reservation $x) => $x->statut === ReservationStatus::Payee || $x->enReprise()))->sum('quantite');
             $requis = (int) ceil($d->places_total * $seuil / 100);
 
             return [
@@ -117,6 +163,7 @@ class Remboursements extends Widget implements HasActions, HasSchemas
                 'inscrits' => (int) $r->sum('quantite'),
                 'personnes' => (int) $payees->sum('quantite'),
                 'montant' => (int) $payees->sum('montant'),
+                'attente' => (int) $r->filter->enReprise()->sum('quantite'),
                 'clients' => $payees->isEmpty() ? collect() : ListeRemboursements::siAnnule($d->id),
                 'decision' => $d->depart_at->copy()->subHours((int) config('cotatrans.seuil_evaluation_heures', 24)),
             ];

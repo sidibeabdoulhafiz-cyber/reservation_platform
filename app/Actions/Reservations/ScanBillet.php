@@ -51,6 +51,9 @@ class ScanBillet
             }
 
             if ($billet->statut === BilletStatus::Annule) {
+                if ($billet->reservation?->enReprise()) {
+                    return $this->resultat('annule', 'Voyage maintenu, mais le client n’a pas encore confirmé. Appelez l’équipe CotaTrans pour réactiver ce billet.', $billet, $sens);
+                }
                 return $this->resultat('annule', 'Ce billet a été annulé.', $billet, $sens);
             }
 

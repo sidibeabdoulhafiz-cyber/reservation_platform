@@ -96,7 +96,13 @@ class EvaluerSeuil
                 }
             }
 
-            $d->update(['statut' => 'annule', 'annule_at' => now(), 'seuil_evalue_at' => now()]);
+            // Clients invités à confirmer : la proposition tombe, ils restent à rembourser et sont prévenus.
+            foreach (Reservation::where('depart_id', $d->id)->enReprise()->lockForUpdate()->get() as $r) {
+                \App\Actions\Reservations\LeverAnnulation::rendrePlaces($r, null);
+                $aNotifier->push($r);
+            }
+
+            $d->refresh()->update(['statut' => 'annule', 'annule_at' => now(), 'seuil_evalue_at' => now()]);
             Audit::noter('depart.annule_par_admin', "Départ {$d->id} annulé par un administrateur : {$vendues}/{$d->places_total} places vendues.", $d, [
                 'vendues' => $vendues, 'total' => $d->places_total, 'a_rembourser' => $aNotifier->where('remboursement_a_faire', true)->count(),
             ], null, $admin);

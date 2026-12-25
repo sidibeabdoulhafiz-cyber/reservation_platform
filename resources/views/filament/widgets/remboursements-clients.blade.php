@@ -13,6 +13,12 @@
             </span>
             <strong>{{ number_format($c['montant'], 0, ',', ' ') }} F</strong>
             @if ($marquer ?? false)
+                @if ($c['reprise'])
+                    <span style="flex-basis:100%;font-size:.87rem;font-weight:600">{{ $c['reprise'] === 'attente' ? 'Voyage maintenu : attend sa confirmation' : 'A répondu : préfère être remboursé' }}@if ($c['whatsapp']) · <a href="{{ $c['whatsapp'] }}" target="_blank" rel="noopener" style="text-decoration:underline">Relancer sur WhatsApp</a>@endif</span>
+                @endif
+                @if ($reprenables->contains($c['id']))
+                    {{ ($this->reactiverAction)(['r' => $c['id']]) }}
+                @endif
                 {{ ($this->rembourseAction)(['r' => $c['id']]) }}
             @endif
         </li>

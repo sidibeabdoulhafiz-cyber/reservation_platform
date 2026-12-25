@@ -58,8 +58,14 @@
             <h1>C’est validé, bon voyage !</h1>
             <p>Un QR code par passager. Il est contrôlé à la montée de l’aller, puis à celle du retour.</p>
         @else
-            <h1>Réservation {{ strtolower($r->statut->getLabel()) }}</h1>
-            <p>Cette réservation n’est plus active.</p>
+            @if ($r->enReprise())
+                <h1>Votre voyage est maintenu</h1>
+                <p>L’annulation est levée. Confirmez que vous venez pour réactiver vos QR codes.</p>
+                <a class="btn" href="{{ $r->lienReprise() }}">Confirmer ma place</a>
+            @else
+                <h1>Réservation {{ strtolower($r->statut->getLabel()) }}</h1>
+                <p>Cette réservation n’est plus active.</p>
+            @endif
         @endif
     </header>
 

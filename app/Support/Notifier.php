@@ -146,6 +146,14 @@ final class Notifier
         Alertes::envoyer($reservation->user, $titre, ucfirst($texte), $push['url'] ?? route('reservations.show', $reservation), $push);
     }
 
+    /** Annulation levée : le client doit confirmer pour réactiver ses billets. */
+    public static function repriseProposee(Reservation $r): void
+    {
+        $quand = app(\App\Actions\Departs\FusionnerDeparts::class)->rendezVous($r->depart, (int) $r->zone_id);
+        self::envoyer($r, new \App\Mail\RepriseVoyage($r, $quand));
+        Alertes::envoyer($r->user, 'Votre voyage est maintenu', 'L’annulation est levée. Rendez-vous '.$quand.'. Touchez pour confirmer et réactiver vos billets.', $r->lienReprise(), ['tag' => 'resa-'.$r->id]);
+    }
+
     public static function departAnnule(Reservation $reservation): void
     {
         self::envoyer($reservation, new \App\Mail\DepartAnnule($reservation));
