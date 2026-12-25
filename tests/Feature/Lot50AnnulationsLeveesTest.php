@@ -218,6 +218,14 @@ class Lot50AnnulationsLeveesTest extends TestCase
         $this->assertSame(['annulee', 0], [$seule->fresh()->statut->value, $d->fresh()->places_reservees]);
     }
 
+    public function test_page_remboursements_dans_le_menu(): void
+    {
+        $this->annule();
+        $this->actingAs($this->admin)->get('/admin')->assertOk()->assertSee('/admin/remboursements', false);
+        $this->get('/admin/remboursements')->assertOk()->assertSee(['Annulations et remboursements', 'Annuler les annulations', 'Annuler son annulation', 'Personnes annulées, pas encore remboursées']);
+        $this->actingAs(User::factory()->create(['role' => 'controleur', 'actif' => true]))->get('/admin/remboursements')->assertForbidden();
+    }
+
     public function test_depart_deja_rempli_par_d_autres(): void
     {
         [$d, $r] = $this->annule('Abobo', 3, '18:00', 4);
