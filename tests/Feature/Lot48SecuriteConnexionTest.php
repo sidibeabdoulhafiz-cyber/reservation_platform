@@ -137,4 +137,13 @@ class Lot48SecuriteConnexionTest extends TestCase
         $this->withServerVariables(['REMOTE_ADDR' => '10.1.0.99'])->post('/verification', ['code' => '000000'])->assertSessionHasErrors('code');
         $this->assertStringContainsString('dans une heure', session('errors')->first('code'));
     }
+
+    public function test_page_avec_session_jamais_gardee_par_le_cache_de_l_hebergeur(): void
+    {
+        foreach (['/', '/login', '/register', '/contact'] as $page) {
+            $r = $this->get($page)->assertOk()->assertHeader('X-Accel-Expires', '0')->assertHeader('Surrogate-Control', 'no-store');
+            $this->assertStringContainsString('no-store', $r->headers->get('Cache-Control'), $page);
+            $this->assertStringContainsString('private', $r->headers->get('Cache-Control'), $page);
+        }
+    }
 }

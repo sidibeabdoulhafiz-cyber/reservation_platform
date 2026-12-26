@@ -29,6 +29,13 @@ class EnTetesSecurite
             $h->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
+        // Une page qui dépose un cookie de session est propre à son visiteur : le cache de l'hébergeur ne doit pas la resservir à un autre.
+        if (count($h->getCookies()) > 0) {
+            $h->set('Cache-Control', 'no-store, private');
+            $h->set('X-Accel-Expires', '0');
+            $h->set('Surrogate-Control', 'no-store');
+        }
+
         // Pages personnelles (billets, profil, admin) : jamais en cache partagé.
         if ($request->user()) {
             $h->set('Cache-Control', 'no-store, private');
