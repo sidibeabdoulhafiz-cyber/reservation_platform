@@ -205,4 +205,48 @@ class AbsentsEtMoyenDePaiementTest extends TestCase
         \App\Models\Setting::set('suivi_automatique', '0');
         Livewire::actingAs($this->admin)->test(\App\Filament\Pages\Settings::class)->assertSet('data.suivi_automatique', false)->assertSet('data.avis_fenetre', true);
     }
+
+    public function test_client_qui_a_continue_avec_nous_sort_des_remboursements(): void
+    {
+        [$passe, $note, $avenir, $annule] = [$this->payee('Awa Passe'), $this->payee('Yao Note'), $this->payee('Mariam Avenir'), $this->payee('Koffi Annule')];
+        foreach ([$passe, $note, $avenir, $annule] as $r) {
+            app(\App\Actions\Reservations\CancelReservation::class)->handle($r, $this->admin);
+        }
+        $dit = fn (Reservation $r) => $this->post($r->fresh()->lienRemboursement(), ['reponse' => 'reste'])->assertRedirect();
+        auth()->logout();
+
+        // Départ à venir : l'équipe valide la place, rien n'est réactivé tout seul.
+        $this->get($avenir->fresh()->lienRemboursement())->assertOk()->assertSee('J’ai continué avec CotaTrans');
+        $dit($avenir);
+        $this->assertSame(['annulee', true, 'reste'], [$avenir->fresh()->statut->value, (bool) $avenir->fresh()->remboursement_a_faire, $avenir->fresh()->rembourse_client]);
+        $this->get($avenir->fresh()->lienRemboursement())->assertSee('Notre équipe vérifie votre place');
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee('Dit continuer avec CotaTrans');
+
+        $this->travelTo('2027-10-04 10:00');
+        app(\App\Actions\Reservations\MarquerRembourse::class)->handle($note->fresh(), $this->admin);
+        auth()->logout();
+        $dit($passe);
+        $this->assertSame(['payee', false, 'voyage'], [$passe->fresh()->statut->value, (bool) $passe->fresh()->remboursement_a_faire, $passe->fresh()->absence_client]);
+        $this->assertSame(1, Alerte::where('user_id', $this->admin->id)->where('titre', 'Awa Passe a continué avec CotaTrans')->count());
+        $this->get($passe->fresh()->lienRemboursement())->assertSee('Merci d’avoir continué avec nous');
+        $dit($passe);
+        $this->assertSame(1, Alerte::where('titre', 'Awa Passe a continué avec CotaTrans')->where('user_id', $this->admin->id)->count());
+
+        // Noté remboursé : rien ne change dans les comptes sans l'équipe.
+        $dit($note);
+        $this->assertNotNull($note->fresh()->rembourse_at);
+        $page = Livewire::actingAs($this->admin)->test(Remboursements::class, ['surPage' => true])->assertSee('Yao Note')->assertDontSee('Awa Passe');
+        $page->callAction('corriger', arguments: ['r' => $note->id])->assertDontSee('Yao Note');
+        $this->assertSame(['payee', null, false], [$note->fresh()->statut->value, $note->fresh()->rembourse_at, (bool) $note->fresh()->remboursement_a_faire]);
+
+        // Départ d'origine annulé : pas de remboursement, réservation toujours annulée.
+        $this->depart->forceFill(['statut' => 'annule'])->saveQuietly();
+        $this->actingAs($annule->user)->postJson(route('remboursement.repondre', $annule), ['reponse' => 'reste'])->assertOk()->assertJsonPath('message', fn ($m) => str_contains($m, 'à jour'));
+        $this->assertSame(['annulee', false], [$annule->fresh()->statut->value, (bool) $annule->fresh()->remboursement_a_faire]);
+        $this->actingAs($this->agent)->postJson(route('remboursement.repondre', $annule), ['reponse' => 'reste'])->assertNotFound();
+
+        $mail = new \App\Mail\SuiviRemboursement($avenir->fresh());
+        $this->assertStringContainsString('continué votre voyage avec CotaTrans', $mail->render());
+        $this->assertStringContainsString('continué avec nous', $mail->envelope()->subject);
+    }
 }

@@ -52,6 +52,7 @@ final class ListeRemboursements
             'paiement' => $moyen,
             'consigne' => $r->consigneRemboursement(),
             'clientNon' => $r->remboursement_a_faire && $r->rembourse_client === 'non' ? $r->rembourse_client_at?->format('d/m à H\hi') : null,
+            'clientReste' => $r->remboursement_a_faire && $r->rembourse_client === Reservation::RESTE ? $r->rembourse_client_at?->format('d/m à H\hi') : null,
             'reprise' => match (true) {
                 $r->enReprise() => 'attente',
                 $r->reprise_reponse === 'non' && ! $r->rembourse_at => 'non',

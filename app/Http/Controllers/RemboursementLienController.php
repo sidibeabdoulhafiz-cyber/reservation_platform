@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Reservations\ContinuerVoyage;
 use App\Actions\Reservations\MarquerRembourse;
 use App\Models\Reservation;
 use Illuminate\Http\RedirectResponse;
@@ -21,18 +22,19 @@ class RemboursementLienController extends Controller
 
         return response()->view('pages.remboursement', ['r' => $r, 'lien' => $request->getRequestUri(), 'etat' => match (true) {
             $r->rembourse_client === 'oui', (bool) $r->reclamation_close_at => 'recu',
+            $r->rembourse_client === Reservation::RESTE => 'reste',
             ! $r->remboursementAConfirmer() => 'rien',
             $r->reclame(), ! $r->rembourse_at && $r->rembourse_client === 'non' => 'non',
             default => 'question',
         }])->withHeaders(['Referrer-Policy' => 'same-origin', 'Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex']);
     }
 
-    public function repondre(Request $request, Reservation $reservation, MarquerRembourse $action): RedirectResponse
+    public function repondre(Request $request, Reservation $reservation, MarquerRembourse $action, ContinuerVoyage $continuer): RedirectResponse
     {
         $this->verifier($request);
-        $reponse = $request->validate(['reponse' => ['required', 'in:oui,non']])['reponse'];
+        $reponse = $request->validate(['reponse' => ['required', 'in:oui,non,reste']])['reponse'];
         if ($reservation->user && $reservation->remboursementAConfirmer()) {
-            $action->reponseClient($reservation, $reservation->user, $reponse === 'oui');
+            $reponse === 'reste' ? $continuer->clientDit($reservation, $reservation->user) : $action->reponseClient($reservation, $reservation->user, $reponse === 'oui');
         }
 
         return redirect()->to($request->getRequestUri());

@@ -33,11 +33,11 @@ final class QuestionRemboursement
             ->first(fn (Reservation $r) => ! $r->enReprise());   // on lui demande déjà s'il voyage
     }
 
-    /** Clients qui ont dit eux-mêmes être remboursés avant que l'équipe le note (30 derniers jours) : à vérifier. */
+    /** À vérifier (30 derniers jours) : le client dit être remboursé avant que l'équipe le note, ou dit avoir voyagé alors qu'il est noté remboursé. */
     public static function confirmes(): Collection
     {
-        return Reservation::with(['user', 'depart'])->where('rembourse_client', 'oui')->whereNotNull('rembourse_at')
-            ->whereColumn('rembourse_at', '>=', 'rembourse_client_at')
+        return Reservation::with(['user', 'depart'])->whereNotNull('rembourse_at')
+            ->where(fn ($q) => $q->where(fn ($w) => $w->where('rembourse_client', 'oui')->whereColumn('rembourse_at', '>=', 'rembourse_client_at'))->orWhere('rembourse_client', Reservation::RESTE))
             ->where('rembourse_client_at', '>=', now()->subDays(30))->orderByDesc('rembourse_client_at')->get();
     }
 }

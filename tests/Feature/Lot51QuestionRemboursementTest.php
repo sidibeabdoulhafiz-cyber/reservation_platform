@@ -83,7 +83,7 @@ class Lot51QuestionRemboursementTest extends TestCase
         $this->assertSame('oui', $r->rembourse_client);
         $this->get(route('reservations.show', $r))->assertOk()->assertSee('noté le 01/10/2027')->assertDontSee('question-remb', false);
 
-        Livewire::actingAs($this->admin)->test(Remboursements::class, ['surPage' => true])->assertSee('Remboursements confirmés par les clients (1)')->assertSee('Awa Koné')
+        Livewire::actingAs($this->admin)->test(Remboursements::class, ['surPage' => true])->assertSee('Réponses des clients à vérifier (1)')->assertSee('Awa Koné')
             ->assertSee('Aucun remboursement en attente')->callAction('remettre', arguments: ['r' => $r->id])->assertSee('À rembourser maintenant (2 personnes)');
         $r->refresh();
         $this->assertTrue($r->remboursement_a_faire);

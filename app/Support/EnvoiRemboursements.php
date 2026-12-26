@@ -20,11 +20,16 @@ final class EnvoiRemboursements
 
     public const DELAIS = [0 => 'Tout de suite', 2 => 'Après 2 minutes', 60 => 'Après 1 heure', 1440 => 'Après 1 jour', -1 => 'Ne pas envoyer'];
 
-    private const TEXTE = 'Nous vérifions que chaque client a bien reçu son argent. Avez-vous été remboursé ? Votre réponse prend quelques secondes et nous aide à régler votre dossier plus vite.';
+    private const TEXTE = 'Nous faisons le point avec chaque client. Avez-vous été remboursé, ou avez-vous finalement continué votre voyage avec CotaTrans ? Dites-le-nous en quelques secondes : nous mettrons votre dossier à jour, et si vous attendez encore votre argent, nous nous en occupons.';
+
+    /** Premier texte proposé : remplacé s'il a été enregistré sans être modifié. */
+    private const ANCIEN = 'Nous vérifions que chaque client a bien reçu son argent. Avez-vous été remboursé ? Votre réponse prend quelques secondes et nous aide à régler votre dossier plus vite.';
 
     public static function texte(): string
     {
-        return trim((string) Setting::get('remboursement_mail_texte', '')) ?: self::TEXTE;
+        $texte = trim((string) Setting::get('remboursement_mail_texte', ''));
+
+        return in_array($texte, ['', self::ANCIEN], true) ? self::TEXTE : $texte;
     }
 
     public static function delaiPreuve(): int

@@ -58,13 +58,18 @@
         @if ($confirmesClient->isNotEmpty())
             <div class="rmb-s" wire:key="confirmes-client">
                 <details wire:ignore.self wire:key="confirmes-client-liste">
-                    <summary style="margin-top:0">Remboursements confirmés par les clients ({{ $confirmesClient->count() }})</summary>
+                    <summary style="margin-top:0">Réponses des clients à vérifier ({{ $confirmesClient->count() }})</summary>
                     <ul>
                         @foreach ($confirmesClient as $c)
                             <li wire:key="cc-{{ $c->id }}">
-                                <span><b>{{ $c->user?->name ?? 'Client supprimé' }}</b><small>{{ $c->ref }}{{ $c->depart ? ' · '.$c->depart->nom : '' }} · {{ $f($c->montant) }}</small><small>A répondu « Oui » le {{ $c->rembourse_client_at->format('d/m à H\hi') }}</small></span>
-                                <x-filament::badge color="success">Remboursé</x-filament::badge>
-                                {{ ($this->remettreAction)(['r' => $c->id]) }}
+                                <span><b>{{ $c->user?->name ?? 'Client supprimé' }}</b><small>{{ $c->ref }}{{ $c->depart ? ' · '.$c->depart->nom : '' }} · {{ $f($c->montant) }}</small><small>{{ $c->rembourse_client === 'reste' ? 'A répondu « J’ai continué avec CotaTrans »' : 'A répondu « Oui »' }} le {{ $c->rembourse_client_at->format('d/m à H\hi') }}</small></span>
+                                @if ($c->rembourse_client === 'reste')
+                                    <x-filament::badge color="info">A continué</x-filament::badge>
+                                    {{ ($this->corrigerAction)(['r' => $c->id]) }}
+                                @else
+                                    <x-filament::badge color="success">Remboursé</x-filament::badge>
+                                    {{ ($this->remettreAction)(['r' => $c->id]) }}
+                                @endif
                             </li>
                         @endforeach
                     </ul>

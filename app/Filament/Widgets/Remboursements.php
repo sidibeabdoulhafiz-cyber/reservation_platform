@@ -5,6 +5,7 @@ namespace App\Filament\Widgets;
 use App\Actions\Departs\EvaluerSeuil;
 use App\Actions\Departs\FusionnerDeparts;
 use App\Actions\Reservations\LeverAnnulation;
+use App\Actions\Reservations\ContinuerVoyage;
 use App\Actions\Reservations\MarquerRembourse;
 use App\Enums\ReservationStatus;
 use App\Filament\Resources\Reservations\ReservationResource;
@@ -78,6 +79,20 @@ class Remboursements extends Widget implements HasActions, HasSchemas
                 $fait = app(MarquerRembourse::class)->remettre(Reservation::findOrFail($arguments['r'] ?? 0), auth()->user());
                 $this->rafraichir();
                 Notification::make()->title($fait ? 'Client remis dans la liste' : 'Déjà changé')->color($fait ? 'success' : 'warning')->send();
+            });
+    }
+
+    /** Noté « Remboursé », mais le client dit avoir voyagé : retirer le remboursement s'il n'a jamais été envoyé. */
+    public function corrigerAction(): Action
+    {
+        return Action::make('corriger')->label('Aucun argent envoyé')->color('info')->size('sm')
+            ->requiresConfirmation()->modalHeading('Retirer ce remboursement ?')
+            ->modalDescription('À faire seulement si vous n’avez pas envoyé d’argent à ce client. Le remboursement est retiré de vos comptes et le voyage est maintenu. Si vous avez vraiment envoyé l’argent, ne changez rien et contactez le client.')
+            ->modalSubmitActionLabel('Oui, aucun argent envoyé')->modalCancelActionLabel('Fermer')
+            ->action(function (array $arguments) {
+                $fait = app(ContinuerVoyage::class)->corriger(Reservation::findOrFail($arguments['r'] ?? 0), auth()->user());
+                $this->rafraichir();
+                Notification::make()->title($fait ? 'Remboursement retiré' : 'Déjà changé')->color($fait ? 'success' : 'warning')->send();
             });
     }
 

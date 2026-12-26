@@ -15,6 +15,7 @@
             @if ($marquer ?? false)
                 <span style="flex-basis:100%;font-weight:700">{{ $c['consigne'] }}</span>
                 @if ($c['clientNon'])<span class="fort" style="flex-basis:100%">Le client dit ne pas être encore remboursé ({{ $c['clientNon'] }})</span>@endif
+                @if ($c['clientReste'])<span class="fort" style="flex-basis:100%">Dit continuer avec CotaTrans ({{ $c['clientReste'] }}) : ne le remboursez pas avant de l’avoir vérifié</span>@endif
                 @if ($c['reprise'])
                     <span style="flex-basis:100%;font-size:.87rem;font-weight:600">{{ $c['reprise'] === 'attente' ? 'Voyage maintenu : attend sa confirmation' : 'A répondu : préfère être remboursé' }}@if ($c['whatsapp']) · <a href="{{ $c['whatsapp'] }}" target="_blank" rel="noopener" style="text-decoration:underline">Relancer sur WhatsApp</a>@endif</span>
                 @endif

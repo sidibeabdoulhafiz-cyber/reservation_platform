@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Reservations\ContinuerVoyage;
 use App\Actions\Reservations\MarquerRembourse;
 use App\Models\Reservation;
 use App\Support\QuestionAbsence;
@@ -21,12 +22,16 @@ class RemboursementClientController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function repondre(Request $request, Reservation $reservation, MarquerRembourse $action): JsonResponse
+    public function repondre(Request $request, Reservation $reservation, MarquerRembourse $action, ContinuerVoyage $continuer): JsonResponse
     {
         $this->verifier($request, $reservation);
-        $reponse = $request->validate(['reponse' => ['required', 'in:oui,non']])['reponse'];
-        $action->reponseClient($reservation, $request->user(), $reponse === 'oui');
+        $reponse = $request->validate(['reponse' => ['required', 'in:oui,non,reste']])['reponse'];
+        $reponse === 'reste' ? $continuer->clientDit($reservation, $request->user()) : $action->reponseClient($reservation, $request->user(), $reponse === 'oui');
         $r = $reservation->fresh();
+        if ($r->rembourse_client === Reservation::RESTE) {
+            return response()->json(['rembourse' => false, 'message' => $r->remboursement_a_faire
+                ? 'C’est noté : vous continuez avec nous. Notre équipe vérifie votre place et vous répond.' : 'Merci d’avoir continué avec CotaTrans ! Votre dossier est à jour.']);
+        }
         $rembourse = $r->rembourse_at && $r->rembourse_client !== 'non';
 
         return response()->json(['rembourse' => $rembourse, 'message' => $rembourse

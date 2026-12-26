@@ -27,9 +27,9 @@
 
     @if ($r->remboursement_a_faire && ! $r->rembourse_at && (int) $r->user_id === (int) auth()->id())
         <section class="panel noprint" style="margin-bottom:20px">
-            <h2 style="font-size:1.15rem;margin:0 0 6px">{{ $r->rembourse_client === 'non' ? 'Vous attendez votre remboursement' : 'Remboursement en cours' }}</h2>
-            <p style="margin:0 0 12px">Vous devez recevoir <b>{{ $montantTxt }}</b>. Dès que l’argent est arrivé, dites-le-nous ici.</p>
-            <button type="button" class="btn" data-q-ouvrir>J’ai été remboursé</button>
+            <h2 style="font-size:1.15rem;margin:0 0 6px">{{ ['non' => 'Vous attendez votre remboursement', 'reste' => 'Vous continuez avec nous'][$r->rembourse_client] ?? 'Remboursement en cours' }}</h2>
+            <p style="margin:0 0 12px">@if ($r->rembourse_client === 'reste')Notre équipe vérifie votre place et vous répond. Attendez sa confirmation avant de vous déplacer.@else Vous devez recevoir <b>{{ $montantTxt }}</b>. Dès que l’argent est arrivé, dites-le-nous ici.@endif</p>
+            <button type="button" class="btn" data-q-ouvrir>{{ $r->rembourse_client === 'reste' ? 'Changer ma réponse' : 'Répondre' }}</button>
         </section>
     @elseif ($r->rembourse_at)
         <div class="alert" role="status" style="margin:8px 0 20px"><span>Remboursement de <b>{{ $montantTxt }}</b> noté le {{ $r->rembourse_at->format('d/m/Y') }}.{{ $r->rembourse_reference ? ' Référence : '.$r->rembourse_reference.'.' : '' }}</span></div>

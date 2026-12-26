@@ -77,6 +77,7 @@
             <p><b>{{ $qr->titreAvecDate() ?: 'Votre réservation' }}</b><br>Réservation {{ $qr->ref }} annulée<br>Montant : <b>{{ number_format($qr->montant, 0, ',', ' ') }} FCFA</b>@if ($qr->rembourse_at)<br>Envoyé par CotaTrans, noté le {{ $qr->rembourse_at->format('d/m/Y') }}@if ($qr->rembourse_reference)<br>Référence : {{ $qr->rembourse_reference }}@endif @endif</p>
             <p class="err" data-q-erreur role="alert" hidden></p>
             <button type="button" class="btn btn-block" data-q-reponse="oui">Oui, j’ai reçu l’argent</button>
+            @if ($qr->peutAvoirContinue())<button type="button" class="btn btn-ghost btn-block" data-q-reponse="reste">J’ai continué avec CotaTrans</button>@endif
             <button type="button" class="btn btn-ghost btn-block" data-q-reponse="non">{{ $qr->rembourse_at ? 'Non, je n’ai rien reçu' : 'Non, pas encore' }}</button>
         @endif
             <button type="button" class="q-plus-tard" data-q-fermer>Fermer</button>

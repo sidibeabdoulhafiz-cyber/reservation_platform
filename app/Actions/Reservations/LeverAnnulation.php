@@ -125,7 +125,8 @@ class LeverAnnulation
             && $d && $d->statut !== 'annule' && ($d->parti_at || $d->depart_at->isPast());
     }
 
-    private function maintenirApresDepart(Reservation $r, User $admin): bool
+    /** $admin est vide quand c'est le client qui dit avoir voyagé. */
+    public function maintenirApresDepart(Reservation $r, ?User $admin): bool
     {
         $billets = $r->billets()->orderByDesc('id')->limit($r->quantite)->get();
         if (! self::voyageFait($r) || $billets->count() < $r->quantite) {
@@ -138,7 +139,9 @@ class LeverAnnulation
         // Valables pour le retour.
         $billets->each(fn ($b) => $b->update(['statut' => BilletStatus::Valide, 'depart_id' => $r->depart_id]));
         $r->update(['statut' => ReservationStatus::Payee, 'remboursement_a_faire' => false, 'expire_at' => null, 'reprise_proposee_at' => $r->reprise_proposee_at ?? now(),
-            'reprise_reponse' => 'admin', 'reprise_reponse_at' => now(), 'reprise_classee_at' => now()]);
+            'reprise_reponse' => $admin ? 'admin' : 'oui', 'reprise_reponse_at' => now(), 'reprise_classee_at' => now(),
+            // On sait déjà qu'il a voyagé : ne pas le lui redemander si son QR code n'a pas été scanné.
+            'absence_client' => $r->absence_client ?? 'voyage', 'absence_client_at' => $r->absence_client_at ?? now(), 'absence_question_at' => $r->absence_question_at ?? now()]);
         Audit::noter('reservation.reactivee', 'Voyage maintenu, rien à rembourser : '.$r->ref, $r, ['places' => $r->quantite, 'montant' => (int) $r->montant], null, $admin);
 
         return true;

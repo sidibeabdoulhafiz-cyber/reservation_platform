@@ -1,6 +1,6 @@
 @php $montant = number_format((int) $r->montant, 0, ',', ' ').' FCFA'; @endphp
 <x-mail::message>
-# {{ $preuve ? 'Votre remboursement a été envoyé' : 'Avez-vous été remboursé ?' }}
+# {{ $preuve ? 'Votre remboursement a été envoyé' : ($r->peutAvoirContinue() ? 'Remboursé, ou avez-vous continué avec nous ?' : 'Avez-vous été remboursé ?') }}
 
 Bonjour {{ \Illuminate\Support\Str::of($r->user->name)->before(' ') }},
 
@@ -24,7 +24,7 @@ Vous nous avez dit ne pas avoir reçu votre remboursement. Nous avons vérifié 
 @endif
 </x-mail::panel>
 
-{{ $preuve ? 'Regardez l’historique de votre compte mobile money, puis dites-nous si l’argent est arrivé.' : 'Touchez le bouton, puis répondez Oui ou Non. Vous n’avez pas besoin de vous connecter.' }}
+{{ $preuve ? 'Regardez l’historique de votre compte mobile money, puis dites-nous si l’argent est arrivé.' : 'Touchez le bouton, puis choisissez votre réponse. Vous n’avez pas besoin de vous connecter.' }}
 
 <x-mail::button :url="$r->lienRemboursement()">
 {{ $preuve ? 'Confirmer la réception' : 'Répondre' }}

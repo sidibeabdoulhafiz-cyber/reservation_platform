@@ -148,10 +148,19 @@ class Reservation extends Model
         return $this->rembourse_at && $this->rembourse_client === 'non' && $this->rembourse_client_at?->gte($this->rembourse_at) && ! $this->reclamation_close_at;
     }
 
+    /** Réponse du client : « J'ai continué avec CotaTrans » (la colonne accepte 5 lettres). */
+    public const RESTE = 'reste';
+
+    /** Un voyage existe : la réponse « J'ai continué avec CotaTrans » a un sens. */
+    public function peutAvoirContinue(): bool
+    {
+        return $this->type === ReservationType::Transport && $this->depart !== null;
+    }
+
     /** Le client peut dire s'il a reçu l'argent : remboursement attendu, ou noté par l'équipe et pas encore confirmé. */
     public function remboursementAConfirmer(): bool
     {
-        return $this->rembourse_at ? $this->rembourse_client !== 'oui' && ! $this->reclamation_close_at : (bool) $this->remboursement_a_faire;
+        return $this->rembourse_at ? ! in_array($this->rembourse_client, ['oui', self::RESTE], true) && ! $this->reclamation_close_at : (bool) $this->remboursement_a_faire;
     }
 
     /** Le client qui paie à la montée peut annuler lui-même, tant que son car n'est pas parti et qu'il n'est pas monté. */

@@ -21,7 +21,7 @@ class SuiviRemboursement extends Mailable
 
     public function envelope(): Envelope
     {
-        return new Envelope(subject: ($this->preuve ? 'Preuve de votre remboursement' : 'Avez-vous été remboursé ?').' ('.$this->reservation->ref.')');
+        return new Envelope(subject: ($this->preuve ? 'Preuve de votre remboursement' : ($this->reservation->peutAvoirContinue() ? 'Remboursé, ou avez-vous continué avec nous ?' : 'Avez-vous été remboursé ?')).' ('.$this->reservation->ref.')');
     }
 
     public function content(): Content
