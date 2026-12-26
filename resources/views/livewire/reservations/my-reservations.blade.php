@@ -138,6 +138,9 @@
                         <a href="{{ route('trajet', ['r' => $r->ref]) }}" class="btn btn-ghost trip-suivre" aria-label="Suivre mon car"><x-ico name="route" size="18" /> Suivre</a>
                     @endif
                     </div>
+                    @if ($r->annulableParClient())
+                        <a href="{{ route('reservations.show', $r) }}#annuler" class="hint" style="display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:underline">Je ne viens plus : annuler sans frais</a>
+                    @endif
                 </article>
             @endforeach
         </section>

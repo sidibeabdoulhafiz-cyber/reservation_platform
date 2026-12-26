@@ -41,6 +41,9 @@ Route::post('/avis/{user}/{evenement:id}/accord', [\App\Http\Controllers\AvisCon
 // Annulation levée : le client confirme qu'il vient, par lien signé.
 Route::get('/reprise/{reservation:id}', [\App\Http\Controllers\RepriseController::class, 'page'])->whereNumber('reservation')->middleware('throttle:60,1')->name('reprise');
 Route::post('/reprise/{reservation:id}', [\App\Http\Controllers\RepriseController::class, 'repondre'])->whereNumber('reservation')->middleware('throttle:10,1');
+// « Avez-vous été remboursé ? » : lien signé reçu par e-mail. Ouvrir la page ne répond rien, il faut toucher un bouton.
+Route::get('/remboursement/{reservation:id}', [\App\Http\Controllers\RemboursementLienController::class, 'page'])->whereNumber('reservation')->middleware('throttle:60,1')->name('remboursement.reponse');
+Route::post('/remboursement/{reservation:id}', [\App\Http\Controllers\RemboursementLienController::class, 'repondre'])->whereNumber('reservation')->middleware('throttle:10,1');
 Route::view('/nos-services', 'pages.services')->name('services');
 Route::get('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'page'])->whereNumber('user')->middleware('throttle:30,1')->name('offres.refuser');
 Route::post('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'changer'])->whereNumber('user')->middleware('throttle:30,1');
@@ -62,6 +65,7 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'Disallow: /offres/',
     'Disallow: /avis/',
     'Disallow: /reprise/',
+    'Disallow: /remboursement/',
     'Disallow: /mes-reservations',
     'Disallow: /profile',
     'Disallow: /captures/',
@@ -113,6 +117,10 @@ Route::middleware(['auth', 'code'])->group(function () {
     Route::get('/reservations/{reservation}', Suivi::class)->name('reservations.show');
     Route::post('/reservations/{reservation}/remboursement', [\App\Http\Controllers\RemboursementClientController::class, 'repondre'])->middleware('throttle:20,1')->name('remboursement.repondre');
     Route::post('/reservations/{reservation}/remboursement/vue', [\App\Http\Controllers\RemboursementClientController::class, 'vue'])->middleware('throttle:20,1')->name('remboursement.vue');
+    Route::post('/reservations/{reservation}/absence', [\App\Http\Controllers\RemboursementClientController::class, 'absence'])->middleware('throttle:20,1')->name('absence.repondre');
+    Route::post('/reservations/{reservation}/avis', [\App\Http\Controllers\RemboursementClientController::class, 'avis'])->middleware('throttle:20,1')->name('avis.fenetre');
+    Route::post('/reservations/{reservation}/avis/vue', [\App\Http\Controllers\RemboursementClientController::class, 'avisVue'])->middleware('throttle:20,1')->name('avis.fenetre.vue');
+    Route::post('/reservations/{reservation}/absence/vue', [\App\Http\Controllers\RemboursementClientController::class, 'absenceVue'])->middleware('throttle:20,1')->name('absence.vue');
     Route::get('/reservations/{reservation}/imprimer', ImpressionController::class)->name('reservations.imprimer');
     Route::get('/reservations/{reservation}/agenda.ics', CalendrierController::class)->name('reservations.agenda');
 
@@ -155,6 +163,7 @@ Route::middleware(['auth', 'code'])->group(function () {
     Route::get('/conducteur/departs/{depart}', \App\Livewire\Conducteur\Trajet::class)->name('conducteur.trajet');
 
     Route::get('/captures/{paiement}', [CaptureController::class, 'show'])->name('captures.show');
+    Route::get('/captures/remboursement/{reservation}', [CaptureController::class, 'preuve'])->name('captures.remboursement');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

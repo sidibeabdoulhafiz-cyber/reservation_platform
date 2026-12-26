@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Actions\Reservations\MarquerRembourse;
 use App\Models\Reservation;
+use App\Support\QuestionAbsence;
+use App\Support\QuestionAvis;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,7 +16,7 @@ class RemboursementClientController extends Controller
     public function vue(Request $request, Reservation $reservation): JsonResponse
     {
         $this->verifier($request, $reservation);
-        Reservation::whereKey($reservation->getKey())->whereNull('rembourse_question_at')->toBase()->update(['rembourse_question_at' => now()]);
+        Reservation::whereKey($reservation->getKey())->where(fn ($q) => $q->whereNull('rembourse_question_at')->orWhereColumn('rembourse_question_at', '<', 'rembourse_at'))->toBase()->update(['rembourse_question_at' => now()]);
 
         return response()->json(['ok' => true]);
     }
@@ -24,11 +26,55 @@ class RemboursementClientController extends Controller
         $this->verifier($request, $reservation);
         $reponse = $request->validate(['reponse' => ['required', 'in:oui,non']])['reponse'];
         $action->reponseClient($reservation, $request->user(), $reponse === 'oui');
-        $rembourse = (bool) $reservation->fresh()->rembourse_at;
+        $r = $reservation->fresh();
+        $rembourse = $r->rembourse_at && $r->rembourse_client !== 'non';
 
         return response()->json(['rembourse' => $rembourse, 'message' => $rembourse
             ? 'Merci, c’est noté : vous avez été remboursé.'
-            : 'Merci, c’est noté. Notre équipe voit que vous attendez votre remboursement.']);
+            : ($r->rembourse_at
+                ? 'C’est noté. Notre équipe vérifie le virement et vous contacte. Regardez aussi l’historique de votre compte mobile money.'
+                : 'Merci, c’est noté. Notre équipe voit que vous attendez votre remboursement.')]);
+    }
+
+    public function absenceVue(Request $request, Reservation $reservation): JsonResponse
+    {
+        $this->verifier($request, $reservation);
+        Reservation::whereKey($reservation->getKey())->whereNull('absence_question_at')->toBase()->update(['absence_question_at' => now()]);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Payé, QR code jamais scanné : a-t-il voyagé, a-t-il été remboursé ? */
+    public function absence(Request $request, Reservation $reservation): JsonResponse
+    {
+        $this->verifier($request, $reservation);
+        $reponse = $request->validate(['reponse' => ['required', 'in:voyage,oui,non']])['reponse'];
+        QuestionAbsence::repondre($reservation, $request->user(), $reponse);
+
+        return response()->json(['message' => match ($reservation->fresh()->absence_client) {
+            'voyage' => 'Merci, c’est noté. À bientôt sur un prochain trajet.',
+            'oui' => 'Merci, c’est noté : vous avez été remboursé.',
+            'non' => 'C’est noté. Notre équipe vérifie votre dossier et vous contacte.',
+            default => 'Cette question n’est plus d’actualité.',
+        }]);
+    }
+
+    public function avisVue(Request $request, Reservation $reservation): JsonResponse
+    {
+        $this->verifier($request, $reservation);
+        QuestionAvis::vue($reservation);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Note donnée dans la fenêtre : enregistrée dans « Avis des clients », comme les autres. */
+    public function avis(Request $request, Reservation $reservation): JsonResponse
+    {
+        $this->verifier($request, $reservation);
+        $data = $request->validate(['reponse' => ['required', 'integer', 'between:1,5'], 'texte' => ['nullable', 'string', 'max:500'], 'accord' => ['nullable', 'boolean']]);
+        QuestionAvis::repondre($reservation, $request->user(), (int) $data['reponse'], $data['texte'] ?? null, (bool) ($data['accord'] ?? false));
+
+        return response()->json(['message' => (int) $data['reponse'] <= 2 ? 'Merci de nous l’avoir dit. Notre équipe lit votre avis pour s’améliorer.' : 'Merci pour votre avis ! Il est bien enregistré.']);
     }
 
     private function verifier(Request $request, Reservation $r): void

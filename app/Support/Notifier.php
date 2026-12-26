@@ -154,6 +154,16 @@ final class Notifier
         Alertes::envoyer($r->user, 'Votre voyage est maintenu', 'L’annulation est levée. Rendez-vous '.$quand.'. Touchez pour confirmer et réactiver vos billets.', $r->lienReprise(), ['tag' => 'resa-'.$r->id]);
     }
 
+    /** Prévient l'équipe : un client qui devait payer à la montée ne vient plus. */
+    public static function annuleeParClient(Reservation $r): void
+    {
+        $places = $r->quantite.' place'.($r->quantite > 1 ? 's' : '');
+        $texte = $r->ref.', départ '.$r->depart?->nom.' du '.$r->depart?->depart_at->format('d/m à H\hi').'. '
+            .$places.($r->quantite > 1 ? ' de nouveau libres' : ' de nouveau libre').'. Il devait payer à la montée : rien à rembourser.';
+        \App\Models\User::where('role', 'admin')->where('actif', true)->get()
+            ->each(fn ($u) => Alertes::envoyer($u, ($r->user?->name ?? 'Un client').' a annulé son voyage', $texte, url('/admin/reservations'), ['tag' => 'annule-'.$r->id]));
+    }
+
     /** Prévient l'équipe : un client a confirmé son voyage, ou préfère être remboursé. */
     public static function repriseReponse(Reservation $r, bool $vient): void
     {

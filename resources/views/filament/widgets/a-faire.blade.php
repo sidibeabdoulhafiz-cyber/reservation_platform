@@ -1,4 +1,4 @@
-<x-filament-widgets::widget>
+<x-filament-widgets::widget wire:poll.20s.visible>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
         <h2 style="font-size:1.05rem;font-weight:700;margin:0">À faire maintenant</h2>
         @if ($toutBon)

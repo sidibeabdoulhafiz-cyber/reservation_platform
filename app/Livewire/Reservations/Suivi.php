@@ -193,8 +193,11 @@ class Suivi extends Component
     {
         $reservation = $this->reservation;
         $this->authorize('submitProof', $reservation);
-        $cancel->handle($reservation, auth()->user());
-        unset($this->reservation, $this->etape);
+        try {
+            $cancel->handle($reservation, auth()->user());
+        } finally {
+            unset($this->reservation, $this->etape);
+        }
     }
 
     public function render()

@@ -12,7 +12,7 @@
         <header class="chat-tete">
             <a href="{{ $retour }}" class="chat-ico" aria-label="Retour"><x-ico name="arrow-left" size="22" /></a>
             <span class="chat-rond" aria-hidden="true">{{ mb_strtoupper(mb_substr($nom, 0, 1)) }}</span>
-            <span class="chat-qui"><b>{{ $nom }}</b><small>{{ $qui }} · {{ $depart->depart_at->format('d/m à H\hi') }}</small><small class="chat-la" data-la role="status"></small></span>
+            <span class="chat-qui"><b>{{ $nom }}</b>@if ($tel !== '')<small class="chat-tel">{{ $tel }}</small>@endif<small>{{ $qui }} · {{ $depart->depart_at->format('d/m à H\hi') }}</small><small class="chat-la" data-la role="status"></small></span>
         </header>
         @if ($ramassages->isNotEmpty())<p class="chat-ou"><x-ico name="pin" size="16" /> <span>Monte à <b>{{ $ramassages->implode(' et ') }}</b></span></p>@endif
         <x-activer-push class="chat-push" titre="Soyez prévenu à chaque message" texte="Même quand CotaTrans est fermé." />
@@ -41,6 +41,7 @@
         .chat-ico { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: #fff; } .chat-ico:active { background: rgba(255,255,255,.18); }
         .chat-rond { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); font: 700 17px var(--body); }
         .chat-qui { flex: 1; min-width: 0; display: grid; line-height: 1.25; } .chat-qui b, .chat-qui small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chat-qui small { font-size: 13px; opacity: .85; }
+        .chat-qui .chat-tel { font-size: 14.5px; font-weight: 600; opacity: 1; -webkit-user-select: text; user-select: text; }
         .chat-ou { flex: none; display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 14px; background: #fff; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.35; } .chat-ou svg { flex: none; color: var(--accent-dark); }
         .chat-etat { flex: none; margin: 0; padding: 7px 14px; text-align: center; font-size: 13.5px; background: #fff3ea; color: #7a3300; } .chat-etat a { font-weight: 700; }
         .chat .chat-push { flex: none; margin: 0; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; } .chat-push .btn { min-height: 44px; }

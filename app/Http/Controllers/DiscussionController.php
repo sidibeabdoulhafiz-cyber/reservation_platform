@@ -45,6 +45,8 @@ class DiscussionController extends Controller
             // Pour l'agent : où ce client monte, sans quitter la discussion.
             'ramassages' => $role === 'agent' ? Reservation::where('depart_id', $depart->id)->where('user_id', $client->id)->attendues()->dansLeVehicule()->with('zone:id,nom')->get()
                 ->map(fn (Reservation $r) => $depart->ramassage((int) $r->zone_id, $r->zone?->nom))->filter()->unique()->values() : collect(),
+            // Pour reconnaître le client qui écrit aussi sur WhatsApp. Jamais montré à un autre client.
+            'tel' => $role === 'agent' ? trim((string) $client->tel) : '',
             'nom' => $role === 'client' ? ($depart->controleurs()->pluck('name')->implode(' et ') ?: 'Équipe CotaTrans') : $client->name,
             'donnees' => [
                 'url' => route('discussion.messages', [$depart, $client]),

@@ -32,7 +32,7 @@ class Discussions extends MesPassagers
         }
         $resas = Reservation::where('depart_id', $d->id)->attendues()->dansLeVehicule()->whereNotNull('user_id')
             ->with(['user:id,name,tel', 'zone:id,nom'])->orderBy('id')->get()->groupBy('user_id');
-        $derniers = MessageVoyage::with('client:id,name')->whereIn('id', MessageVoyage::where('depart_id', $d->id)->groupBy('client_id')->selectRaw('max(id)'))->get()->keyBy('client_id');
+        $derniers = MessageVoyage::with('client:id,name,tel')->whereIn('id', MessageVoyage::where('depart_id', $d->id)->groupBy('client_id')->selectRaw('max(id)'))->get()->keyBy('client_id');
         $nonLus = MessageVoyage::where('depart_id', $d->id)->where('de_client', true)->whereNull('lu_at')->groupBy('client_id')->selectRaw('client_id, count(*) as n')->pluck('n', 'client_id');
 
         $ids = $resas->keys()->merge($derniers->keys())->unique();
@@ -45,6 +45,7 @@ class Discussions extends MesPassagers
             return [
                 'id' => (int) $id,
                 'nom' => $r?->first()->user?->name ?? $m?->client?->name ?? 'Client',
+                'tel' => trim((string) ($r?->first()->user?->tel ?? $m?->client?->tel)),
                 'detail' => $r ? 'Monte à '.$r->unique('zone_id')->map(fn ($x) => $d->ramassage((int) $x->zone_id, $x->zone?->nom))->implode(' et ').' · '.$r->sum('quantite').' place'.($r->sum('quantite') > 1 ? 's' : '') : 'N’est plus sur ce départ',
                 'apercu' => $m ? ($m->de_client ? '' : 'Vous : ').\Illuminate\Support\Str::limit((string) preg_replace('/\s+/u', ' ', $m->texte), 70) : null,
                 'quand' => $m ? ($m->created_at->isToday() ? $m->created_at->format('H:i') : $m->created_at->format('d/m')) : null,

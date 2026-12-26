@@ -56,7 +56,7 @@ class LeverAnnulation
             });
             foreach ($resas as $r) {
                 $this->garderPlaces($r);
-                $r->update(['reprise_proposee_at' => now(), 'reprise_reponse' => null, 'reprise_reponse_at' => null]);
+                $r->update(['reprise_proposee_at' => now(), 'reprise_reponse' => null, 'reprise_reponse_at' => null, 'reprise_classee_at' => null]);
             }
             Audit::noter('reservation.annulation_levee', $resas->count().' client(s) invités à confirmer leur voyage : '.$resas->pluck('ref')->implode(', '), null,
                 ['reservations' => $resas->pluck('id')->all(), 'departs' => $resas->pluck('depart_id')->unique()->values()->all()], null, $admin);
@@ -85,7 +85,7 @@ class LeverAnnulation
                 return 'rembourse';
             }
             if (! $r->depart || $r->depart->parti_at || $r->depart->depart_at->isPast()) {
-                return 'passe';
+                return $admin && $this->maintenirApresDepart($r, $admin) ? 'ok' : 'passe';
             }
             // Sans administrateur, il faut une proposition en cours (le client peut encore changer un « non » en « oui »).
             if (! self::possibles()->whereKey($r->id)->exists() || (! $admin && (! ($r->enReprise() || $r->reprise_reponse === 'non') || $r->depart->statut === 'annule'))) {
@@ -104,7 +104,8 @@ class LeverAnnulation
             // siegesLibres vient de vider les sièges des billets annulés : relire, sinon un siège identique ne serait pas réécrit.
             $billets->each(fn ($b, $i) => $b->refresh()->update(['statut' => BilletStatus::Valide, 'depart_id' => $r->depart_id, 'siege' => $sieges[$i]]));
             $r->update(['statut' => ReservationStatus::Payee, 'remboursement_a_faire' => false, 'expire_at' => null,
-                'reprise_proposee_at' => $r->reprise_proposee_at ?? now(), 'reprise_reponse' => $admin ? 'admin' : 'oui', 'reprise_reponse_at' => now()]);
+                'reprise_proposee_at' => $r->reprise_proposee_at ?? now(), 'reprise_reponse' => $admin ? 'admin' : 'oui', 'reprise_reponse_at' => now(),
+                'reprise_classee_at' => $admin ? now() : null]);
             Audit::noter('reservation.reactivee', 'Billets réactivés : '.$r->ref.($admin ? ' (par un administrateur)' : ' (confirmé par le client)'), $r, ['places' => $r->quantite], null, $admin);
             DB::afterCommit(function () use ($r, $admin) {
                 rescue(fn () => Notifier::billetsConfirmes($r->fresh(['user', 'billets'])));
@@ -113,6 +114,43 @@ class LeverAnnulation
 
             return 'ok';
         }, 3);
+    }
+
+    /** Annulation levée, départ passé et pas annulé : le client a voyagé. L'administrateur le sort de « À rembourser », sans message au client. */
+    public static function voyageFait(Reservation $r): bool
+    {
+        $d = $r->depart;
+
+        return $r->type === ReservationType::Transport && $r->statut === ReservationStatus::Annulee && $r->remboursement_a_faire && ! $r->rembourse_at && ! $r->renfort_at
+            && $d && $d->statut !== 'annule' && ($d->parti_at || $d->depart_at->isPast());
+    }
+
+    private function maintenirApresDepart(Reservation $r, User $admin): bool
+    {
+        $billets = $r->billets()->orderByDesc('id')->limit($r->quantite)->get();
+        if (! self::voyageFait($r) || $billets->count() < $r->quantite) {
+            return false;
+        }
+        if (! $r->enReprise()) {
+            // Car déjà plein sur le papier : le voyage est fait, on ne bloque pas pour autant.
+            rescue(fn () => DB::transaction(fn () => $this->places->bloquer($r)), report: false);
+        }
+        // Valables pour le retour.
+        $billets->each(fn ($b) => $b->update(['statut' => BilletStatus::Valide, 'depart_id' => $r->depart_id]));
+        $r->update(['statut' => ReservationStatus::Payee, 'remboursement_a_faire' => false, 'expire_at' => null, 'reprise_proposee_at' => $r->reprise_proposee_at ?? now(),
+            'reprise_reponse' => 'admin', 'reprise_reponse_at' => now(), 'reprise_classee_at' => now()]);
+        Audit::noter('reservation.reactivee', 'Voyage maintenu, rien à rembourser : '.$r->ref, $r, ['places' => $r->quantite, 'montant' => (int) $r->montant], null, $admin);
+
+        return true;
+    }
+
+    /** « Voyage maintenu » : les clients qui ont confirmé sortent de la page Remboursements. Leur réservation ne change pas. */
+    public function classer(User $admin, ?int $id = null): int
+    {
+        abort_unless($admin->estAdmin(), 403);
+
+        return Reservation::where('statut', ReservationStatus::Payee->value)->whereIn('reprise_reponse', ['oui', 'admin'])->whereNull('reprise_classee_at')
+            ->when($id !== null, fn ($q) => $q->whereKey($id))->toBase()->update(['reprise_classee_at' => now()]);
     }
 
     /** Le client préfère être remboursé : ses places sont libérées, il reste dans « À rembourser ». */

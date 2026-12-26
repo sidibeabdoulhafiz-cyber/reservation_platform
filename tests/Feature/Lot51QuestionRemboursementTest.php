@@ -83,7 +83,7 @@ class Lot51QuestionRemboursementTest extends TestCase
         $this->assertSame('oui', $r->rembourse_client);
         $this->get(route('reservations.show', $r))->assertOk()->assertSee('noté le 01/10/2027')->assertDontSee('question-remb', false);
 
-        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee('Remboursements confirmés par les clients (1)')->assertSee('Awa Koné')
+        Livewire::actingAs($this->admin)->test(Remboursements::class, ['surPage' => true])->assertSee('Remboursements confirmés par les clients (1)')->assertSee('Awa Koné')
             ->assertSee('Aucun remboursement en attente')->callAction('remettre', arguments: ['r' => $r->id])->assertSee('À rembourser maintenant (2 personnes)');
         $r->refresh();
         $this->assertTrue($r->remboursement_a_faire);
@@ -101,11 +101,79 @@ class Lot51QuestionRemboursementTest extends TestCase
         $this->page()->assertDontSee('question-remb', false);
     }
 
-    public function test_rien_si_l_equipe_a_deja_coche_rembourse(): void
+    public function test_rembourse_coche_par_l_equipe_le_client_confirme_une_fois(): void
+    {
+        // Il avait déjà vu la première question : on lui redemande une fois après le virement.
+        $this->actingAs($this->client)->postJson(route('remboursement.vue', $this->r))->assertOk();
+        $this->travel(1)->hours();
+        app(MarquerRembourse::class)->handle($this->r, $this->admin);
+        $this->page()->assertSee('Avez-vous bien reçu votre remboursement ?')->assertSee('data-auto="1"', false);
+        $this->travel(1)->minutes();
+        $this->postJson(route('remboursement.vue', $this->r))->assertOk();
+        $this->page()->assertDontSee('question-remb', false);
+        $this->get(route('reservations.show', $this->r))->assertSee('data-q-ouvrir', false);
+        $this->postJson(route('remboursement.repondre', $this->r), ['reponse' => 'oui'])->assertJson(['rembourse' => true]);
+        $this->assertSame('oui', $this->r->fresh()->rembourse_client);
+        $this->get(route('reservations.show', $this->r))->assertDontSee('data-q-ouvrir>', false);
+        // L'équipe l'avait déjà noté : rien à vérifier, rien de plus sur le tableau de bord.
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertDontSee('Awa Koné');
+        $this->assertSame(0, Reservation::query()->reclamees()->count());
+    }
+
+    public function test_les_anciens_remboursements_sont_aussi_demandes(): void
+    {
+        Reservation::whereKey($this->r->id)->toBase()->update(['remboursement_a_faire' => false, 'rembourse_at' => now()->subMonth(), 'rembourse_client' => 'non', 'rembourse_client_at' => now()->subMonths(2), 'rembourse_question_at' => now()->subMonths(2)]);
+        $this->assertSame(0, Reservation::query()->reclamees()->count(), 'Un « non » d’avant le virement n’est pas une réclamation.');
+        $this->page()->assertSee('Avez-vous bien reçu votre remboursement ?');
+    }
+
+    public function test_le_client_n_a_rien_recu_section_a_part_jamais_sur_le_tableau_de_bord(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        app(MarquerRembourse::class)->handle($this->r, $this->admin);
+        $this->travel(1)->hours();
+        $this->actingAs($this->client)->postJson(route('remboursement.repondre', $this->r), ['reponse' => 'non'])->assertJsonPath('message', fn (string $m) => str_contains($m, 'vérifie le virement'));
+        $this->get(route('reservations.show', $this->r))->assertSee('Vous dites ne pas avoir reçu')->assertSee('data-q-ouvrir', false);
+        $r = $this->r->fresh();
+        $this->assertTrue($r->reclame());
+        $this->assertFalse($r->remboursement_a_faire, 'Il ne revient pas dans « À rembourser ».');
+
+        $this->actingAs($this->admin);
+        Livewire::test(Remboursements::class)->assertDontSee('Awa Koné');
+        $this->get('/admin')->assertOk()->assertDontSee('Awa Koné');
+        $this->get('/admin/remboursements-reclames')->assertOk()->assertSee(['Awa Koné', 'Aucune', 'disent ne pas avoir reçu']);
+
+        $page = Livewire::test(\App\Filament\Resources\Reclamations\Pages\ManageReclamations::class);
+        $this->travelBack();   // à la date simulée, Livewire croit l'image vieille de plus d'un jour et l'efface
+        $page->mountTableAction('preuve', $r)->setTableActionData(['reference' => 'WAVE-1'])->set('mountedActions.0.data.capture', [\Illuminate\Http\UploadedFile::fake()->image('recu.png', 300, 600)])->callMountedTableAction()->assertHasNoTableActionErrors();
+        $this->travelTo('2027-10-01 12:00');
+        $r->refresh();
+        $this->assertSame('WAVE-1', $r->rembourse_reference);
+        \Illuminate\Support\Facades\Storage::disk('local')->assertExists($r->rembourse_preuve);
+        $this->get(route('captures.remboursement', $r))->assertOk();
+        $page->callTableAction('regler', $r, ['issue' => 'recu']);
+        $this->assertNotNull($r->fresh()->reclamation_close_at);
+        $page->assertCanNotSeeTableRecords([$r])->filterTable('reglees', null)->assertCanSeeTableRecords([$r]);
+
+        $this->actingAs($this->client)->get(route('captures.remboursement', $r))->assertForbidden();
+        $this->postJson(route('remboursement.repondre', $r), ['reponse' => 'non']);
+        $this->assertFalse($r->fresh()->reclame(), 'Un dossier réglé ne se rouvre pas tout seul.');
+        $this->assertNull(QuestionRemboursement::pour($this->client));
+        $this->actingAs(User::factory()->create(['role' => 'controleur', 'actif' => true]))->get('/admin/remboursements-reclames')->assertForbidden();
+    }
+
+    public function test_virement_pas_passe_retour_dans_a_rembourser(): void
     {
         app(MarquerRembourse::class)->handle($this->r, $this->admin);
-        $this->travel(30)->days();
-        $this->page()->assertDontSee('question-remb', false);
+        $this->travel(1)->hours();
+        app(MarquerRembourse::class)->reponseClient($this->r, $this->client, false);
+        $this->assertTrue(app(MarquerRembourse::class)->reglerReclamation($this->r, $this->admin, 'refaire'));
+        $this->assertSame(0, Reservation::query()->reclamees()->count());
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee('À rembourser maintenant (2 personnes)');
+        $this->travel(1)->hours();
+        app(MarquerRembourse::class)->handle($this->r->fresh(), $this->admin);
+        $this->assertTrue(QuestionRemboursement::pour($this->client)->is($this->r));
+        $this->assertSame(0, Reservation::query()->reclamees()->count());
     }
 
     public function test_un_autre_client_ne_peut_pas_repondre_et_une_reponse_fausse_est_refusee(): void

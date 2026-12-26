@@ -44,16 +44,27 @@ class Remboursements extends Widget implements HasActions, HasSchemas
     /** Au-delà, un départ peu rempli est normal : les ventes viennent de commencer. */
     private const JOURS = 7;
 
+    /** Vrai sur la page « Remboursements » : le détail reste hors du tableau de bord. */
+    public bool $surPage = false;
+
     #[On('remboursements-changes')]
     public function actualiser(): void {}
+
+    /** Compteurs du tableau de bord et du menu : à jour tout de suite. */
+    private function rafraichir(): void
+    {
+        $this->dispatch('remboursements-changes');
+        $this->dispatch('refresh-sidebar');
+    }
 
     public function rembourseAction(): Action
     {
         return Action::make('rembourse')->label('Remboursé')->icon('heroicon-o-check')->color('success')->size('sm')
             ->requiresConfirmation()->modalHeading(fn (array $arguments) => 'Client remboursé ? '.Reservation::with('user')->find($arguments['r'] ?? 0)?->user?->name)
-            ->modalDescription('À confirmer seulement après avoir réellement envoyé l’argent. Le client sort alors de la liste.')
+            ->modalDescription(fn (array $arguments) => (Reservation::with('paiements')->find($arguments['r'] ?? 0)?->consigneRemboursement() ?? '').'. À confirmer seulement après avoir réellement envoyé l’argent. Le client sort de la liste, puis le site lui demande de confirmer qu’il l’a reçu.')
             ->action(function (array $arguments) {
                 $fait = app(MarquerRembourse::class)->handle(Reservation::findOrFail($arguments['r'] ?? 0), auth()->user());
+                $this->rafraichir();
                 Notification::make()->title($fait ? 'Remboursement noté' : 'Déjà noté comme remboursé')->color($fait ? 'success' : 'warning')->send();
             });
     }
@@ -65,6 +76,7 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             ->modalDescription('Si le client a répondu « Oui » par erreur. Il revient dans la liste « À rembourser maintenant ».')
             ->action(function (array $arguments) {
                 $fait = app(MarquerRembourse::class)->remettre(Reservation::findOrFail($arguments['r'] ?? 0), auth()->user());
+                $this->rafraichir();
                 Notification::make()->title($fait ? 'Client remis dans la liste' : 'Déjà changé')->color($fait ? 'success' : 'warning')->send();
             });
     }
@@ -135,16 +147,43 @@ class Remboursements extends Widget implements HasActions, HasSchemas
 
     public function reactiverAction(): Action
     {
-        return Action::make('reactiver')->label('Réactiver sans attendre')->icon('heroicon-o-qr-code')->color('info')->size('sm')
-            ->requiresConfirmation()->modalHeading(fn (array $arguments) => 'Réactiver les billets de '.Reservation::with('user')->find($arguments['r'] ?? 0)?->user?->name.' ?')
-            ->modalDescription('Si le client vous a confirmé au téléphone qu’il vient. Ses QR codes sont valables tout de suite et il les reçoit par e-mail. Il ne sera plus à rembourser.')
+        return Action::make('reactiver')->label('Voyage maintenu, rien à rembourser')->icon('heroicon-o-check-badge')->color('info')->size('sm')
+            ->requiresConfirmation()->modalHeading(fn (array $arguments) => 'Voyage maintenu pour '.Reservation::with('user')->find($arguments['r'] ?? 0)?->user?->name.' ?')
+            ->modalDescription(fn (array $arguments) => ($r = Reservation::with('depart')->find($arguments['r'] ?? 0)) && LeverAnnulation::voyageFait($r)
+                ? 'Son départ est passé. À confirmer seulement si ce client a bien voyagé avec CotaTrans. Il sort des remboursements et ne reçoit aucun message.'
+                : 'À confirmer seulement si ce client vous a dit qu’il vient. Ses QR codes sont valables tout de suite, il les reçoit par e-mail, et il sort des remboursements.')
+            ->modalSubmitActionLabel('Oui, rien à rembourser')->modalCancelActionLabel('Fermer')
             ->action(function (array $arguments) {
                 $etat = app(LeverAnnulation::class)->confirmer(Reservation::findOrFail($arguments['r'] ?? 0), auth()->user());
+                $this->rafraichir();
                 Notification::make()->title(match ($etat) {
-                    'ok' => 'Billets réactivés', 'deja' => 'Déjà réactivés', 'rembourse' => 'Ce client a déjà été remboursé',
+                    'ok' => 'Voyage maintenu, rien à rembourser', 'deja' => 'Déjà fait', 'rembourse' => 'Ce client a déjà été remboursé',
                     'passe' => 'Ce départ est passé', default => 'Impossible : plus assez de places ou billets incomplets',
                 })->color(in_array($etat, ['ok', 'deja'], true) ? 'success' : 'danger')->send();
             });
+    }
+
+    /** Le client a confirmé son voyage : sa ligne quitte la page. */
+    public function classerAction(): Action
+    {
+        return Action::make('classer')->label('Voyage maintenu, rien à rembourser')->icon('heroicon-o-check-badge')->color('success')->size('sm')
+            ->action(fn (array $arguments) => $this->classer((int) ($arguments['r'] ?? 0)));
+    }
+
+    public function classerTousAction(): Action
+    {
+        return Action::make('classerTous')->label('Tous les confirmés : voyage maintenu')->icon('heroicon-o-check-badge')->color('success')->size('sm')
+            ->requiresConfirmation()->modalHeading('Retirer tous les clients confirmés de cette page ?')
+            ->modalDescription('Leur voyage a lieu et il n’y a rien à leur rembourser. Leurs réservations et leurs QR codes restent valables.')
+            ->modalSubmitActionLabel('Oui, voyage maintenu')->modalCancelActionLabel('Fermer')
+            ->action(fn () => $this->classer(null));
+    }
+
+    private function classer(?int $id): void
+    {
+        $n = app(LeverAnnulation::class)->classer(auth()->user(), $id);
+        $this->rafraichir();
+        Notification::make()->title($n ? 'Voyage maintenu, rien à rembourser' : 'Déjà fait')->color($n ? 'success' : 'warning')->send();
     }
 
     private function reprenables(): Collection
@@ -170,7 +209,7 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             'reprises' => ['places' => (int) $reprenables->where('reprise_reponse', null)->sum('quantite'), 'attente' => (int) $reprenables->filter->enReprise()->sum('quantite')],
             'personnes' => (int) $aFaire->sum('places'),
             'montant' => (int) $aFaire->sum('montant'),
-            'confirmesClient' => QuestionRemboursement::confirmes(),
+            'confirmesClient' => $this->surPage ? QuestionRemboursement::confirmes() : collect(),
             'groupes' => $aFaire->groupBy('groupe'),
             'lien' => ReservationResource::getUrl('index', ['filters' => ['remboursement_a_faire' => ['value' => '1']]]),
         ];

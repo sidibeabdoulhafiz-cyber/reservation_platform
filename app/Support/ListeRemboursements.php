@@ -2,7 +2,6 @@
 
 namespace App\Support;
 
-use App\Enums\PaiementStatus;
 use App\Enums\ReservationStatus;
 use App\Models\Reservation;
 use Illuminate\Support\Collection;
@@ -26,16 +25,16 @@ final class ListeRemboursements
             ->orderBy('id')->get()->map(fn (Reservation $r) => self::ligne($r));
     }
 
-    /** @return array{id: int, ref: string, nom: string, tel: string, telLien: string, email: ?string, places: int, montant: int, groupe: string, paiement: string} */
+    /** @return array{id: int, ref: string, nom: string, tel: string, telLien: string, email: ?string, places: int, montant: int, groupe: string, paiement: string, consigne: string} */
     private static function ligne(Reservation $r): array
     {
         $dossier = $r->reservationVip ?? $r->voyageGroupe;
         $tel = trim((string) ($r->user?->tel ?: $dossier?->contact_tel));
-        $p = $r->paiements->firstWhere('statut', PaiementStatus::Valide) ?? $r->paiements->sortByDesc('id')->first();
+        $p = $r->paiementPrincipal();
         $moyen = match (true) {
             ! $p => 'Paiement non trouvé : à vérifier',
             str_starts_with((string) $p->fournisseur, 'jour_j_') => 'Payé à la montée ('.mb_strtolower(\App\Actions\Reservations\EncaisserJourJ::MOYENS[substr($p->fournisseur, 7)] ?? '').')',
-            $p->fournisseur === 'saspay' => 'SasPay · '.$p->transaction_id,
+            $p->fournisseur === 'saspay' => ($p->moyen() ? $p->moyen().' par ' : '').'SasPay · '.$p->transaction_id,
             default => 'Wave · '.$p->transaction_id,
         };
 
@@ -51,12 +50,14 @@ final class ListeRemboursements
             'groupe' => $r->depart ? $r->depart->nom.' · '.$r->depart->evenement?->titre.' · '.$r->depart->depart_at->format('d/m/Y')
                 : ($r->estPaiementDeDossier() ? $r->libelleOffre() : ($r->titreAvecDate() ?: 'Autre')),
             'paiement' => $moyen,
+            'consigne' => $r->consigneRemboursement(),
             'clientNon' => $r->remboursement_a_faire && $r->rembourse_client === 'non' ? $r->rembourse_client_at?->format('d/m à H\hi') : null,
             'reprise' => match (true) {
                 $r->enReprise() => 'attente',
                 $r->reprise_reponse === 'non' && ! $r->rembourse_at => 'non',
                 default => null,
             },
+            'voyageFait' => \App\Actions\Reservations\LeverAnnulation::voyageFait($r),
             'whatsapp' => $r->enReprise() && $tel !== '' ? 'https://wa.me/'.\App\Models\Billet::numeroWhatsapp($tel).'?text='.rawurlencode('Bonjour, ici CotaTrans. L’annulation de votre voyage ('.$r->ref.') est levée : le voyage a bien lieu. Confirmez ici pour réactiver vos QR codes : '.$r->lienReprise()) : null,
         ];
     }

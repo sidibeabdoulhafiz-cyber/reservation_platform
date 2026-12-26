@@ -14,7 +14,10 @@ class Reservation extends Model
         'ref', 'user_id', 'type', 'depart_id', 'zone_id', 'type_billet_id',
         'quantite', 'passagers', 'prix_unitaire', 'prix_initial', 'promotion_id', 'montant', 'statut', 'expire_at',
         'remboursement_a_faire', 'rembourse_at', 'saspay_session_id', 'checkout_url', 'reservation_vip_id', 'nature_paiement', 'voyage_groupe_id', 'jour_j_at', 'renfort_at',
-        'pour_tiers', 'passagers_tel', 'proches_masques_at', 'reprise_proposee_at', 'reprise_reponse', 'reprise_reponse_at',
+        'pour_tiers', 'passagers_tel', 'proches_masques_at', 'reprise_proposee_at', 'reprise_reponse', 'reprise_reponse_at', 'reprise_classee_at', 'annulee_client_at',
+        'rembourse_reference', 'rembourse_preuve', 'reclamation_close_at',
+        'preuve_envoi_at', 'preuve_envoyee_at', 'rembourse_mail_demande_at', 'rembourse_mail_at',
+        'absence_question_at', 'absence_client', 'absence_client_at', 'absence_reglee_at',
         'a_rembourser_at', 'rembourse_question_at', 'rembourse_client', 'rembourse_client_at',
     ];
 
@@ -56,6 +59,16 @@ class Reservation extends Model
             'renfort_at' => 'datetime',
             'reprise_proposee_at' => 'datetime',
             'reprise_reponse_at' => 'datetime',
+            'reprise_classee_at' => 'datetime',
+            'annulee_client_at' => 'datetime',
+            'reclamation_close_at' => 'datetime',
+            'preuve_envoi_at' => 'datetime',
+            'preuve_envoyee_at' => 'datetime',
+            'rembourse_mail_demande_at' => 'datetime',
+            'rembourse_mail_at' => 'datetime',
+            'absence_question_at' => 'datetime',
+            'absence_client_at' => 'datetime',
+            'absence_reglee_at' => 'datetime',
             'pour_tiers' => 'boolean',
             'passagers_tel' => 'array',
             'proches_masques_at' => 'datetime',
@@ -105,6 +118,49 @@ class Reservation extends Model
         return $this->jour_j_at !== null && $this->statut === ReservationStatus::APayer;
     }
 
+    /** Numéro du client, ou du contact d'un groupe ou d'un transport privé. */
+    public function telContact(): string
+    {
+        return trim((string) ($this->user?->tel ?: ($this->reservationVip ?? $this->voyageGroupe)?->contact_tel));
+    }
+
+    /** Le paiement qui a compté : validé, sinon le dernier envoyé. */
+    public function paiementPrincipal(): ?Paiement
+    {
+        return $this->paiements->firstWhere('statut', \App\Enums\PaiementStatus::Valide) ?? $this->paiements->sortByDesc('id')->first();
+    }
+
+    /** « Rembourser par Wave au 07… » : le même moyen que celui du paiement. */
+    public function consigneRemboursement(): string
+    {
+        return $this->paiementPrincipal()?->consigneRemboursement() ?? 'Moyen de paiement inconnu : demandez au client';
+    }
+
+    /** Remboursé selon l'équipe, mais le client a répondu ensuite « Non, je n'ai rien reçu ». */
+    public function scopeReclamees(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->whereNotNull($query->qualifyColumn('rembourse_at'))->where($query->qualifyColumn('rembourse_client'), 'non')
+            ->whereColumn($query->qualifyColumn('rembourse_client_at'), '>=', $query->qualifyColumn('rembourse_at'));
+    }
+
+    public function reclame(): bool
+    {
+        return $this->rembourse_at && $this->rembourse_client === 'non' && $this->rembourse_client_at?->gte($this->rembourse_at) && ! $this->reclamation_close_at;
+    }
+
+    /** Le client peut dire s'il a reçu l'argent : remboursement attendu, ou noté par l'équipe et pas encore confirmé. */
+    public function remboursementAConfirmer(): bool
+    {
+        return $this->rembourse_at ? $this->rembourse_client !== 'oui' && ! $this->reclamation_close_at : (bool) $this->remboursement_a_faire;
+    }
+
+    /** Le client qui paie à la montée peut annuler lui-même, tant que son car n'est pas parti et qu'il n'est pas monté. */
+    public function annulableParClient(): bool
+    {
+        return $this->aEncaisser() && (! $this->depart || (! $this->depart->parti_at && $this->depart->depart_at->isFuture()))
+            && ! $this->billets->contains(fn ($b) => $b->aller_scanne_at !== null);
+    }
+
     /** Billets utilisables : réservation payée, ou à payer le jour J. */
     public function billetsDisponibles(): bool
     {
@@ -135,6 +191,12 @@ class Reservation extends Model
     public function lienReprise(): string
     {
         return url(\Illuminate\Support\Facades\URL::signedRoute('reprise', ['reservation' => $this->id], absolute: false));
+    }
+
+    /** Page « Avez-vous été remboursé ? », sans connexion. Lien signé, propre à cette réservation, valable 60 jours. */
+    public function lienRemboursement(): string
+    {
+        return url(\Illuminate\Support\Facades\URL::temporarySignedRoute('remboursement.reponse', now()->addDays(60), ['reservation' => $this->id], absolute: false));
     }
 
     /** Passagers qui ont leur place dans le véhicule du départ (sans les groupes qui attendent un véhicule supplémentaire). */

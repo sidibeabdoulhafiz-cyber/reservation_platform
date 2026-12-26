@@ -32,7 +32,20 @@
             <button type="button" class="btn" data-q-ouvrir>J’ai été remboursé</button>
         </section>
     @elseif ($r->rembourse_at)
-        <div class="alert" role="status" style="margin:8px 0 20px"><span>Remboursement de <b>{{ $montantTxt }}</b> noté le {{ $r->rembourse_at->format('d/m/Y') }}.</span></div>
+        <div class="alert" role="status" style="margin:8px 0 20px"><span>Remboursement de <b>{{ $montantTxt }}</b> noté le {{ $r->rembourse_at->format('d/m/Y') }}.{{ $r->rembourse_reference ? ' Référence : '.$r->rembourse_reference.'.' : '' }}</span></div>
+        @if ($r->remboursementAConfirmer() && (int) $r->user_id === (int) auth()->id())
+            <section class="panel noprint" style="margin-bottom:20px">
+                <h2 style="font-size:1.15rem;margin:0 0 6px">{{ $r->reclame() ? 'Vous dites ne pas avoir reçu l’argent' : 'Avez-vous bien reçu l’argent ?' }}</h2>
+                <p style="margin:0 0 12px">{{ $r->reclame() ? 'Notre équipe vérifie le virement et vous contacte. Si l’argent est arrivé entre-temps, dites-le-nous ici.' : 'Regardez l’historique de votre compte mobile money, puis répondez-nous.' }}</p>
+                <button type="button" class="btn" data-q-ouvrir>{{ $r->reclame() ? 'J’ai reçu l’argent' : 'Répondre' }}</button>
+            </section>
+        @endif
+    @elseif ((int) $r->user_id === (int) auth()->id() && \App\Support\QuestionAbsence::concerne($r))
+        <section class="panel noprint" style="margin-bottom:20px">
+            <h2 style="font-size:1.15rem;margin:0 0 6px">Avez-vous voyagé avec nous ?</h2>
+            <p style="margin:0 0 12px">Votre QR code n’a pas été scanné. Dites-nous ce qui s’est passé.</p>
+            <button type="button" class="btn" data-q-ouvrir>Répondre</button>
+        </section>
     @endif
 
     @if ($etape !== 'close')
@@ -275,8 +288,8 @@
         </div>
 
         <p class="hint noprint" style="text-align:center">
-            Vous avez changé d’avis ?
-            <button type="button" class="linklike" wire:click="annuler" wire:confirm="{{ $estVip ? 'Annuler ce paiement ? Votre demande de '.$nomDossier.' reste active.' : 'Annuler cette réservation et libérer les places ?' }}">{{ $estVip ? 'Annuler ce paiement' : 'Annuler la réservation' }}</button>
+            {{ $estVip ? 'Vous avez changé d’avis ?' : 'Vous avez changé d’avis ? Vous n’avez rien payé, vous pouvez annuler sans frais.' }}<br>
+            <button type="button" class="btn btn-ghost" style="min-height:44px;margin-top:10px" wire:click="annuler" wire:confirm="{{ $estVip ? 'Annuler ce paiement ? Votre demande de '.$nomDossier.' reste active.' : 'Annuler cette réservation et libérer les places ?' }}">{{ $estVip ? 'Annuler ce paiement' : 'Annuler la réservation' }}</button>
         </p>
     @elseif ($etape === 'attendre')
         <section class="panel wait" wire:poll.8s.visible>
@@ -346,11 +359,13 @@
             @include('livewire.reservations.billets-proches')
         @endif
 
-        @if ($etape === 'jourj')
-            <p class="hint noprint" style="text-align:center">
-                Vous ne venez plus ?
-                <button type="button" class="linklike" wire:click="annuler" wire:confirm="Annuler cette réservation et libérer les places ?">Annuler la réservation</button>
-            </p>
+        @error('annulation') <p class="err noprint" role="alert">{{ $message }}</p> @enderror
+        @if ($etape === 'jourj' && $r->annulableParClient())
+            <section class="panel noprint" id="annuler" style="text-align:center;scroll-margin-top:90px">
+                <h3 style="margin:0 0 4px">Vous ne venez plus ?</h3>
+                <p class="hint" style="margin:0 0 12px">Vous n’avez rien payé : annulez sans frais, {{ $r->quantite > 1 ? 'vos '.$r->quantite.' places seront proposées' : 'votre place sera proposée' }} à d’autres clients.</p>
+                <button type="button" class="btn btn-ghost" style="min-height:44px" wire:click="annuler" wire:loading.attr="disabled" wire:target="annuler" wire:confirm="Annuler votre voyage ? {{ $r->quantite > 1 ? 'Vos '.$r->quantite.' places seront libérées' : 'Votre place sera libérée' }} et {{ $r->quantite > 1 ? 'vos QR codes ne marcheront plus' : 'votre QR code ne marchera plus' }}. Vous n’avez rien payé, il n’y a donc rien à rembourser.">Annuler ma réservation</button>
+            </section>
         @endif
 
         @if ($evt)
@@ -366,7 +381,7 @@
         @endif
     @else
         <div class="panel" style="text-align:center">
-            <p>{{ $estVip ? 'Ce paiement n’est plus actif.' : 'Les places ont été libérées.' }}</p>
+            <p>{{ $estVip ? 'Ce paiement n’est plus actif.' : ($r->annulee_client_at ? 'Votre annulation est enregistrée et les places sont libérées. Vous n’avez rien à payer.' : 'Les places ont été libérées.') }}</p>
             @if ($estVip && $lienDossier)
                 <a class="btn" href="{{ $lienDossier }}">Voir mon {{ $nomDossier }}</a>
             @endif

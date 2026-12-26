@@ -10,11 +10,12 @@ use Illuminate\Support\Collection;
 final class SuiviReprises
 {
     /** @return Collection<int, array{id: int, etat: 'attente'|'non'|'oui', nom: string, ref: string, places: int, depart: string, tel: string, telLien: string, quand: string}> */
-    public static function lignes(): Collection
+    public static function lignes(bool $toutes = false): Collection
     {
         $ordre = ['attente' => 0, 'non' => 1, 'oui' => 2];
 
         return Reservation::with(['user', 'depart'])->whereNotNull('reprise_proposee_at')
+            ->unless($toutes, fn ($q) => $q->whereNull('reprise_classee_at'))   // « Voyage maintenu » : sorties de la page
             ->whereHas('depart', fn ($q) => $q->where('depart_at', '>=', now()->subDay()))->orderBy('id')->get()
             ->map(function (Reservation $r) {
                 $etat = match (true) {
@@ -43,7 +44,7 @@ final class SuiviReprises
     /** @return array{oui: int, attente: int, non: int} nombre de personnes */
     public static function bilan(?Collection $lignes = null): array
     {
-        $lignes ??= self::lignes();
+        $lignes ??= self::lignes(true);
 
         return ['oui' => (int) $lignes->where('etat', 'oui')->sum('places'), 'attente' => (int) $lignes->where('etat', 'attente')->sum('places'), 'non' => (int) $lignes->where('etat', 'non')->sum('places')];
     }

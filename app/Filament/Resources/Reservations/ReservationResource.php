@@ -77,6 +77,9 @@ class ReservationResource extends Resource
                         if ($record->renfort_at) {
                             return 'Véhicule supplémentaire à prévoir';
                         }
+                        if ($record->annulee_client_at && $record->statut === ReservationStatus::Annulee) {
+                            return 'Par le client le '.$record->annulee_client_at->format('d/m à H\hi').($record->remboursement_a_faire || $record->rembourse_at ? '' : ' · rien à rembourser');
+                        }
                         if (! $record->jour_j_at) {
                             return null;
                         }
@@ -111,6 +114,10 @@ class ReservationResource extends Resource
                     ->options(fn () => \App\Models\VoyageGroupe::query()->latest('id')->limit(200)->pluck('ref', 'id')->all())
                     ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn (Builder $q, $id) => $q->where('voyage_groupe_id', $id))),
                 \Filament\Tables\Filters\TernaryFilter::make('jour_j_at')->label('Paiement le jour J')->nullable(),
+                // Annulées par le client sans avoir payé : hors de la liste, il n'y a plus rien à faire.
+                \Filament\Tables\Filters\TernaryFilter::make('annulee_client_at')->label('Annulées par le client, rien payé')->placeholder('Affichées')->trueLabel('Seulement elles')->falseLabel('Masquées')->default(false)
+                    ->queries(true: fn (Builder $query) => $query->whereNotNull('annulee_client_at')->where('remboursement_a_faire', false)->whereNull('rembourse_at'),
+                        false: fn (Builder $query) => $query->where(fn (Builder $w) => $w->whereNull('annulee_client_at')->orWhere('remboursement_a_faire', true)->orWhereNotNull('rembourse_at')), blank: fn (Builder $query) => $query),
                 \Filament\Tables\Filters\TernaryFilter::make('remboursement_a_faire')->label('Remboursement à faire'),
             ])
             ->recordActions([
@@ -119,7 +126,7 @@ class ReservationResource extends Resource
                     ->icon('heroicon-o-banknotes')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->modalDescription('À faire seulement après avoir réellement remboursé le client (Wave ou autre). Rien n\'est envoyé automatiquement.')
+                    ->modalDescription('À faire seulement après avoir réellement remboursé le client (Wave ou autre). Aucun argent n’est envoyé ici. Le site demandera au client de confirmer.')
                     ->visible(fn (Reservation $record) => (bool) $record->remboursement_a_faire && ! $record->rembourse_at)
                     ->action(function (Reservation $record) {
                         app(\App\Actions\Reservations\MarquerRembourse::class)->handle($record, auth()->user());

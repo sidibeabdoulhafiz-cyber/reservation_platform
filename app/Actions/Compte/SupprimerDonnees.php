@@ -42,10 +42,11 @@ class SupprimerDonnees
         $reservationIds = $user->reservations()->pluck('id');
 
         // Fichiers : captures de reçus (données personnelles possibles : nom, numéro).
-        $captures = Paiement::whereIn('reservation_id', $reservationIds)->whereNotNull('capture_path')->pluck('capture_path');
+        $captures = Paiement::whereIn('reservation_id', $reservationIds)->whereNotNull('capture_path')->pluck('capture_path')
+            ->merge(\App\Models\Reservation::whereIn('id', $reservationIds)->whereNotNull('rembourse_preuve')->pluck('rembourse_preuve'));
 
         DB::transaction(function () use ($user, $email, $reservationIds) {
-            $user->reservations()->update(['passagers' => null, 'passagers_tel' => null]);
+            $user->reservations()->update(['passagers' => null, 'passagers_tel' => null, 'rembourse_preuve' => null]);
             Billet::whereIn('reservation_id', $reservationIds)->update(['nom_passager' => 'Passager (données supprimées)', 'tel_passager' => null]);
             Paiement::whereIn('reservation_id', $reservationIds)->update(['capture_path' => null]);
 

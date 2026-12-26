@@ -3,6 +3,7 @@
 namespace App\Filament\Widgets;
 
 use App\Enums\PaiementStatus;
+use App\Filament\Resources\Absences\AbsenceResource;
 use App\Filament\Resources\Departs\DepartResource;
 use App\Filament\Resources\Evenements\EvenementResource;
 use App\Filament\Resources\Messages\MessageResource;
@@ -13,6 +14,7 @@ use App\Models\Evenement;
 use App\Models\Message;
 use App\Models\Paiement;
 use App\Models\Reservation;
+use App\Support\QuestionAbsence;
 use App\Support\Renfort;
 use Filament\Widgets\Widget;
 
@@ -25,7 +27,7 @@ class AFaire extends Widget
 
     protected int|string|array $columnSpan = 'full';
 
-    protected ?string $pollingInterval = '60s';
+    protected ?string $pollingInterval = '20s';
 
     #[\Livewire\Attributes\On('remboursements-changes')]
     public function actualiser(): void {}
@@ -80,6 +82,14 @@ class AFaire extends Widget
                 'url' => ReservationResource::getUrl('index', ['filters' => ['remboursement_a_faire' => ['value' => '1']]]),
                 'couleur' => '#dc2626',
                 'icone' => 'heroicon-o-arrow-uturn-left',
+            ],
+            [
+                'n' => QuestionAbsence::aTraiter()->count(),
+                'titre' => 'Absents non remboursés',
+                'aide' => 'Ils ont payé, leur QR n’a pas été scanné',
+                'url' => AbsenceResource::getUrl(),
+                'couleur' => '#dc2626',
+                'icone' => 'heroicon-o-qr-code',
             ],
             [
                 'n' => \App\Models\Avis::whereNull('vu_at')->count(),

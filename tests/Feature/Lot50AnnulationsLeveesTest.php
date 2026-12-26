@@ -77,7 +77,7 @@ class Lot50AnnulationsLeveesTest extends TestCase
         $this->travelTo('2027-10-02 17:30');
         $this->assertSame('annule', $this->scan($r));
 
-        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee('Annuler les annulations')->assertSee('Réactiver sans attendre')
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee('Annuler les annulations')->assertSee('Voyage maintenu, rien à rembourser')
             ->mountAction('lever')->assertActionDataSet(['clients' => [$r->id]])->callMountedAction()->assertHasNoErrors()
             ->assertSee('attend sa confirmation')->assertSee('2 personnes en attente de confirmation')->assertDontSee('paiement le jour J')->assertSee('wa.me/2250700000001', false);
 
@@ -248,7 +248,7 @@ class Lot50AnnulationsLeveesTest extends TestCase
         $this->assertSame(2, \App\Models\Alerte::where('user_id', $this->admin->id)->where('url', url('/admin/remboursements'))->count());
 
         $this->assertSame(['oui' => 7, 'attente' => 1, 'non' => 2], \App\Support\SuiviReprises::bilan());
-        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee(['Réponses des clients', 'A confirmé le 01/10 à 20h00', 'Réactivé par vous', 'pas encore de réponse', 'Préfère être remboursé, réponse du']);
+        Livewire::actingAs($this->admin)->test(Remboursements::class)->assertSee(['Réponses des clients', 'A confirmé le 01/10 à 20h00', 'pas encore de réponse', 'Préfère être remboursé, réponse du']);
         app(MarquerRembourse::class)->handle($non->fresh(), $this->admin);
         Livewire::test(Remboursements::class)->assertSee('Remboursé le 01/10');
         $this->travelTo('2027-10-04 20:00');

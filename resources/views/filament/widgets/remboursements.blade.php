@@ -1,4 +1,4 @@
-<x-filament-widgets::widget wire:poll.60s>
+<x-filament-widgets::widget wire:poll.20s.visible>
     @php $f = fn ($n) => number_format($n, 0, ',', ' ').' FCFA'; $p = fn ($n) => $n.' personne'.($n > 1 ? 's' : ''); @endphp
     <x-filament::section icon="heroicon-o-banknotes" heading="Remboursements"
         description="Rien n’est annulé sans vous. Un départ sous {{ $seuil }} % de places prises vous est signalé {{ (int) config('cotatrans.seuil_evaluation_heures', 24) }} h avant : vous le maintenez ou vous l’annulez. Sans décision, il est maintenu.">
@@ -39,6 +39,7 @@
                     <div><b>{{ $bilan['attente'] }}</b>Sans réponse</div>
                     <div><b>{{ $bilan['non'] }}</b>Refusé{{ $bilan['non'] > 1 ? 's' : '' }}</div>
                 </div>
+                @if ($suivi->where('etat', 'oui')->count() > 1)<div style="margin-top:12px">{{ $this->classerTousAction }}</div>@endif
                 <details open wire:ignore.self wire:key="suivi-liste">
                     <summary>Voir les noms ({{ $suivi->count() }} réservation{{ $suivi->count() > 1 ? 's' : '' }})</summary>
                     <ul>
@@ -47,6 +48,7 @@
                                 <span><b>{{ $s['nom'] }}</b><small>{{ $s['places'] }} place{{ $s['places'] > 1 ? 's' : '' }} · {{ $s['depart'] }} · {{ $s['ref'] }}</small><small>{{ $s['quand'] }}</small></span>
                                 <x-filament::badge :color="['attente' => 'warning', 'non' => 'danger', 'oui' => 'success'][$s['etat']]">{{ ['attente' => 'Sans réponse', 'non' => 'Remboursement', 'oui' => 'Confirmé'][$s['etat']] }}</x-filament::badge>
                                 @if ($s['telLien'])<a href="tel:{{ $s['telLien'] }}">{{ $s['tel'] }}</a>@endif
+                                @if ($s['etat'] === 'oui'){{ ($this->classerAction)(['r' => $s['id']]) }}@endif
                             </li>
                         @endforeach
                     </ul>
@@ -55,7 +57,7 @@
         @endif
         @if ($confirmesClient->isNotEmpty())
             <div class="rmb-s" wire:key="confirmes-client">
-                <details open wire:ignore.self wire:key="confirmes-client-liste">
+                <details wire:ignore.self wire:key="confirmes-client-liste">
                     <summary style="margin-top:0">Remboursements confirmés par les clients ({{ $confirmesClient->count() }})</summary>
                     <ul>
                         @foreach ($confirmesClient as $c)

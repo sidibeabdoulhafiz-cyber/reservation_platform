@@ -13,6 +13,7 @@ use App\Support\Notifier;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -172,7 +173,9 @@ class SasPay
     {
         $idTransaction = Str::limit('SP_'.$transactionId, 40, '');
 
-        $livre = DB::transaction(function () use ($reservation, $idTransaction, $infos) {
+        $reseau = rescue(fn () => $this->codeReseau($infos['network'] ?? null), null, false);
+
+        $livre = DB::transaction(function () use ($reservation, $idTransaction, $infos, $reseau) {
             $r = Reservation::whereKey($reservation->getKey())->lockForUpdate()->firstOrFail();
 
             if ($r->statut === ReservationStatus::Payee || $r->paiements()->where('transaction_id', $idTransaction)->exists()) {
@@ -209,6 +212,7 @@ class SasPay
                 'capture_hash' => hash('sha256', 'saspay:'.$idTransaction),
                 'statut' => PaiementStatus::EnVerification,
                 'fournisseur' => 'saspay',
+                'reseau' => $reseau,
             ]);
             $r->update(['statut' => ReservationStatus::EnVerification, 'expire_at' => null]);
 
@@ -230,6 +234,52 @@ class SasPay
         $rep = $this->http()->get('/payments/'.$id.'/verify/');
 
         return $rep->successful() ? $this->donnees($rep) : [];
+    }
+
+    /** SasPay donne le réseau sous forme de code (notification) ou d'identifiant (vérification) : on garde le code, ex. « wave_ci ». */
+    private function codeReseau(mixed $valeur): ?string
+    {
+        if (! is_string($valeur) || $valeur === '') {
+            return null;
+        }
+        if (! Str::isUuid($valeur)) {
+            return preg_match('/^[a-z0-9_]{2,40}$/i', $valeur) ? strtolower($valeur) : null;
+        }
+        $liste = Cache::get('saspay-reseaux');
+        if (! is_array($liste) || ! isset($liste[$valeur])) {
+            if (! Cache::add('saspay-reseaux-essai', 1, 300)) {
+                return null;   // liste demandée il y a moins de 5 minutes
+            }
+            $rep = $this->http()->timeout(12)->get('/networks/', ['page_size' => 100]);
+            $lignes = $rep->json('data.results') ?? $rep->json('results') ?? $rep->json('data');
+            if (! $rep->successful() || ! is_array($lignes)) {
+                return null;
+            }
+            $liste = collect($lignes)->filter(fn ($l) => is_array($l) && is_string($l['id'] ?? null) && is_string($l['code'] ?? null))->mapWithKeys(fn ($l) => [$l['id'] => strtolower($l['code'])])->all();
+            Cache::put('saspay-reseaux', $liste, now()->addWeek());
+        }
+
+        return isset($liste[$valeur]) ? mb_substr($liste[$valeur], 0, 40) : null;
+    }
+
+    /** Anciens paiements à rembourser dont on ne connaît pas le réseau : redemandé à SasPay, quelques-uns à la fois. */
+    public function completerMoyens(int $max = 5): int
+    {
+        $n = 0;
+        \App\Models\Paiement::where('fournisseur', 'saspay')->whereNull('reseau')->where('statut', PaiementStatus::Valide->value)
+            ->whereHas('reservation', fn ($q) => $q->where(fn ($w) => $w->where('remboursement_a_faire', true)->whereNull('rembourse_at'))
+                ->orWhere(fn ($w) => $w->reclamees()->whereNull('reclamation_close_at'))->orWhere(fn ($w) => $w->where('absence_client', 'non')->whereNull('absence_reglee_at')))
+            ->orderBy('id')->limit(50)->get()
+            ->filter(fn ($p) => Cache::add('saspay-moyen:'.$p->id, 1, now()->addHours(6)))->take($max)
+            ->each(function ($p) use (&$n) {
+                $code = $this->codeReseau($this->transaction(substr((string) $p->transaction_id, 3))['network'] ?? null);
+                if ($code) {
+                    $p->update(['reseau' => $code]);
+                    $n++;
+                }
+            });
+
+        return $n;
     }
 
     /**
@@ -285,6 +335,20 @@ class SasPay
             return;
         }
         $this->verifierEnAttente(48);
+        rescue(fn () => $this->noterMoyen(is_array($evenement['data'] ?? null) ? $evenement['data'] : []));
+    }
+
+    /** Réseau et numéro débité, lus dans la notification signée : servent seulement à rembourser au bon endroit. */
+    private function noterMoyen(array $d): void
+    {
+        if (! is_string($d['id'] ?? null) || strtoupper((string) ($d['type'] ?? '')) !== 'PAIEMENT') {
+            return;
+        }
+        $numero = preg_replace('/\D/', '', is_scalar($d['msisdn'] ?? null) ? (string) $d['msisdn'] : '') ?? '';
+        $plus = array_filter(['reseau' => $this->codeReseau($d['network'] ?? null), 'numero_payeur' => strlen($numero) >= 8 && strlen($numero) <= 15 ? $numero : null]);
+        if ($plus) {
+            \App\Models\Paiement::where('fournisseur', 'saspay')->where('transaction_id', Str::limit('SP_'.$d['id'], 40, ''))->update($plus);
+        }
     }
 
     /** Vérifie les réservations en attente d'un paiement SasPay (filet de sécurité, aussi lancé régulièrement). */

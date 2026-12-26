@@ -101,7 +101,10 @@ class Settings extends Page
             'mode_paiement' => Setting::get('mode_paiement', 'saspay'),
             'jour_j_actif' => \App\Support\PaiementJourJ::actif(),
             'jour_j_places_max' => \App\Support\PaiementJourJ::placesMax(),
+            'suivi_automatique' => \App\Support\SuiviAutomatique::actif(),
             'discussion_active' => \App\Support\Discussion::active(),
+            'remboursement_preuve_minutes' => \App\Support\EnvoiRemboursements::delaiPreuve(),
+            'avis_fenetre' => \App\Support\QuestionAvis::active(),
             'remboursement_question_jours' => \App\Support\QuestionRemboursement::jours(),
             'jour_j_compte_seuil' => \App\Support\PaiementJourJ::compteDansSeuil(),
             'renfort_actif' => \App\Support\Renfort::actif(),
@@ -230,9 +233,17 @@ class Settings extends Page
                     Toggle::make('discussion_active')->label('Discussion entre l’agent de bord et ses clients')
                         ->helperText('Chaque client du départ peut écrire à l’agent de bord. Sans agent désigné, les messages arrivent aux administrateurs.'),
                 ])->columnSpanFull(),
+                Section::make('Vérifications automatiques')->schema([
+                    Toggle::make('suivi_automatique')->label('Vérifier les dossiers et relancer les clients')
+                        ->helperText('Entre 9 h et 20 h : une notification à ceux qui n’ont pas répondu sur leur remboursement ou leur absence. Une seule relance par réservation, un message au plus tous les 3 jours par client. L’équipe est prévenue si un départ a eu lieu sans aucun QR code scanné. Aucun e-mail, aucun remboursement automatique.'),
+                    Toggle::make('avis_fenetre')->label('Demander un avis dans une fenêtre après le voyage')
+                        ->helperText('Une fois par événement, aux clients dont le QR code a été scanné. Les réponses arrivent dans « Avis des clients ».'),
+                ])->columnSpanFull(),
                 Section::make('Remboursements')->schema([
                     TextInput::make('remboursement_question_jours')->label('Demander au client s’il a été remboursé après')->numeric()->minValue(0)->maxValue(90)->required()->suffix('jours')
-                        ->helperText('Une fenêtre s’affiche une seule fois, à sa prochaine visite, tant que vous n’avez pas coché « Remboursé ».'),
+                        ->helperText('Une fenêtre s’affiche une seule fois, à sa prochaine visite, tant que vous n’avez pas coché « Remboursé ». Quand vous le cochez, on lui demande une fois de confirmer qu’il a reçu l’argent.'),
+                    Select::make('remboursement_preuve_minutes')->label('Envoyer la preuve de remboursement au client')->options(\App\Support\EnvoiRemboursements::DELAIS)->required()->selectablePlaceholder(false)
+                        ->helperText('Seulement quand un client dit n’avoir rien reçu et que vous ajoutez une preuve. Elle part par e-mail, avec un lien pour confirmer.'),
                 ])->columnSpanFull(),
                 Section::make('Véhicule supplémentaire')->columns(2)
                     ->description('Une commande plus grande que les places restantes est acceptée au lieu d’être refusée : le client paie, et le tableau de bord vous demande d’ajouter un véhicule. Sans véhicule, vous annulez et remboursez.')
@@ -331,7 +342,10 @@ class Settings extends Page
             Setting::set($cle, trim((string) ($data[$cle] ?? '')));
         }
         Setting::set('jour_j_actif', ! empty($data['jour_j_actif']) ? '1' : '0');
+        Setting::set('suivi_automatique', ($data['suivi_automatique'] ?? true) ? '1' : '0');
+        Setting::set('avis_fenetre', ($data['avis_fenetre'] ?? true) ? '1' : '0');
         Setting::set('discussion_active', ($data['discussion_active'] ?? true) ? '1' : '0');
+        Setting::set('remboursement_preuve_minutes', (string) (int) ($data['remboursement_preuve_minutes'] ?? 2));
         Setting::set('remboursement_question_jours', (string) (int) ($data['remboursement_question_jours'] ?? \App\Support\QuestionRemboursement::JOURS));
         Setting::set('jour_j_compte_seuil', ! empty($data['jour_j_compte_seuil']) ? '1' : '0');
         Setting::set('jour_j_places_max', (string) max(1, min(100, (int) ($data['jour_j_places_max'] ?? 10))));
