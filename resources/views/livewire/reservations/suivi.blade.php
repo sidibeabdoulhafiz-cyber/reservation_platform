@@ -325,6 +325,10 @@
             @endif
         </div>
 
+        @if ($r->depart && $r->zone_id && $r->depart->arrive_at === null && (int) $r->user_id === (int) auth()->id())
+            @include('livewire.reservations.changer-ramassage')
+        @endif
+
         @if ($r->depart && $r->depart->arrive_at === null)
             <a class="panel noprint suivre-car" href="{{ route('trajet', ['r' => $r->ref]) }}">
                 <x-ico name="route" size="22" />

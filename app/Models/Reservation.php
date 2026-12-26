@@ -250,6 +250,25 @@ class Reservation extends Model
         return $this->hasMany(Paiement::class);
     }
 
+    public function changementsArret(): HasMany
+    {
+        return $this->hasMany(ChangementArret::class);
+    }
+
+    /** Dernier changement de point de ramassage validé par l'équipe. */
+    public function dernierChangementArret(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(ChangementArret::class)->ofMany(['id' => 'max'], fn ($q) => $q->where('statut', ChangementArret::ACCEPTE));
+    }
+
+    /** Commune où le client montait avant, si l'équipe a validé un autre point. */
+    public function arretAvant(): ?string
+    {
+        $c = $this->dernierChangementArret;
+
+        return $c && (int) $c->nouvelle_zone_id === (int) $this->zone_id ? $c->ancienneZone?->nom : null;
+    }
+
     public function billets(): HasMany
     {
         return $this->hasMany(Billet::class);

@@ -280,7 +280,8 @@ class Settings extends Page
                 Section::make('Réseaux sociaux')
                     ->description('Les icônes apparaissent dans le pied de page pour chaque lien renseigné.')
                     ->columns(2)
-                    ->schema(collect(self::RESEAUX)->map(fn ($lib, $cle) => TextInput::make($cle)->label($lib)->url()->placeholder('https://…'))->values()->all())
+                    ->schema(collect(self::RESEAUX)->map(fn ($lib, $cle) => TextInput::make($cle)->label($lib)->url()->placeholder('https://…')
+                        ->helperText($cle === 'reseau_whatsapp' ? 'La chaîne CotaTrans est déjà en bas de tous les e-mails. Pour la remplacer, collez ici le lien d’une autre chaîne (whatsapp.com/channel/…).' : null))->values()->all())
                     ->columnSpanFull(),
 
                 Section::make('Cookies et mesure d’audience')

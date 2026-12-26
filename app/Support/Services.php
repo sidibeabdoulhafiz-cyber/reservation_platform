@@ -5,6 +5,29 @@ namespace App\Support;
 /** Les services CotaTrans, au même endroit pour la page « Nos services », l'accueil et les e-mails de remerciement. */
 final class Services
 {
+    /** Présentation de CotaTrans, reprise telle quelle dans tous les e-mails et messages. */
+    public const DESCRIPTION = 'Votre transport en car avec chauffeur, à Abidjan et vers les autres villes de Côte d’Ivoire.';
+
+    public const MISSION = 'Notre mission : vous emmener et vous ramener simplement, pour vos événements comme au quotidien.';
+
+    /** Chaîne WhatsApp officielle, utilisée tant qu'aucune autre chaîne n'est réglée dans le back-office. */
+    public const CHAINE = 'https://whatsapp.com/channel/0029VbEXAGr8kyyJXKjKPJ2n';
+
+    /** Lien de la chaîne : celui des Réglages si c'est bien une chaîne (pas un groupe ni un numéro). */
+    public static function chaine(): string
+    {
+        $lien = trim((string) \App\Models\Setting::get('reseau_whatsapp'));
+
+        return preg_match('#^https://(www\.)?whatsapp\.com/channel/[A-Za-z0-9]+/?$#', $lien) ? $lien : self::CHAINE;
+    }
+
+    /** Services cités en bas des e-mails : nom => page. */
+    public static function liens(): array
+    {
+        return ['Cars pour les événements' => route('home')]
+            + collect(self::tous())->except('organisateur')->mapWithKeys(fn ($s) => [$s['titre'] => $s['url']])->all();
+    }
+
     /** @return array<string, array{titre: string, court: string, pour: string, points: list<string>, ico: string, url: string, devis: string, bouton: string}> */
     public static function tous(): array
     {

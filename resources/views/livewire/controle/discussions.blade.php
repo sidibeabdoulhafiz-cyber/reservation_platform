@@ -26,8 +26,9 @@
 
         <button type="button" class="btn btn-block" x-show="!tous" x-on:click="tous = true; $nextTick(() => $refs.tous.focus())"><x-ico name="users" size="18" /> Écrire à tous les clients</button>
         <form class="panel" x-show="tous" x-cloak wire:submit="envoyerATous">
+            <x-messages-prets class="ds-prets" :messages="\App\Support\MessagesAgent::pour($d, auth()->user(), aTous: true)" x-on:change="if ($event.target.value) { $wire.texte = $event.target.value; $event.target.selectedIndex = 0; }" wire:ignore wire:key="prets-{{ $d->id }}" />
             <label class="field">Message à tous les clients de {{ $d->nom }}
-                <textarea x-ref="tous" wire:model="texte" rows="3" maxlength="{{ \App\Support\Discussion::LONGUEUR }}" placeholder="Ex. Le car est arrivé à la mairie, vous pouvez venir."></textarea>
+                <textarea x-ref="tous" wire:model="texte" rows="4" maxlength="{{ \App\Support\Discussion::LONGUEUR }}" placeholder="Ex. Le car est arrivé à la mairie, vous pouvez venir."></textarea>
                 @error('texte') <span class="err">{{ $message }}</span> @enderror
             </label>
             <p class="hint" style="margin-top:-6px">Chacun le reçoit dans sa discussion privée. Personne ne voit les autres clients.</p>
@@ -56,6 +57,7 @@
     @endif
 
     <style>
+        .ds-prets { width: 100%; height: 48px; margin: 0 0 12px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--brand); color: #fff; font: 600 16px var(--body); text-align: center; text-align-last: center; -webkit-appearance: none; appearance: none; } .ds-prets option, .ds-prets optgroup { color: #111; background: #fff; }
         .ds-liste { list-style: none; margin: 14px 0 0; padding: 0; background: #fff; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
         .ds-liste li + li { border-top: 1px solid var(--line); }
         .ds-liste a { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 72px; text-decoration: none; }

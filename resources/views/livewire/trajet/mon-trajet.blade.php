@@ -61,6 +61,7 @@
 
             {{-- 3. Une action principale --}}
             <a class="btn btn-lg mt-principal" :href="lienArret" target="_blank" rel="noopener"><x-ico name="navigation" size="18" /> Aller à mon arrêt</a>
+            @if (\App\Actions\Reservations\ChangerArret::refus($r) === null)<a class="mt-changer" href="{{ route('reservations.show', $r) }}#ramassage">Changer de point de ramassage</a>@endif
             @if ($discussion !== null)
                 <a class="btn btn-lg mt-principal mt-ecrire" href="{{ route('discussion', $r->depart_id) }}"><x-ico name="chat" size="18" /> {{ $r->depart->idsControleurs() ? 'Écrire à l’agent de bord' : 'Écrire à l’équipe CotaTrans' }} @if ($discussion)<span class="mt-nb" aria-label="{{ $discussion }} non lu{{ $discussion > 1 ? 's' : '' }}">{{ $discussion }}</span>@endif</a>
             @endif
@@ -146,6 +147,7 @@
         .mt-dist { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border-radius: 14px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #fff; font: 600 14.5px var(--body); cursor: pointer; }
         .mt-moi { color: #1a8f3c !important; font-weight: 600; }
         .mt-principal { width: 100%; justify-content: center; }
+        .mt-changer { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 4px; color: #fff; }
         .mt-ecrire, .mt-ecrire:hover { margin-top: 10px; background: #fff; color: var(--brand); box-shadow: none; }
         .mt-nb { min-width: 24px; height: 24px; padding: 0 7px; border-radius: 99px; background: var(--accent); color: #fff; font: 700 13px/24px var(--body); text-align: center; }
         .mt-pied { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 2px; }

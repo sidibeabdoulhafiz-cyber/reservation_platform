@@ -8,7 +8,7 @@
     @endunless
 
     <div class="card" style="padding:14px;margin-bottom:16px">
-        <label style="display:flex;gap:8px;align-items:center">
+        <label style="display:flex;gap:10px;align-items:center;min-height:44px">
             <input type="checkbox" wire:click="basculer" @checked($actives)> Recevoir mes alertes
         </label>
 
@@ -23,7 +23,10 @@
         <div class="card" style="padding:12px;margin-bottom:8px;{{ $a->lu_at ? 'opacity:.7' : 'border-left:4px solid #FB7212' }}">
             <strong>{{ $a->titre }}</strong><br>{{ $a->texte }}<br>
             <small>{{ $a->created_at->diffForHumans() }}</small>
-            @if ($a->url) · <a href="{{ $a->url }}">Ouvrir</a> @endif
+            @if ($a->url)
+                {{-- Lien hors du site (chaîne WhatsApp) : nouvel onglet, sinon l'application installée sur iPhone resterait bloquée dessus. --}}
+                <br><a class="btn btn-ghost btn-sm" style="margin-top:8px;min-height:44px" href="{{ $a->url }}" @unless (\Illuminate\Support\Str::startsWith($a->url, [url('/').'/', '/'])) target="_blank" rel="noopener" @endunless>Ouvrir</a>
+            @endif
         </div>
     @empty
         <p>Aucune alerte pour le moment.</p>

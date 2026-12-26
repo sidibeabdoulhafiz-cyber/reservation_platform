@@ -43,7 +43,7 @@ class Billet extends Model
     /** Message prêt à envoyer sur WhatsApp, directement au passager si son numéro est connu. */
     public function lienWhatsapp(): string
     {
-        return 'https://wa.me/'.self::numeroWhatsapp($this->tel_passager).'?text='.rawurlencode($this->messagePartage()."\n".$this->lienPublic());
+        return 'https://wa.me/'.self::numeroWhatsapp($this->tel_passager).'?text='.rawurlencode($this->messagePartage()."\n".$this->lienPublic()."\n\nInfos sur vos trajets, chaîne CotaTrans : ".\App\Support\Services::chaine());
     }
 
     /** Date de présence du passager, celle choisie à la réservation. */

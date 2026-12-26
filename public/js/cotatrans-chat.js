@@ -209,6 +209,15 @@
     // Le clavier du téléphone reste ouvert après l'envoi.
     envoi.addEventListener('mousedown', function (e) { e.preventDefault(); });
     q('form').addEventListener('submit', function (e) { e.preventDefault(); envoyer(); });
+    // Message prêt : il remplace un autre message prêt non modifié, mais jamais un texte écrit par l'agent.
+    var prets = q('prets'), dernierPret = '';
+    if (prets) prets.addEventListener('change', function () {
+        var t = prets.value, ecrit = champ.value.trim();
+        prets.selectedIndex = 0;
+        if (!t) return;
+        champ.value = ecrit && ecrit !== dernierPret ? ecrit + '\n' + t : t;
+        dernierPret = t; taille(); garder('brouillon', champ.value);
+    });
     chat.querySelectorAll('[data-rapide]').forEach(function (b) {
         b.addEventListener('click', function () { champ.value = (champ.value.trim() ? champ.value.trim() + ' ' : '') + b.textContent; taille(); garder('brouillon', champ.value); champ.focus(); });
     });

@@ -21,7 +21,13 @@
     {{-- Footer --}}
     <x-slot:footer>
         <x-mail::footer>
-            © {{ date('Y') }} CotaTrans · Transport aller-retour pour vos événements
+Restez informé de vos trajets sur notre chaîne WhatsApp : {{ \App\Support\Services::chaine() }}
+
+CotaTrans · {{ \App\Support\Services::DESCRIPTION }}
+{{ \App\Support\Services::MISSION }}
+Nos services : {{ implode(', ', array_keys(\App\Support\Services::liens())) }}. {{ route('services') }}
+
+© {{ date('Y') }} CotaTrans
         </x-mail::footer>
     </x-slot:footer>
 </x-mail::layout>

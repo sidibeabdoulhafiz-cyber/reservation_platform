@@ -61,6 +61,22 @@
             </section>
         @endif
 
+        @if ($this->changements->isNotEmpty())
+            <section class="panel mp-chg" aria-label="Changements de ramassage">
+                <h3>Changements de ramassage</h3>
+                <ul>
+                    @foreach ($this->changements as $c)
+                        @php $attend = $c->statut === \App\Models\ChangementArret::DEMANDE; @endphp
+                        <li wire:key="chg-{{ $c->id }}">
+                            <span class="mp-nom"><b>{{ $c->reservation->user?->name ?? 'Client' }}@if ($c->reservation->quantite > 1) ({{ $c->reservation->quantite }} places)@endif</b>
+                                <small>Avant : {{ $c->avant() }}</small><small class="mp-apres">{{ $attend ? 'Demande' : 'Maintenant' }} : {{ $c->apres() }}</small></span>
+                            <span class="badge {{ $attend ? 'a_payer' : 'payee' }}">{{ $attend ? 'En attente' : 'Validé' }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
+        @endif
+
         @if ($tous->isEmpty())
             <section class="panel"><p style="margin:0">Aucun client pour le moment. La liste se remplit à chaque réservation.</p></section>
         @else
@@ -80,7 +96,7 @@
                                 <span class="badge {{ $b->aller_scanne_at ? 'payee' : 'a_payer' }}">{{ $b->aller_scanne_at ? 'À bord' : ($r->aEncaisser() ? 'À encaisser' : 'Attendu') }}</span>
                                 @if ($r->user_id && \App\Support\Discussion::active())<a class="mp-tel" href="{{ route('controle.discussion', [$d, $r->user_id]) }}" aria-label="Écrire à {{ $r->user?->name }}"><x-ico name="chat" size="18" /></a>@endif
                                 @if ($tel)<a class="mp-tel" href="tel:{{ $tel }}" aria-label="Appeler {{ $b->tel_passager ? $b->nom_passager : $r->user?->name.', qui a réservé' }}" title="{{ $b->tel_passager ?: $r->user?->tel }}"><x-ico name="phone" size="18" /></a>@endif
-                                @if ($ou = $d->ramassage((int) $r->zone_id, $r->zone?->nom))<span class="mp-ou"><x-ico name="pin" size="15" /> Monte à {{ $ou }}</span>@endif
+                                @if ($ou = $d->ramassage((int) $r->zone_id, $r->zone?->nom))<span class="mp-ou"><x-ico name="pin" size="15" /> <span>Monte à {{ $ou }}@if ($avantC = $r->arretAvant()) <b class="mp-avant">(avant : {{ $avantC }})</b>@endif</span></span>@endif
                             </li>
                         @endforeach
                     </ul>
@@ -104,7 +120,9 @@
         .mp-route time { flex: none; width: 52px; font: 700 15px var(--body); color: var(--brand); }
         .mp-arret .mp-ou { flex-basis: 100%; display: flex; gap: 6px; margin-top: -4px; font-size: 13.5px; line-height: 1.35; } .mp-ou svg { flex: none; margin-top: 1px; color: var(--accent-dark); }
         .mp-arret li { flex-wrap: wrap; }
-        .mp-arret { margin-bottom: 12px; }
+        .mp-arret { margin-bottom: 12px; } .mp-avant { color: var(--accent-dark); font-weight: 600; }
+        .mp-chg { margin-bottom: 16px; } .mp-chg h3 { margin: 0 0 4px; font-size: 1.05rem; } .mp-chg ul { list-style: none; margin: 0; padding: 0; }
+        .mp-chg li { display: flex; align-items: center; gap: 12px; padding: 10px 0; } .mp-chg li + li { border-top: 1px solid var(--line); } .mp-chg .mp-apres { color: var(--fg); font-weight: 600; }
         .mp-arret h3 { margin: 0; font-size: 1.05rem; }
         .mp-arret > p { margin: 2px 0 0; font-size: 14px; }
         .mp-arret ul { list-style: none; margin: 8px 0 0; padding: 0; }

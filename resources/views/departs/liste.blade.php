@@ -10,7 +10,7 @@
 <table><thead><tr><th>#</th><th>Passager</th><th>Arrêt et point de ramassage</th><th>Réf.</th><th>Présent</th></tr></thead><tbody>
 @php $i = 0; @endphp
 @foreach ($reservations as $r) @foreach ($r->nomsPassagers() as $nom) @php $i++; @endphp
-<tr><td>{{ $i }}</td><td>{{ $nom }}</td><td>{{ $depart->ramassage((int) $r->zone_id, $r->zone?->nom) }}</td><td>{{ $r->ref }}@if ($r->aEncaisser()) <b>· à payer à la montée</b>@endif</td><td>&nbsp;</td></tr>
+<tr><td>{{ $i }}</td><td>{{ $nom }}</td><td>{{ $depart->ramassage((int) $r->zone_id, $r->zone?->nom) }}@if ($avant = $r->arretAvant()) (avant : {{ $avant }})@endif</td><td>{{ $r->ref }}@if ($r->aEncaisser()) <b>· à payer à la montée</b>@endif</td><td>&nbsp;</td></tr>
 @endforeach @endforeach
 </tbody></table>
 <p>{{ $i }} passager(s) · document confidentiel</p>

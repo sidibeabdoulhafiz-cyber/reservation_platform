@@ -130,6 +130,25 @@ class Lot52DiscussionTest extends TestCase
         Livewire::actingAs($this->agent)->test(Discussions::class)->set('texte', ' ')->call('envoyerATous')->assertHasErrors('texte');
     }
 
+    public function test_messages_prets_de_l_agent_jamais_montres_au_client(): void
+    {
+        $this->actingAs($this->agent)->get(route('controle.discussion', [$this->d, $this->awa]))->assertOk()
+            ->assertSee('data-prets', false)->assertSee('Bonjour, votre rendez-vous : Abobo · Mairie · 18h00.')->assertSee('je suis Koffi, votre agent de bord pour « Concert »')
+            ->assertDontSee('Heure du retour');
+        Livewire::actingAs($this->agent)->test(Discussions::class)->assertSee('Messages prêts')->assertSee('Le car est là')->assertDontSee('Dernier appel');
+        $this->actingAs($this->awa)->get(route('discussion', $this->d))->assertOk()->assertDontSee('data-prets', false);
+
+        $this->d->update(['retour_at' => '2027-10-03 01:30']);
+        foreach ([true, false] as $aTous) {
+            $listes = \App\Support\MessagesAgent::pour($this->d->fresh(), $this->agent, null, $aTous);
+            $this->assertSame('Le car du retour part dimanche 3 octobre à 01h30 (lieu : Stade). Soyez là 10 minutes avant, avec votre billet.', $listes['Pour le retour']['Heure du retour']);
+            foreach (array_merge(...array_values($listes)) as $nom => $texte) {
+                $this->assertLessThanOrEqual(300, mb_strlen($texte), $nom);
+                $this->assertStringNotContainsString('…', $texte);
+            }
+        }
+    }
+
     public function test_sans_agent_les_administrateurs_recoivent_et_l_admin_ne_marque_pas_lu_a_la_place_de_l_agent(): void
     {
         $admin = User::factory()->create(['role' => 'admin', 'actif' => true]);

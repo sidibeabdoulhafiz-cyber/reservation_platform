@@ -4,10 +4,25 @@
 <title>{{ config('app.name') }}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no" />
+<meta name="x-apple-disable-message-reformatting" />
 <meta name="color-scheme" content="light">
 <meta name="supported-color-schemes" content="light">
 <style>
+:root { color-scheme: light; supported-color-schemes: light; }
+/* iPhone : Mail ne transforme plus les heures, dates et codes en liens bleus. */
+a[x-apple-data-detectors], #MessageViewBody a[x-apple-data-detectors] { color: inherit !important; text-decoration: none !important; font: inherit !important; }
+
 @media only screen and (max-width: 600px) {
+.content-cell {
+padding: 26px 20px !important;
+}
+
+/* Liens du bas faciles à toucher */
+.footer a.lien {
+padding: 12px 8px !important;
+}
+
 .inner-body {
 width: 100% !important;
 }
@@ -19,7 +34,7 @@ width: 100% !important;
 
 @media only screen and (max-width: 500px) {
 .button {
-width: 100% !important;
+width: auto !important;
 }
 }
 </style>

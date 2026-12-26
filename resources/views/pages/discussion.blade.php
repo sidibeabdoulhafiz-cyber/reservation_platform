@@ -25,7 +25,7 @@
         <button type="button" class="chat-bas" data-bas hidden aria-label="Aller au dernier message"><x-ico name="chevron-down" size="22" /></button>
         <p class="chat-absent" data-absent data-lui="{{ $lui }}" role="status" hidden></p>
         <div class="chat-pied" data-pied>
-            <div class="chat-rapides" aria-label="Réponses rapides">@foreach ($rapides as $t)<button type="button" data-rapide>{{ $t }}</button>@endforeach</div>
+            <div class="chat-rapides" aria-label="Réponses rapides">@if ($role === 'agent')<x-messages-prets data-prets :messages="\App\Support\MessagesAgent::pour($depart, auth()->user(), $ramassages->implode(' et ') ?: null)" />@endif @foreach ($rapides as $t)<button type="button" data-rapide>{{ $t }}</button>@endforeach</div>
             <form data-form>
                 <textarea data-champ rows="1" maxlength="{{ \App\Support\Discussion::LONGUEUR }}" placeholder="Message" aria-label="Votre message" autocomplete="off"></textarea>
                 <button type="submit" class="chat-envoi" data-envoi aria-label="Envoyer" disabled><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 20.5 21.5 12 3 3.5v6.6L15 12 3 13.9z"/></svg></button>
@@ -62,6 +62,8 @@
         .clavier .chat-pied { padding-bottom: 0; }
         .chat-rapides { display: flex; gap: 8px; overflow-x: auto; padding: 8px 10px 0; scrollbar-width: none; } .chat-rapides::-webkit-scrollbar { display: none; }
         .chat-rapides button { flex: none; min-height: 38px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--line-strong); background: #fff; color: var(--brand); font: 500 14px var(--body); }
+        .chat-rapides .msg-prets { flex: none; width: 158px; text-align: center; text-align-last: center; min-height: 44px; margin: 0; padding: 0 14px; border-radius: 99px; border: 0; background: var(--brand); color: #fff; font: 600 16px var(--body); -webkit-appearance: none; appearance: none; } .msg-prets option, .msg-prets optgroup { color: #111; background: #fff; }
+        .chat-rapides button { min-height: 44px; }
         .chat-pied form { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px; margin: 0; }
         .chat-pied textarea { flex: 1; min-width: 0; resize: none; font: 400 16px/1.4 var(--body); color: var(--fg); padding: 11px 16px; height: 46px; max-height: 130px; border: 1.5px solid var(--line-strong); border-radius: 23px; background: #fff; outline: none; } .chat-pied textarea:focus { border-color: var(--brand); }
         .chat-envoi { flex: none; width: 46px; height: 46px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; } .chat-envoi:disabled { background: #c9d1da; }

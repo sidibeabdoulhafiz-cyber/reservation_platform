@@ -14,7 +14,7 @@ class ListePassagersController extends Controller
         $u = auth()->user();
         abort_unless($u?->actif && ($u->estAdmin() || $u->peutScanner() || ($u->estConducteur() && $depart->conducteur_id === $u->id)), 403);
 
-        $reservations = Reservation::with(['user', 'zone'])->where('depart_id', $depart->id)
+        $reservations = Reservation::with(['user', 'zone', 'dernierChangementArret.ancienneZone'])->where('depart_id', $depart->id)
             ->attendues()->dansLeVehicule()->orderBy('zone_id')->orderBy('id')->get();
 
         Audit::noter('depart.liste_consultee', "Liste des passagers du départ {$depart->id}", $depart, ['reservations' => $reservations->count()]);

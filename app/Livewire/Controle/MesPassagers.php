@@ -4,6 +4,7 @@ namespace App\Livewire\Controle;
 
 use App\Enums\BilletStatus;
 use App\Models\Billet;
+use App\Models\ChangementArret;
 use App\Models\Depart;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -56,10 +57,22 @@ class MesPassagers extends Component
 
         return Billet::query()->where('depart_id', $d->id)->where('statut', '!=', BilletStatus::Annule->value)
             ->whereHas('reservation', fn ($q) => $q->attendues()->dansLeVehicule())
-            ->with(['reservation:id,ref,user_id,zone_id,statut,jour_j_at,montant,quantite', 'reservation.user:id,name,tel', 'reservation.zone:id,nom'])
+            ->with(['reservation:id,ref,user_id,zone_id,statut,jour_j_at,montant,quantite', 'reservation.user:id,name,tel', 'reservation.zone:id,nom', 'reservation.dernierChangementArret.ancienneZone'])
             ->orderBy('nom_passager')->get()
             ->groupBy(fn (Billet $b) => (int) $b->reservation->zone_id)
             ->sortBy(fn ($g, $zone) => $ordre[$zone] ?? 999);
+    }
+
+    /** Points de ramassage demandés ou changés dans ce car. */
+    #[Computed]
+    public function changements(): Collection
+    {
+        $id = $this->depart?->id;
+
+        return $id ? ChangementArret::query()->with(['reservation.user:id,name', 'depart.tarifs.zone', 'ancienneZone', 'nouvelleZone'])
+            ->where('depart_id', $id)
+            ->whereIn('statut', [ChangementArret::DEMANDE, ChangementArret::ACCEPTE])
+            ->whereHas('reservation', fn ($q) => $q->attendues())->latest('id')->limit(30)->get() : collect();
     }
 
     public function render()

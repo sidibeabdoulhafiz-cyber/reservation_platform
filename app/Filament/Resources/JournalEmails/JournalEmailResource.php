@@ -35,7 +35,7 @@ class JournalEmailResource extends Resource
         'CodeVerification' => 'Code de vérification', 'ResetPassword' => 'Mot de passe oublié',
         'ReservationCreee' => 'Réservation créée', 'PaiementRecu' => 'Reçu de paiement', 'PaiementRefuse' => 'Paiement refusé',
         'BilletsConfirmes' => 'Billets', 'RappelDepart' => 'Rappel de départ', 'InfoTrajet' => 'Information trajet', 'DepartAnnule' => 'Départ annulé',
-        'RemerciementEvenement' => 'Remerciement', 'InfoVip' => 'Transport privé', 'InfoDossierTransport' => 'Groupe ou contrat',
+        'RemerciementEvenement' => 'Remerciement', 'CommuniqueClient' => 'Communiqué', 'InfoVip' => 'Transport privé', 'InfoDossierTransport' => 'Groupe ou contrat',
         'NouveauMessage' => 'Message reçu du site', 'AccuseReception' => 'Accusé de réception', 'ReponseMessage' => 'Réponse à un message',
         'VehiculeAPrevoir' => 'Alerte équipe',
     ];

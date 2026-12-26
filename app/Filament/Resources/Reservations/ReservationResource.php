@@ -47,7 +47,7 @@ class ReservationResource extends Resource
     {
         return $table
             ->defaultSort('created_at', 'desc')
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'depart.evenement', 'typeBillet.evenement', 'billets', 'paiements.verificateur', 'reservationVip.evenement', 'voyageGroupe']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['user', 'zone', 'dernierChangementArret.ancienneZone', 'depart.evenement', 'typeBillet.evenement', 'billets', 'paiements.verificateur', 'reservationVip.evenement', 'voyageGroupe']))
             ->columns([
                 TextColumn::make('ref')->label('Référence')->searchable()->copyable(),
                 TextColumn::make('user.name')->label('Client')->searchable(),
@@ -55,7 +55,7 @@ class ReservationResource extends Resource
                 TextColumn::make('evenement')->label('Événement')
                     ->state(fn (Reservation $record) => $record->evenement()?->titre)
                     ->description(fn (Reservation $record) => $record->reservationVip ? 'Transport privé '.$record->reservationVip->ref.' · '.$record->nature_paiement
-                        : ($record->voyageGroupe ? 'Voyage de groupe '.$record->voyageGroupe->ref.' · '.$record->nature_paiement : $record->zone?->nom)),
+                        : ($record->voyageGroupe ? 'Voyage de groupe '.$record->voyageGroupe->ref.' · '.$record->nature_paiement : $record->zone?->nom.(($avant = $record->arretAvant()) ? ' (avant : '.$avant.')' : ''))),
                 TextColumn::make('date_choisie')->label('Date choisie')->weight('bold')
                     ->state(fn (Reservation $record) => ucfirst((string) $record->dateVoyage('D j M')) ?: null)
                     ->description(fn (Reservation $record) => $record->depart ? 'Car : '.$record->depart->depart_at->locale('fr')->translatedFormat('D j M · H\hi') : null)

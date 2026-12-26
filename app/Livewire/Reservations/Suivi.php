@@ -34,6 +34,11 @@ class Suivi extends Component
     /** Réservation « jour J » : le client veut finalement payer avant le départ. */
     public bool $payerAvant = false;
 
+    /** Le client regarde les autres points de ramassage. */
+    public bool $choixRamassage = false;
+
+    public int|string|null $nouveauPoint = null;
+
     public function mount(Reservation $reservation): void
     {
         $this->authorize('view', $reservation);
@@ -166,6 +171,21 @@ class Suivi extends Component
         $r = $this->reservation;
         $this->authorize('view', $r);
         $r->forceFill(['proches_masques_at' => $r->proches_masques_at ? null : now()])->save();
+        unset($this->reservation);
+    }
+
+    /** Demande un autre point de ramassage : rien ne change avant la validation de l'équipe. */
+    public function demanderRamassage(\App\Actions\Reservations\ChangerArret $changer): void
+    {
+        $this->resetErrorBag();
+        $changer->demander($this->reservation, (int) $this->nouveauPoint, auth()->user());
+        $this->reset('choixRamassage', 'nouveauPoint');
+        unset($this->reservation);
+    }
+
+    public function retirerDemandeRamassage(\App\Actions\Reservations\ChangerArret $changer): void
+    {
+        $changer->retirer($this->reservation, auth()->user());
         unset($this->reservation);
     }
 
