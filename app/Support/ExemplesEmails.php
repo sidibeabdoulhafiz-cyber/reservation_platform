@@ -159,6 +159,6 @@ final class ExemplesEmails
     {
         return (new Message)->forceFill(['id' => 0, 'type' => 'organisateur', 'nom' => 'Awa Exemple', 'email' => 'exemple@cotatrans.invalid', 'tel' => '0700000000', 'evenement' => 'Sortie à Assinie', 'date_evenement' => today()->addDays(8), 'lieu' => 'Assinie',
             'participants' => 6, 'type_trajet' => 'aller_retour', 'message' => 'Un van pour 6 personnes, rassemblement à Cocody.', 'statut' => 'nouveau', 'created_at' => now(),
-            ...($complet ? ['type_evenement' => 'sortie', 'heure_depart' => '08:00', 'heure_retour' => '18:00', 'points_ramassage' => "Cocody, pharmacie Saint-Jean : 3 personnes\nYopougon, Siporex : 1 personne\nMarcory, grand marché : 2 personnes", 'deroulement' => 'Déjeuner puis plage, le chauffeur attend sur place.'] : [])]);
+            ...($complet ? ['type_evenement' => 'sortie', 'heure_depart' => '08:00', 'heure_retour' => '18:00', 'points_ramassage' => "Cocody, pharmacie Saint-Jean à 08h00 : 3 personnes\nBingerville, mairie à 08h25 : 1 personne\nMarcory, grand marché à 09h00 : 2 personnes", 'deroulement' => 'Déjeuner puis plage, le chauffeur attend sur place.'] : [])]);
     }
 }

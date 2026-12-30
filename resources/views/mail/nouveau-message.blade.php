@@ -13,7 +13,10 @@
 **Lieu :** {{ $m->lieu ?: 'non précisé' }}<br>
 **Participants attendus :** {{ $m->participants ? number_format($m->participants, 0, ',', ' ') : 'non précisé' }}<br>
 **Horaires :** {{ \App\Support\DemandeTransport::horaires($m) ?? 'non précisés' }}<br>
-**Ramassage :** {{ $m->points_ramassage ? implode(' ; ', preg_split('/\s*\R\s*/u', trim($m->points_ramassage))) : 'non précisé' }}<br>
+@if ($m->ouverture)
+**Réservations :** {{ \App\Support\DemandeTransport::OUVERTURES[$m->ouverture] ?? $m->ouverture }}<br>
+@endif
+**Ramassage :** {{ $m->cotatrans_gere ? 'le client laisse CotaTrans gérer et attend une proposition. Quartiers : '.$m->quartiers : ($m->points_ramassage ? implode(' ; ', preg_split('/\s*\R\s*/u', trim($m->points_ramassage))) : 'non précisé') }}<br>
 @else
 **Sujet :** {{ $m->sujet ?: '—' }}<br>
 @endif

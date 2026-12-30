@@ -4,15 +4,21 @@ namespace App\Actions\Messages;
 
 use App\Models\Evenement;
 use App\Models\Message;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
  * Crée un événement en brouillon à partir d'une demande (organisateur ou contact).
- * L'admin le complète ensuite (affiche, départs, tarifs) avant de le publier.
+ * Le trajet du client (départ, arrêts, heures, retour) est repris. L'admin ajoute l'affiche et les prix avant de publier.
  */
 class CreerEvenementBrouillon
 {
     public function handle(Message $message): Evenement
+    {
+        return DB::transaction(fn () => $this->creer(Message::whereKey($message->id)->lockForUpdate()->firstOrFail()));
+    }
+
+    private function creer(Message $message): Evenement
     {
         if ($message->evenementCree) {
             return $message->evenementCree;
@@ -26,12 +32,9 @@ class CreerEvenementBrouillon
             $slug = $base.'-'.$i++;
         }
 
-        $debut = $message->date_evenement
-            ? $message->date_evenement->copy()->setTime(20, 0)
-            : now()->addDays(30)->setTime(20, 0);
-
         $description = collect([
             $message->message,
+            $message->deroulement,
             $message->organisation ? 'Organisateur : '.$message->organisation : null,
             $message->participants ? 'Participants attendus : '.$message->participants : null,
         ])->filter()->implode("\n\n");
@@ -43,7 +46,8 @@ class CreerEvenementBrouillon
             'description' => $description ?: null,
             'lieu' => $message->lieu ?: 'À préciser',
             'ville' => 'Abidjan',
-            'debut_at' => $debut,
+            'debut_at' => RemplirTrajet::debutAt($message),
+            'visibilite' => $message->ouverture === 'prive' ? 'prive' : 'public',
             'statut' => 'brouillon',
         ]);
 
@@ -51,6 +55,8 @@ class CreerEvenementBrouillon
             'evenement_id' => $evenement->id,
             'statut' => $message->statut === 'nouveau' ? 'en_cours' : $message->statut,
         ]);
+
+        app(RemplirTrajet::class)->handle($message, $evenement);
 
         return $evenement;
     }

@@ -98,27 +98,43 @@ class Lot52InfosDemandeTest extends TestCase
         Mail::fake();
         // Ancienne demande : deux quartiers en texte libre, sans nombre. On demande seulement la répartition.
         $m = $this->ancienne(['participants' => 3, 'type_evenement' => 'sortie', 'heure_depart' => '08:00', 'heure_retour' => '18:00', 'deroulement' => 'Plage', 'points_ramassage' => "Cocody\r\nBingerville, mairie"]);
-        $this->assertSame(['points_ramassage' => 'Combien de personnes montent à chaque point de ramassage ?'], DemandeTransport::manquants($m));
+        $this->assertSame(['points_ramassage'], array_keys(DemandeTransport::manquants($m)));
+        $this->assertStringContainsString('à quelle heure passer', DemandeTransport::manquants($m)['points_ramassage']);
 
-        $f = $this->ouvrir($m)->assertSet('arrets', [['lieu' => 'Cocody', 'nb' => ''], ['lieu' => 'Bingerville, mairie', 'nb' => '']])
+        $f = $this->ouvrir($m)->assertSet('arrets', [['lieu' => 'Cocody', 'heure' => '', 'nb' => ''], ['lieu' => 'Bingerville, mairie', 'heure' => '', 'nb' => '']])
+            ->assertSee('Point de départ')->assertSee('Heure de passage')
             ->set('arrets.0.nb', '1')->set('arrets.1.nb', '1')
-            ->call('ajouterArret')->call('enregistrer')->assertHasErrors('arrets.2.lieu')
+            ->call('ajouterArret')->call('enregistrer')->assertHasErrors(['arrets.1.heure', 'arrets.2.lieu', 'arrets.2.heure'])->assertHasNoErrors('arrets.0.heure')
+            ->set('arrets.1.heure', '09:00')->set('arrets.2.heure', '08:20')
             ->set('arrets.2.lieu', 'Marcory <script>alert(1)</script>')->set('arrets.2.nb', '5')->call('enregistrer')->assertHasErrors('arrets')
-            ->set('arrets.2.nb', '-1')->call('enregistrer')->assertHasErrors('arrets.2.nb');
+            ->set('arrets.2.nb', '-1')->call('enregistrer')->assertHasErrors('arrets.2.nb')
+            ->set('arrets.2.nb', '1')->set('arrets.2.heure', '07:30')->call('enregistrer')->assertHasErrors('arrets.2.heure')->assertSee('avant le départ (08h00)');
         $this->assertNull($m->fresh()->complete_at);
-        $f->set('arrets.2.nb', '1')->call('enregistrer')->assertHasNoErrors()->assertSet('envoye', true);
+        $f->set('arrets.2.heure', '08:20')->call('enregistrer')->assertHasNoErrors()->assertSet('envoye', true);
 
+        // Les arrêts sont rangés dans l'ordre de passage.
         $m->refresh();
-        $this->assertSame("Cocody : 1 personne\nBingerville, mairie : 1 personne\nMarcory alert(1) : 1 personne", $m->points_ramassage);
+        $this->assertSame("Cocody à 08h00 : 1 personne\nMarcory alert(1) à 08h20 : 1 personne\nBingerville, mairie à 09h00 : 1 personne", $m->points_ramassage);
         $this->assertSame([], DemandeTransport::manquants($m));
         $modele = RepondreMessage::modele($m);
-        $this->assertStringContainsString('3 points de ramassage vers Assinie', $modele);
-        $this->assertStringContainsString('- Ramassage : Cocody : 1 personne ; Bingerville, mairie : 1 personne', $modele);
-        Mail::assertSent(NouveauMessage::class, fn ($mail) => str_contains($mail->render(), 'Cocody : 1 personne ; Bingerville'));
+        $this->assertStringContainsString('- Trajet : Cocody vers Assinie, avec 2 arrêts en route', $modele);
+        $this->assertStringContainsString('- Ramassage : Cocody à 08h00 : 1 personne ; Marcory', $modele);
+        Mail::assertSent(NouveauMessage::class, fn ($mail) => str_contains($mail->render(), 'Bingerville, mairie à 09h00 : 1 personne'));
 
-        // La page rouverte retrouve chaque ligne ; en retirer une garde les autres.
-        $this->ouvrir($m)->assertSet('arrets.2.nb', '1')->call('retirerArret', 0)->assertSet('arrets.0', ['lieu' => 'Bingerville, mairie', 'nb' => '1'])
-            ->call('retirerArret', 0)->call('retirerArret', 0)->assertCount('arrets', 1);
+        // La page rouverte retrouve chaque arrêt ; le point de départ ne se retire pas.
+        $this->ouvrir($m)->assertSet('arrets.1.heure', '08:20')->call('retirerArret', 1)->assertSet('arrets.1', ['lieu' => 'Bingerville, mairie', 'heure' => '09:00', 'nb' => '1'])
+            ->call('retirerArret', 0)->assertCount('arrets', 2)->call('retirerArret', 1)->assertCount('arrets', 1)->assertSet('arrets.0.lieu', 'Cocody');
+    }
+
+    public function test_horaires_inconnus_et_trajet_de_nuit(): void
+    {
+        Mail::fake();
+        $m = $this->ancienne(['participants' => 3, 'type_evenement' => 'sortie', 'points_ramassage' => 'Cocody', 'date_retour' => today()->addDays(4)]);
+        $f = $this->ouvrir($m)->call('ajouterArret')->set('arrets.1.lieu', 'Marcory')->set('horaires_inconnus', true)->call('enregistrer')->assertHasNoErrors()->assertSet('envoye', true);
+        $this->assertSame("Cocody\nMarcory", $m->fresh()->points_ramassage);
+
+        $this->ouvrir($m->fresh())->set('heure_depart', '23:30')->set('heure_retour', '12:00')->set('arrets.1.heure', '00:10')->call('enregistrer')->assertHasNoErrors();
+        $this->assertSame("Cocody à 23h30\nMarcory à 00h10", $m->fresh()->points_ramassage);
     }
 
     public function test_le_lien_est_protege_et_ferme_quand_la_demande_est_finie(): void

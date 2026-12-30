@@ -87,7 +87,9 @@ class MessageResource extends Resource
                     TextEntry::make('lieu')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('type_trajet')->label('Type de trajet')->formatStateUsing(fn (?string $state) => ['aller_retour' => 'Aller et retour', 'aller_simple' => 'Aller seulement', 'a_definir' => 'À définir'][$state] ?? '—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('horaires')->label('Horaires')->state(fn (?Message $record) => $record ? DemandeTransport::horaires($record) : null)->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
-                    TextEntry::make('points_ramassage')->label('Points de ramassage')->placeholder('—')->extraAttributes(['style' => 'white-space:pre-line'])->visible(fn (?Message $record) => $record?->estOrganisateur()),
+                    TextEntry::make('points_ramassage')->label('Points de ramassage')->placeholder('—')->extraAttributes(['style' => 'white-space:pre-line'])->visible(fn (?Message $record) => $record?->estOrganisateur() && ! $record->cotatrans_gere),
+                    TextEntry::make('quartiers')->label('Ramassage : le client laisse CotaTrans gérer')->color('warning')->extraAttributes(['style' => 'white-space:pre-line'])
+                        ->helperText('Proposez-lui les points, les arrêts et les heures dans votre réponse.')->visible(fn (?Message $record) => (bool) $record?->cotatrans_gere),
                     TextEntry::make('budget')->label('Budget indicatif')->formatStateUsing(fn ($state) => $state ? number_format((int) $state, 0, ',', ' ').' FCFA' : '—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('participants')->label('Participants')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('sujet')->placeholder('—')->visible(fn (?Message $record) => ! $record?->estOrganisateur()),
@@ -105,6 +107,8 @@ class MessageResource extends Resource
             Section::make('Suivi')
                 ->schema([
                     Select::make('statut')->options(self::STATUTS)->required(),
+                    Select::make('ouverture')->label('Qui réserve les places ?')->options(DemandeTransport::OUVERTURES)->placeholder('Selon le type d’événement')
+                        ->helperText('« Un seul groupe » : pas d’événement à créer, répondez avec un prix. Les autres choix affichent « Créer l’événement ».')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     Textarea::make('note_interne')->label('Note interne')->rows(3)
                         ->helperText('Visible uniquement par l’équipe (négociation, prix proposé…).'),
                 ])
@@ -232,18 +236,33 @@ class MessageResource extends Resource
             ->label(fn (Message $record) => $record->evenement_id ? 'Voir l’événement' : 'Créer l’événement')
             ->icon(fn (Message $record) => $record->evenement_id ? 'heroicon-o-arrow-top-right-on-square' : 'heroicon-o-document-plus')
             ->color('info')
+            // Sortie privée d'un seul groupe : un prix suffit, pas d'événement.
+            ->visible(fn (Message $record) => $record->evenement_id || ! $record->estOrganisateur() || ! DemandeTransport::estPrive($record))
             ->requiresConfirmation(fn (Message $record) => ! $record->evenement_id)
             ->modalHeading('Créer l’événement en brouillon ?')
-            ->modalDescription(fn (Message $record) => (DemandeTransport::estPrive($record) ? 'Cette demande ressemble à un trajet privé : un événement ne sert que si des gens doivent réserver leur place sur le site. ' : '').'Un brouillon est créé avec les infos de la demande (nom, date, lieu, description). Un admin le complète ensuite : affiche, départs, tarifs, puis publication.')
+            ->modalDescription(fn (Message $record) => 'Un brouillon '.($record->ouverture === 'prive' ? 'privé (réservation avec un lien) ' : '').'est rempli avec la demande : nom, date, lieu, description'.($record->points_ramassage || $record->cotatrans_gere ? ', départ, arrêts et heures' : '').'. Il vous reste l’affiche, les prix et la publication. Rien n’est visible sur le site avant.')
             ->modalSubmitActionLabel('Créer le brouillon')
             ->action(function (Message $record, CreerEvenementBrouillon $creer, Component $livewire) {
                 $existait = (bool) $record->evenement_id;
                 $evt = $creer->handle($record);
                 if (! $existait) {
-                    Notification::make()->title('Brouillon créé : '.$evt->titre)->body('Complète-le puis publie-le.')->success()->send();
+                    Notification::make()->title('Brouillon créé : '.$evt->titre)->body(self::resteAFaire($record->fresh(), $evt))->success()->persistent()->send();
                 }
                 $livewire->redirect(EvenementResource::getUrl('edit', ['record' => $evt]));
             });
+    }
+
+    /** Ce que l'équipe doit encore faire sur le brouillon, d'après ce qui a pu être rempli. */
+    private static function resteAFaire(Message $m, \App\Models\Evenement $evt): string
+    {
+        $depart = $evt->departs()->withCount('tarifs')->first();
+        if (! $depart) {
+            return 'Aucun point de ramassage reconnu dans la demande : ajoutez un départ, puis publiez.';
+        }
+
+        return 'Départ rempli avec '.$depart->tarifs_count.' point'.($depart->tarifs_count > 1 ? 's' : '').' de ramassage'.($m->cotatrans_gere ? ', à vérifier : c’est une proposition d’après les quartiers du client' : '').'. '
+            .($m->participants > $depart->places_total ? $m->participants.' personnes attendues : prévoyez plusieurs véhicules. ' : '')
+            .'Mettez les prix, passez le départ à « Ouvert », puis publiez.';
     }
 
     public static function getPages(): array

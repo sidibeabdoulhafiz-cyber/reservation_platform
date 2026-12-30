@@ -24,6 +24,13 @@ final class DemandeTransport
     /** Événements ouverts au public : chacun réserve sa place sur le site. Les autres sont des trajets privés, avec un prix pour le groupe. */
     private const PUBLICS = ['concert', 'festival', 'match', 'soiree'];
 
+    /** Qui réserve les places. « groupe » : pas d'événement sur le site ; « prive » : événement caché, avec un lien pour les invités. */
+    public const OUVERTURES = [
+        'groupe' => 'Un seul groupe : je réserve pour tout le monde',
+        'prive' => 'Sur invitation : chaque invité réserve avec un lien privé',
+        'public' => 'Ouvert à tous : chacun réserve sur le site',
+    ];
+
     public const TRAJETS = ['aller_retour' => 'Aller et retour', 'aller_simple' => 'Aller seulement', 'a_definir' => 'À définir'];
 
     /** Durée de validité du lien envoyé au client. */
@@ -32,9 +39,19 @@ final class DemandeTransport
     /** Trajet privé : un seul groupe, qui paie le véhicule. Sans type connu (anciennes demandes), on se fie au nombre de personnes. */
     public static function estPrive(Message $m): bool
     {
+        if ($m->ouverture) {
+            return $m->ouverture === 'groupe';
+        }
+
         return $m->type_evenement
-            ? ! in_array($m->type_evenement, self::PUBLICS, true)
+            ? self::ouverturePour($m->type_evenement) === 'groupe'
             : $m->participants !== null && $m->participants <= 60;
+    }
+
+    /** Réponse la plus probable selon le type d'événement ; le client peut la changer. */
+    public static function ouverturePour(string $type): string
+    {
+        return in_array($type, self::PUBLICS, true) ? 'public' : 'groupe';
     }
 
     /** @return array<string, string> champ => question à poser au client */
@@ -48,44 +65,57 @@ final class DemandeTransport
             'date_evenement' => 'Quelle est la date ?',
             'lieu' => 'Où allez-vous exactement ?',
             'participants' => 'Combien de personnes voyagent ?',
-            'points_ramassage' => self::nombresManquants($m)
-                ? 'Combien de personnes montent à chaque point de ramassage ?'
-                : 'Quels sont les points de ramassage, et combien de personnes montent à chacun ? (quartier et repère précis)',
+            'points_ramassage' => self::arretsIncomplets($m)
+                ? 'Pour chaque point de ramassage : combien de personnes montent, et à quelle heure passer ?'
+                : 'D’où partez-vous, et y a-t-il d’autres points de ramassage en route ? (quartier et repère précis, heure, nombre de personnes)',
             'heure_depart' => 'À quelle heure voulez-vous partir ?',
             'heure_retour' => 'À quelle heure voulez-vous rentrer, et quel jour ?',
             'deroulement' => 'Comment va se dérouler la journée ? (programme, arrêts, attente du chauffeur sur place)',
         ];
+        if ($m->cotatrans_gere) {   // CotaTrans propose les points et les heures : seulement de quoi faire la proposition
+            unset($questions['points_ramassage'], $questions['heure_depart']);
+            $questions += [
+                'quartiers' => 'Dans quels quartiers habitent les personnes à prendre ?',
+                'heure_arrivee' => 'À quelle heure devez-vous être sur place ?',
+            ];
+        }
         if ($m->type_trajet === 'aller_simple') {
             unset($questions['heure_retour']);
         }
 
-        return array_filter($questions, fn ($q, $champ) => blank($m->{$champ}) || ($champ === 'points_ramassage' && self::nombresManquants($m)), ARRAY_FILTER_USE_BOTH);
+        return array_filter($questions, fn ($q, $champ) => blank($m->{$champ}) || ($champ === 'points_ramassage' && self::arretsIncomplets($m)), ARRAY_FILTER_USE_BOTH);
     }
 
     /**
-     * Points de ramassage, un par ligne : « Cocody, pharmacie Saint-Jean : 2 personnes ». Le nombre est facultatif.
+     * Le point de départ, puis les arrêts en route, un par ligne : « Marcory, grand marché à 08h30 : 2 personnes ».
+     * L'heure et le nombre sont facultatifs. L'heure de la première ligne est l'heure de départ de la demande.
      *
-     * @return list<array{lieu: string, nb: string}>
+     * @return list<array{lieu: string, heure: string, nb: string}>
      */
     public static function arrets(?string $texte): array
     {
-        return collect(preg_split('/\R/u', (string) $texte))->map(fn ($l) => trim($l))->filter()
-            ->map(fn ($l) => preg_match('/^(.+?)\s*:\s*(\d+) personnes?$/u', $l, $x) ? ['lieu' => $x[1], 'nb' => $x[2]] : ['lieu' => $l, 'nb' => ''])
-            ->values()->all();
+        return collect(preg_split('/\R/u', (string) $texte))->map(fn ($l) => trim($l))->filter()->values()
+            ->map(function (string $l, int $i) {
+                preg_match('/^(.+?)(?: à ([01]\d|2[0-3])h([0-5]\d))?(?:\s*:\s*(\d+) personnes?)?$/u', $l, $x, PREG_UNMATCHED_AS_NULL);
+
+                return ['lieu' => $x[1] ?? $l, 'heure' => $i > 0 && isset($x[2]) ? $x[2].':'.$x[3] : '', 'nb' => (string) ($x[4] ?? '')];
+            })->all();
     }
 
-    /** @param  list<array{lieu: string, nb: int|string|null}>  $arrets */
+    /** @param  list<array{lieu: string, heure: ?string, nb: int|string|null}>  $arrets */
     public static function texteArrets(array $arrets): string
     {
-        return collect($arrets)->map(fn (array $a) => $a['lieu'].($a['nb'] ? ' : '.(int) $a['nb'].' personne'.((int) $a['nb'] > 1 ? 's' : '') : ''))->implode("\n");
+        return collect($arrets)->map(fn (array $a) => $a['lieu'].($a['heure'] ? ' à '.str_replace(':', 'h', $a['heure']) : '')
+            .($a['nb'] ? ' : '.(int) $a['nb'].' personne'.((int) $a['nb'] > 1 ? 's' : '') : ''))->implode("\n");
     }
 
-    /** Petit groupe, plusieurs points, mais on ne sait pas combien de personnes montent à chacun. */
-    private static function nombresManquants(Message $m): bool
+    /** Petit groupe avec des arrêts en route, mais il manque le nombre de personnes ou une heure de passage. */
+    private static function arretsIncomplets(Message $m): bool
     {
-        $arrets = self::arrets($m->points_ramassage);
+        $arrets = collect(self::arrets($m->points_ramassage));
 
-        return count($arrets) > 1 && self::estPrive($m) && collect($arrets)->contains('nb', '');
+        return $arrets->count() > 1 && self::estPrive($m)
+            && ($arrets->contains('nb', '') || ($m->heure_depart && $arrets->skip(1)->contains('heure', '')));
     }
 
     /** Le client peut encore compléter : demande ouverte et date non passée. */
@@ -115,6 +145,7 @@ final class DemandeTransport
             .($lien
                 ? "Le plus simple est de compléter votre demande ici, en 2 minutes et sans compte :\n{$lien}\n\nVous pouvez aussi répondre à ce message."
                 : 'Le plus simple est de compléter votre demande avec le bouton ci-dessous, en 2 minutes et sans compte.')
+            .(isset(self::manquants($m)['points_ramassage']) ? "\n\nVous ne savez pas où ni à quelle heure prendre tout le monde ? Choisissez « Je laisse CotaTrans gérer » : nous vous ferons une proposition." : '')
             .($proche ? "\n\nVotre départ approche : merci de nous répondre dès aujourd’hui." : '')
             ."\n\nBien cordialement,\nL’équipe CotaTrans";
     }
@@ -140,6 +171,8 @@ final class DemandeTransport
         $h = fn (?string $v) => $v ? str_replace(':', 'h', $v) : null;
         $retour = $m->type_trajet === 'aller_simple' ? null : trim(($m->date_retour ? 'le '.$m->date_retour->format('d/m/Y').' ' : '').($m->heure_retour ? 'à '.$h($m->heure_retour) : ''));
 
-        return collect([$m->heure_depart ? 'Départ à '.$h($m->heure_depart) : null, $retour ? 'retour '.$retour : null])->filter()->implode(' · ') ?: null;
+        $texte = collect([$m->heure_depart ? 'Départ à '.$h($m->heure_depart) : null, $m->heure_arrivee ? 'sur place à '.$h($m->heure_arrivee) : null, $retour ? 'retour '.$retour : null])->filter()->implode(' · ');
+
+        return $texte === '' ? null : mb_strtoupper(mb_substr($texte, 0, 1)).mb_substr($texte, 1);
     }
 }
