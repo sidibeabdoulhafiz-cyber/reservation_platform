@@ -13,7 +13,7 @@
 **Lieu :** {{ $m->lieu ?: 'non précisé' }}<br>
 **Participants attendus :** {{ $m->participants ? number_format($m->participants, 0, ',', ' ') : 'non précisé' }}<br>
 **Horaires :** {{ \App\Support\DemandeTransport::horaires($m) ?? 'non précisés' }}<br>
-**Ramassage :** {{ $m->points_ramassage ?: 'non précisé' }}<br>
+**Ramassage :** {{ $m->points_ramassage ? implode(' ; ', preg_split('/\s*\R\s*/u', trim($m->points_ramassage))) : 'non précisé' }}<br>
 @else
 **Sujet :** {{ $m->sujet ?: '—' }}<br>
 @endif

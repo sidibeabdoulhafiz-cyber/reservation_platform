@@ -36,9 +36,10 @@ class CompleterDemande extends Component
 
         $this->messageId = $message->id;
         $this->exemple = request()->boolean('exemple');
-        foreach (['type_evenement', 'evenement', 'lieu', 'participants', 'heure_depart', 'heure_retour', 'points_ramassage', 'deroulement', 'budget'] as $champ) {
+        foreach (['type_evenement', 'evenement', 'lieu', 'participants', 'heure_depart', 'heure_retour', 'deroulement', 'budget'] as $champ) {
             $this->{$champ} = (string) $message->{$champ};
         }
+        $this->arrets = DemandeTransport::arrets($message->points_ramassage) ?: $this->arrets;
         $this->type_trajet = $message->type_trajet ?: 'aller_retour';
         $this->date_evenement = (string) $message->date_evenement?->toDateString();
         $this->date_retour = (string) $message->date_retour?->toDateString();

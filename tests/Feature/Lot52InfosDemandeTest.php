@@ -42,10 +42,10 @@ class Lot52InfosDemandeTest extends TestCase
     {
         Mail::fake();
         $f = Livewire::test(Organisateurs::class)->set('nom', 'Awa')->set('email', 'awa@exemple.test')->set('tel', '0700000000')->set('evenement', 'Sortie')
-            ->call('envoyer')->assertHasErrors(['type_evenement', 'date_evenement', 'lieu', 'participants', 'heure_depart', 'heure_retour', 'points_ramassage']);
+            ->call('envoyer')->assertHasErrors(['type_evenement', 'date_evenement', 'lieu', 'participants', 'heure_depart', 'heure_retour', 'arrets.0.lieu']);
 
         $jour = today()->addDays(5)->toDateString();
-        $f->set('type_evenement', 'sortie')->set('date_evenement', $jour)->set('lieu', 'Assinie')->set('participants', '6')->set('points_ramassage', 'Cocody')
+        $f->set('type_evenement', 'sortie')->set('date_evenement', $jour)->set('lieu', 'Assinie')->set('participants', '6')->set('arrets.0.lieu', 'Cocody')
             ->set('heure_depart', '20:00')->set('heure_retour', '03:00')->call('envoyer')->assertHasErrors('heure_retour');   // après minuit : il faut la date du lendemain
         $f->set('date_retour', today()->addDays(6)->toDateString())->set('deroulement', '<script>alert(1)</script>Journée à la plage')->call('envoyer')->assertHasNoErrors()->assertSet('envoye', true);
 
@@ -76,7 +76,7 @@ class Lot52InfosDemandeTest extends TestCase
 
         $this->get(DemandeTransport::lien($m))->assertOk()->assertSee('Complétez votre demande')->assertDontSee('awa@exemple.test')->assertDontSee('0700000000')->assertSee('noindex', false);
         $this->ouvrir($m)->assertSet('lieu', 'Assinie')->assertSet('participants', '6')
-            ->set('type_evenement', 'anniversaire')->set('points_ramassage', 'Cocody, Saint-Jean')->set('heure_depart', '08:00')->set('heure_retour', '18:00')
+            ->set('type_evenement', 'anniversaire')->set('arrets.0.lieu', 'Cocody, Saint-Jean')->set('heure_depart', '08:00')->set('heure_retour', '18:00')
             ->set('participants', '8')->set('deroulement', 'Déjeuner puis plage')->call('enregistrer')->assertHasNoErrors()->assertSet('envoye', true);
 
         $m->refresh();
@@ -91,6 +91,34 @@ class Lot52InfosDemandeTest extends TestCase
         $this->assertStringContainsString('Prix total', $modele);
         $this->actingAs($admin);
         Livewire::test(ManageMessages::class)->loadTable()->assertTableActionHidden('infos', $m)->assertSee('Complétée par le client')->mountTableAction('edit', $m)->assertMountedActionModalSee('Cocody, Saint-Jean');
+    }
+
+    public function test_plusieurs_points_de_ramassage_avec_le_nombre_de_personnes(): void
+    {
+        Mail::fake();
+        // Ancienne demande : deux quartiers en texte libre, sans nombre. On demande seulement la répartition.
+        $m = $this->ancienne(['participants' => 3, 'type_evenement' => 'sortie', 'heure_depart' => '08:00', 'heure_retour' => '18:00', 'deroulement' => 'Plage', 'points_ramassage' => "Cocody\r\nBingerville, mairie"]);
+        $this->assertSame(['points_ramassage' => 'Combien de personnes montent à chaque point de ramassage ?'], DemandeTransport::manquants($m));
+
+        $f = $this->ouvrir($m)->assertSet('arrets', [['lieu' => 'Cocody', 'nb' => ''], ['lieu' => 'Bingerville, mairie', 'nb' => '']])
+            ->set('arrets.0.nb', '1')->set('arrets.1.nb', '1')
+            ->call('ajouterArret')->call('enregistrer')->assertHasErrors('arrets.2.lieu')
+            ->set('arrets.2.lieu', 'Marcory <script>alert(1)</script>')->set('arrets.2.nb', '5')->call('enregistrer')->assertHasErrors('arrets')
+            ->set('arrets.2.nb', '-1')->call('enregistrer')->assertHasErrors('arrets.2.nb');
+        $this->assertNull($m->fresh()->complete_at);
+        $f->set('arrets.2.nb', '1')->call('enregistrer')->assertHasNoErrors()->assertSet('envoye', true);
+
+        $m->refresh();
+        $this->assertSame("Cocody : 1 personne\nBingerville, mairie : 1 personne\nMarcory alert(1) : 1 personne", $m->points_ramassage);
+        $this->assertSame([], DemandeTransport::manquants($m));
+        $modele = RepondreMessage::modele($m);
+        $this->assertStringContainsString('3 points de ramassage vers Assinie', $modele);
+        $this->assertStringContainsString('- Ramassage : Cocody : 1 personne ; Bingerville, mairie : 1 personne', $modele);
+        Mail::assertSent(NouveauMessage::class, fn ($mail) => str_contains($mail->render(), 'Cocody : 1 personne ; Bingerville'));
+
+        // La page rouverte retrouve chaque ligne ; en retirer une garde les autres.
+        $this->ouvrir($m)->assertSet('arrets.2.nb', '1')->call('retirerArret', 0)->assertSet('arrets.0', ['lieu' => 'Bingerville, mairie', 'nb' => '1'])
+            ->call('retirerArret', 0)->call('retirerArret', 0)->assertCount('arrets', 1);
     }
 
     public function test_le_lien_est_protege_et_ferme_quand_la_demande_est_finie(): void

@@ -106,7 +106,7 @@ class Lot53ExemplesEmailsTest extends TestCase
         $this->get(str_replace('exemple=1', 'exemple=0', $lien))->assertForbidden();
         Livewire::withQueryParams(['exemple' => 1])->test(CompleterDemande::class, ['message' => $m])->assertSet('exemple', true)
             ->set('type_evenement', 'sortie')->set('date_evenement', today()->addDays(3)->toDateString())->set('lieu', 'Assinie')->set('participants', '6')
-            ->set('heure_depart', '08:00')->set('heure_retour', '18:00')->set('points_ramassage', 'Cocody')->call('enregistrer')->assertHasNoErrors()->assertSet('envoye', true);
+            ->set('heure_depart', '08:00')->set('heure_retour', '18:00')->set('arrets.0.lieu', 'Cocody')->call('enregistrer')->assertHasNoErrors()->assertSet('envoye', true);
         $this->assertNull($m->fresh()->complete_at);
         $this->assertNull($m->fresh()->heure_depart);
 

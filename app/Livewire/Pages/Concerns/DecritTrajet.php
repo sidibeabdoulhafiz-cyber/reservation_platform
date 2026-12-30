@@ -29,11 +29,30 @@ trait DecritTrajet
     /** Le client ne connaît pas encore ses horaires : il peut envoyer quand même. */
     public bool $horaires_inconnus = false;
 
-    public string $points_ramassage = '';
+    public const ARRETS_MAX = 15;
+
+    /** Un point de ramassage par ligne, avec le nombre de personnes qui y montent. */
+    public array $arrets = [['lieu' => '', 'nb' => '']];
 
     public string $deroulement = '';
 
     public string $budget = '';
+
+    public function ajouterArret(): void
+    {
+        if (count($this->arrets) < self::ARRETS_MAX) {
+            $this->arrets[] = ['lieu' => '', 'nb' => ''];
+        }
+    }
+
+    public function retirerArret(int $i): void
+    {
+        if (count($this->arrets) > 1) {
+            unset($this->arrets[$i]);
+            $this->arrets = array_values($this->arrets);
+            $this->resetErrorBag();
+        }
+    }
 
     protected function reglesTrajet(): array
     {
@@ -50,7 +69,10 @@ trait DecritTrajet
             'heure_depart' => [$horaire, 'date_format:H:i'],
             'date_retour' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_evenement'],
             'heure_retour' => [$retour, 'date_format:H:i'],
-            'points_ramassage' => ['required', 'string', 'max:1000'],
+            'arrets' => ['required', 'array', 'list', 'min:1', 'max:'.self::ARRETS_MAX],
+            'arrets.*' => ['array:lieu,nb'],
+            'arrets.*.lieu' => ['required', 'string', 'max:200'],
+            'arrets.*.nb' => ['nullable', 'integer', 'min:1', 'max:1000000'],
             'deroulement' => ['nullable', 'string', 'max:3000'],
             'budget' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
         ];
@@ -68,7 +90,9 @@ trait DecritTrajet
             'heure_depart.required' => 'Indiquez l’heure de départ, ou cochez la case en dessous.',
             'heure_retour.required' => 'Indiquez l’heure de retour, ou cochez la case en dessous.',
             'date_retour.after_or_equal' => 'Le retour ne peut pas être avant l’aller.',
-            'points_ramassage.required' => 'Indiquez au moins un quartier de départ.',
+            'arrets.*.lieu.required' => 'Indiquez le quartier, ou retirez cette ligne.',
+            'arrets.*.lieu.max' => 'Trop long : mettez seulement le quartier et un repère.',
+            'arrets.*.nb.*' => 'Nombre invalide.',
         ];
     }
 
@@ -83,6 +107,19 @@ trait DecritTrajet
             throw ValidationException::withMessages(['heure_retour' => 'Le retour est avant le départ. Si vous rentrez après minuit, mettez la date du lendemain.']);
         }
 
+        $arrets = collect($d['arrets'])->map(fn (array $a) => ['lieu' => trim(preg_replace('/\s+/u', ' ', strip_tags($a['lieu']))), 'nb' => (int) ($a['nb'] ?? 0)])->filter(fn (array $a) => $a['lieu'] !== '')->values();
+        if ($arrets->isEmpty()) {
+            throw ValidationException::withMessages(['arrets.0.lieu' => 'Indiquez au moins un quartier de départ.']);
+        }
+        if ($arrets->count() === 1) {
+            $arrets = $arrets->map(fn (array $a) => [...$a, 'nb' => 0]);   // tout le monde monte au même endroit
+        }
+        $total = $arrets->sum('nb');
+        $complets = $arrets->every(fn (array $a) => $a['nb'] > 0);
+        if ($arrets->count() > 1 && ($total > (int) $d['participants'] || ($complets && $total !== (int) $d['participants']))) {
+            throw ValidationException::withMessages(['arrets' => 'Vous avez indiqué '.$d['participants'].' personne'.($d['participants'] > 1 ? 's' : '').' au total, mais '.$total.' sur les points de ramassage. Corrigez l’un des deux.']);
+        }
+
         return [
             'type_evenement' => $d['type_evenement'],
             'evenement' => $texte('evenement'),
@@ -93,7 +130,7 @@ trait DecritTrajet
             'heure_depart' => $d['heure_depart'] ?: null,
             'date_retour' => $retourAutreJour ? $d['date_retour'] : null,
             'heure_retour' => $avecRetour ? ($d['heure_retour'] ?: null) : null,
-            'points_ramassage' => $texte('points_ramassage'),
+            'points_ramassage' => DemandeTransport::texteArrets($arrets->all()),
             'deroulement' => $texte('deroulement'),
             'budget' => $d['budget'] !== '' && $d['budget'] !== null ? (int) $d['budget'] : null,
         ];

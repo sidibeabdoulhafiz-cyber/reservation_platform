@@ -33,7 +33,7 @@ class SiteVitrineTest extends TestCase
             ->set('nom', 'Koffi Yao')->set('email', 'koffi@exemple.com')->set('tel', '07 00 00 00 01')
             ->set('evenement', 'Festival des grillades')->set('date_evenement', now()->addMonth()->toDateString())
             ->set('lieu', 'Stade FHB')->set('participants', '3000')->set('type_evenement', 'festival')
-            ->set('heure_depart', '14:00')->set('heure_retour', '23:00')->set('points_ramassage', "Yopougon, Siporex\nAbobo, mairie")->set('message', 'Public surtout à Yopougon.')
+            ->set('heure_depart', '14:00')->set('heure_retour', '23:00')->set('arrets', [['lieu' => 'Yopougon, Siporex', 'nb' => ''], ['lieu' => 'Abobo, mairie', 'nb' => '']])->set('message', 'Public surtout à Yopougon.')
             ->call('envoyer')
             ->assertHasNoErrors()
             ->assertSet('envoye', true)

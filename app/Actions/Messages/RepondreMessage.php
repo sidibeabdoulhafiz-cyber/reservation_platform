@@ -33,11 +33,15 @@ class RepondreMessage
         $prenom = (string) str($m->nom)->before(' ');
 
         if ($m->estOrganisateur() && DemandeTransport::estPrive($m)) {
+            $arrets = preg_split('/\s*\R\s*/u', (string) $m->points_ramassage, -1, PREG_SPLIT_NO_EMPTY);
             $quand = $m->date_evenement ? ' le '.DemandeTransport::jour($m) : '';
 
             return "Bonjour {$prenom},\n\n"
                 ."Merci pour votre demande de transport pour « {$m->evenement} »{$quand}. Voici notre proposition, pour votre groupe uniquement :\n"
-                .'- Trajet : '.($m->points_ramassage ? str_replace(["\r", "\n"], ['', ', '], $m->points_ramassage) : '…').' vers '.($m->lieu ?: '…')."\n"
+                .'- Trajet : '.match (count($arrets)) {
+                    0 => '…', 1 => $arrets[0], default => count($arrets).' points de ramassage'
+                }.' vers '.($m->lieu ?: '…')."\n"
+                .(count($arrets) > 1 ? '- Ramassage : '.implode(' ; ', $arrets)."\n" : '')
                 .'- Horaires : '.(DemandeTransport::horaires($m) ?? '…')."\n"
                 .'- Nombre de personnes : '.($m->participants ?: '…')."\n"
                 ."- Véhicule avec chauffeur : …\n"

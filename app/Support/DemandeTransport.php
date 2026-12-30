@@ -48,7 +48,9 @@ final class DemandeTransport
             'date_evenement' => 'Quelle est la date ?',
             'lieu' => 'Où allez-vous exactement ?',
             'participants' => 'Combien de personnes voyagent ?',
-            'points_ramassage' => 'Quels sont les points de ramassage ? (quartier et repère précis)',
+            'points_ramassage' => self::nombresManquants($m)
+                ? 'Combien de personnes montent à chaque point de ramassage ?'
+                : 'Quels sont les points de ramassage, et combien de personnes montent à chacun ? (quartier et repère précis)',
             'heure_depart' => 'À quelle heure voulez-vous partir ?',
             'heure_retour' => 'À quelle heure voulez-vous rentrer, et quel jour ?',
             'deroulement' => 'Comment va se dérouler la journée ? (programme, arrêts, attente du chauffeur sur place)',
@@ -57,7 +59,33 @@ final class DemandeTransport
             unset($questions['heure_retour']);
         }
 
-        return array_filter($questions, fn ($q, $champ) => blank($m->{$champ}), ARRAY_FILTER_USE_BOTH);
+        return array_filter($questions, fn ($q, $champ) => blank($m->{$champ}) || ($champ === 'points_ramassage' && self::nombresManquants($m)), ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * Points de ramassage, un par ligne : « Cocody, pharmacie Saint-Jean : 2 personnes ». Le nombre est facultatif.
+     *
+     * @return list<array{lieu: string, nb: string}>
+     */
+    public static function arrets(?string $texte): array
+    {
+        return collect(preg_split('/\R/u', (string) $texte))->map(fn ($l) => trim($l))->filter()
+            ->map(fn ($l) => preg_match('/^(.+?)\s*:\s*(\d+) personnes?$/u', $l, $x) ? ['lieu' => $x[1], 'nb' => $x[2]] : ['lieu' => $l, 'nb' => ''])
+            ->values()->all();
+    }
+
+    /** @param  list<array{lieu: string, nb: int|string|null}>  $arrets */
+    public static function texteArrets(array $arrets): string
+    {
+        return collect($arrets)->map(fn (array $a) => $a['lieu'].($a['nb'] ? ' : '.(int) $a['nb'].' personne'.((int) $a['nb'] > 1 ? 's' : '') : ''))->implode("\n");
+    }
+
+    /** Petit groupe, plusieurs points, mais on ne sait pas combien de personnes montent à chacun. */
+    private static function nombresManquants(Message $m): bool
+    {
+        $arrets = self::arrets($m->points_ramassage);
+
+        return count($arrets) > 1 && self::estPrive($m) && collect($arrets)->contains('nb', '');
     }
 
     /** Le client peut encore compléter : demande ouverte et date non passée. */
