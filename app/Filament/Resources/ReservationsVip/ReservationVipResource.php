@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Vehicule;
 use App\Support\TransportVip;
 use BackedEnum;
+use App\Support\ExempleEmail;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Select;
@@ -104,7 +105,9 @@ class ReservationVipResource extends Resource
                             ->default(fn (ReservationVip $r) => $r->prix_final ?? $r->prix_estime),
                         Textarea::make('message')->label('Message au client (facultatif)')->rows(2)->maxLength(500),
                     ])
-                    ->action(fn (ReservationVip $r, array $data, Action $action) => static::essayer($action, fn () => app(GererReservationVip::class)->confirmer($r, (int) $data['prix'], $data['message'] ?? null, auth()->user()), 'Demande acceptée : le client peut payer')),
+                    ->extraModalFooterActions(ExempleEmail::bouton())
+                    ->action(fn (ReservationVip $r, array $data, Action $action, array $arguments) => ExempleEmail::ou($action, $arguments, fn () => GererReservationVip::emailAccepte($r, (int) $data['prix'], $data['message'] ?? null),
+                        fn () => static::essayer($action, fn () => app(GererReservationVip::class)->confirmer($r, (int) $data['prix'], $data['message'] ?? null, auth()->user()), 'Demande acceptée : le client peut payer'))),
                 Action::make('devis')->label('Envoyer un devis')->icon('heroicon-o-document-text')->color('info')
                     ->visible(fn (ReservationVip $r) => in_array($r->statut, [StatutVip::Demande, StatutVip::AttenteConfirmation, StatutVip::DevisEnvoye], true))
                     ->modalDescription(fn (ReservationVip $r) => static::dispoTexte($r))
@@ -113,7 +116,9 @@ class ReservationVipResource extends Resource
                             ->default(fn (ReservationVip $r) => $r->prix_final ?? $r->prix_estime),
                         Textarea::make('message')->label('Détail du devis (visible par le client)')->rows(3)->maxLength(1000),
                     ])
-                    ->action(fn (ReservationVip $r, array $data, Action $action) => static::essayer($action, fn () => app(GererReservationVip::class)->envoyerDevis($r, (int) $data['prix'], $data['message'] ?? null, auth()->user()), 'Devis envoyé au client')),
+                    ->extraModalFooterActions(ExempleEmail::bouton())
+                    ->action(fn (ReservationVip $r, array $data, Action $action, array $arguments) => ExempleEmail::ou($action, $arguments, fn () => GererReservationVip::emailDevis($r, (int) $data['prix'], $data['message'] ?? null),
+                        fn () => static::essayer($action, fn () => app(GererReservationVip::class)->envoyerDevis($r, (int) $data['prix'], $data['message'] ?? null, auth()->user()), 'Devis envoyé au client'))),
                 Action::make('affecter')->label('Affecter')->icon('heroicon-o-truck')->color('warning')
                     ->visible(fn (ReservationVip $r) => ! $r->statut->estFinal())
                     ->modalHeading('Affecter un véhicule et un chauffeur')
@@ -148,7 +153,9 @@ class ReservationVipResource extends Resource
                             ? 'Le client a déjà payé '.number_format($r->montantPaye(), 0, ',', ' ').' F : ses paiements passeront dans « Remboursement à faire » (Ventes → Réservations).'
                             : 'Le client est prévenu par e-mail.')
                         ->schema([Textarea::make('motif')->label('Motif (envoyé au client)')->required()->rows(2)->maxLength(500)])
-                        ->action(fn (ReservationVip $r, array $data, Action $action) => static::essayer($action, fn () => app(GererReservationVip::class)->annuler($r, auth()->user(), $data['motif']), 'Réservation annulée')),
+                        ->extraModalFooterActions(ExempleEmail::bouton())
+                        ->action(fn (ReservationVip $r, array $data, Action $action, array $arguments) => ExempleEmail::ou($action, $arguments, fn () => GererReservationVip::emailAnnulation($r, $data['motif']),
+                            fn () => static::essayer($action, fn () => app(GererReservationVip::class)->annuler($r, auth()->user(), $data['motif']), 'Réservation annulée'))),
                 ])->icon('heroicon-m-ellipsis-vertical'),
             ]);
     }

@@ -9,6 +9,7 @@ use App\Filament\Resources\Paiements\Pages\ManagePaiements;
 use App\Models\Paiement;
 use App\Support\Notifier;
 use BackedEnum;
+use App\Support\ExempleEmail;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -118,7 +119,11 @@ class PaiementResource extends Resource
                                     ->required()
                                     ->maxLength(200),
                             ])
-                            ->action(function (array $data, Paiement $record) {
+                            ->extraModalFooterActions(ExempleEmail::bouton())
+                            ->action(function (array $data, Paiement $record, Action $action, array $arguments) {
+                                if ($arguments['exemple'] ?? false) {
+                                    return ExempleEmail::ou($action, $arguments, fn () => new \App\Mail\PaiementRefuse($record->reservation, $data['motif']), fn () => null);
+                                }
                                 Notifier::paiementRefuse(app(RefusePayment::class)->handle($record, auth()->user(), $data['motif']), $data['motif']);
                                 Notification::make()->title('Paiement refusé, le client peut renvoyer un reçu')->warning()->send();
                             })

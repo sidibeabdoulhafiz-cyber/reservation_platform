@@ -15,7 +15,7 @@ trait EnvoieUnEssai
 {
     protected function essai(): Action
     {
-        return Action::make('essai')->label('M’envoyer un essai')->icon('heroicon-o-paper-airplane')->color('gray')
+        return Action::make('essai')->label('M’envoyer un exemple')->icon('heroicon-o-paper-airplane')->color('gray')
             ->action(function () {
                 $d = $this->form->getState();
                 try {

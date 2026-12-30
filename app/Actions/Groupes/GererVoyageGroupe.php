@@ -6,6 +6,7 @@ use App\Enums\ReservationStatus;
 use App\Enums\ReservationType;
 use App\Enums\StatutVoyageGroupe;
 use App\Models\Reservation;
+use App\Mail\InfoDossierTransport;
 use App\Models\User;
 use App\Models\Vehicule;
 use App\Models\VoyageGroupe;
@@ -112,7 +113,22 @@ class GererVoyageGroupe
             'devis_at' => now(),
         ]);
         Audit::noter('groupe.devis', 'Devis de voyage de groupe envoyé '.$g->ref, $g, ['prix' => $prix], null, $admin);
-        Notifier::dossier($g, 'Votre devis de voyage de groupe', 'voici notre proposition : '.TransportGroupe::fcfa($prix).'.'.($message ? ' '.$message : '').' Acceptez-la depuis votre lien de suivi pour réserver.');
+        $e = self::emailDevis($g, $prix, $nbVehicules, $message);
+        Notifier::dossier($g, $e->titre, $e->texte);
+    }
+
+    /** E-mail du devis, sans rien enregistrer. */
+    public static function emailDevis(VoyageGroupe $g, int $prix, ?int $nbVehicules, ?string $message): InfoDossierTransport
+    {
+        return new InfoDossierTransport((clone $g)->forceFill(['prix_final' => $prix, 'nb_vehicules' => $nbVehicules ?: $g->nb_vehicules]), 'Votre devis de voyage de groupe',
+            'voici notre proposition : '.TransportGroupe::fcfa($prix).'.'.($message ? ' '.$message : '').' Acceptez-la depuis votre lien de suivi pour réserver.');
+    }
+
+    /** E-mail d'annulation, sans rien enregistrer. */
+    public static function emailAnnulation(VoyageGroupe $g, ?string $motif): InfoDossierTransport
+    {
+        return new InfoDossierTransport($g, 'Voyage de groupe annulé', 'votre voyage de groupe '.$g->ref.' est annulé.'.($motif ? ' Motif : '.$motif.'.' : '')
+            .($g->montantPaye() > 0 ? ' Les sommes versées vous seront remboursées.' : ''));
     }
 
     /** Le client accepte le devis depuis son lien de suivi : il peut payer. */
@@ -311,8 +327,8 @@ class GererVoyageGroupe
             Audit::noter('groupe.annule', 'Voyage de groupe annulé '.$g->ref, $g, ['a_rembourser' => (int) $paye->sum('montant')], $motif, $acteur);
         });
 
-        Notifier::dossier($g, 'Voyage de groupe annulé', 'votre voyage de groupe '.$g->ref.' est annulé.'.($motif ? ' Motif : '.$motif.'.' : '')
-            .($g->montantPaye() > 0 ? ' Les sommes versées vous seront remboursées.' : ''));
+        $e = self::emailAnnulation($g, $motif);
+        Notifier::dossier($g, $e->titre, $e->texte);
         if ($parClient) {
             Notifier::dossierEquipe($g, 'Voyage de groupe annulé par le client', $g->contact_nom.' a annulé sa demande '.$g->ref.'.');
         }

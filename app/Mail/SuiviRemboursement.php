@@ -17,7 +17,7 @@ class SuiviRemboursement extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Reservation $reservation, public bool $preuve = false) {}
+    public function __construct(public Reservation $reservation, public bool $preuve = false, private ?string $autreTexte = null) {}
 
     public function envelope(): Envelope
     {
@@ -28,7 +28,7 @@ class SuiviRemboursement extends Mailable
     {
         return new Content(markdown: 'mail.suivi-remboursement', with: [
             'r' => $this->reservation->loadMissing(['user', 'depart.evenement', 'typeBillet.evenement']),
-            'texte' => EnvoiRemboursements::texte(), 'capture' => $this->capture(),
+            'texte' => $this->autreTexte ?? EnvoiRemboursements::texte(), 'capture' => $this->capture(),
         ]);
     }
 

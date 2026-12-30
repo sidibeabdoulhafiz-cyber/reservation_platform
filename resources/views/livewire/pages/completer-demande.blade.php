@@ -6,6 +6,7 @@
     </section>
 
     <section class="panel form-card">
+        @if ($exemple)<p class="alert" role="note"><span><b>Exemple :</b> voici la page du client. Rien n’est enregistré.</span></p>@endif
         @if ($envoye)
             <div class="done" role="status">
                 <span class="done-ico"><x-ico name="check-circle" size="34" /></span>

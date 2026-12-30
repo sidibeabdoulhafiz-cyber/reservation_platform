@@ -48,6 +48,7 @@ Route::post('/remboursement/{reservation:id}', [\App\Http\Controllers\Remboursem
 // Demande de devis à compléter par le client, par lien signé envoyé par l'équipe.
 Route::get('/demande/{message}/completer', \App\Livewire\Pages\CompleterDemande::class)->whereNumber('message')
     ->middleware(['throttle:60,1', \Illuminate\Routing\Middleware\ValidateSignature::relative(['fbclid', 'gclid', 'utm_source', 'utm_medium', 'utm_campaign', '_se'])])->name('demande.completer');
+Route::view('/email-exemple', 'pages.email-exemple')->name('email.exemple');
 Route::view('/nos-services', 'pages.services')->name('services');
 Route::get('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'page'])->whereNumber('user')->middleware('throttle:30,1')->name('offres.refuser');
 Route::post('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'changer'])->whereNumber('user')->middleware('throttle:30,1');

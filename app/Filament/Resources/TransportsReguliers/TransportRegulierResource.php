@@ -9,6 +9,7 @@ use App\Filament\Resources\TransportsReguliers\Pages\ManageTransportsReguliers;
 use App\Models\TransportRegulier;
 use App\Support\TransportGroupe;
 use BackedEnum;
+use App\Support\ExempleEmail;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\DatePicker;
@@ -102,8 +103,10 @@ class TransportRegulierResource extends Resource
                         Textarea::make('message')->label('Détail du devis (visible par le client)')->rows(3)->maxLength(1500)
                             ->placeholder('Ex. 3 circuits (Yopougon, Abobo, Cocody), 2 minicars de 30 places et 1 car de 50 places, aller 6 h 30, retour 17 h.'),
                     ])
-                    ->action(fn (TransportRegulier $t, array $data, Action $action) => static::essayer($action, fn () => app(GererTransportRegulier::class)->envoyerDevis(
-                        $t, (int) $data['prix'], $data['nb_vehicules'] ? (int) $data['nb_vehicules'] : null, $data['date_debut'] ?? null, $data['date_fin'] ?? null, $data['message'] ?? null, auth()->user()), 'Devis envoyé au client')),
+                    ->extraModalFooterActions(ExempleEmail::bouton())
+                    ->action(fn (TransportRegulier $t, array $data, Action $action, array $arguments) => ExempleEmail::ou($action, $arguments,
+                        fn () => GererTransportRegulier::emailDevis($t, (int) $data['prix'], $data['nb_vehicules'] ? (int) $data['nb_vehicules'] : null, $data['date_debut'] ?? null, $data['date_fin'] ?? null, $data['message'] ?? null),
+                        fn () => static::essayer($action, fn () => app(GererTransportRegulier::class)->envoyerDevis($t, (int) $data['prix'], $data['nb_vehicules'] ? (int) $data['nb_vehicules'] : null, $data['date_debut'] ?? null, $data['date_fin'] ?? null, $data['message'] ?? null, auth()->user()), 'Devis envoyé au client'))),
                 Action::make('demarrer')->label('Démarrer le contrat')->icon('heroicon-o-play')->color('success')
                     ->visible(fn (TransportRegulier $t) => in_array($t->statut, [StatutTransportRegulier::DevisEnvoye, StatutTransportRegulier::Accepte], true))
                     ->modalDescription('Contrat signé : le service démarre et le client est prévenu.')
@@ -138,7 +141,9 @@ class TransportRegulierResource extends Resource
                     Action::make('annuler')->label('Annuler')->icon('heroicon-o-x-circle')->color('danger')
                         ->visible(fn (TransportRegulier $t) => ! $t->statut->estFinal())
                         ->schema([Textarea::make('motif')->label('Motif (envoyé au client)')->required()->rows(2)->maxLength(500)])
-                        ->action(fn (TransportRegulier $t, array $data, Action $action) => static::essayer($action, fn () => app(GererTransportRegulier::class)->annuler($t, auth()->user(), $data['motif']), 'Demande annulée')),
+                        ->extraModalFooterActions(ExempleEmail::bouton())
+                        ->action(fn (TransportRegulier $t, array $data, Action $action, array $arguments) => ExempleEmail::ou($action, $arguments, fn () => GererTransportRegulier::emailAnnulation($t, $data['motif']),
+                            fn () => static::essayer($action, fn () => app(GererTransportRegulier::class)->annuler($t, auth()->user(), $data['motif']), 'Demande annulée'))),
                 ])->icon('heroicon-m-ellipsis-vertical'),
             ]);
     }

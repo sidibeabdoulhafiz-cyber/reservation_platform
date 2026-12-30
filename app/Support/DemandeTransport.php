@@ -68,9 +68,9 @@ final class DemandeTransport
     }
 
     /** Lien personnel du client, sans compte. Il n'affiche ni son e-mail ni son téléphone. */
-    public static function lien(Message $m): string
+    public static function lien(Message $m, bool $exemple = false): string
     {
-        return url(URL::temporarySignedRoute('demande.completer', now()->addDays(self::JOURS_LIEN), ['message' => $m->id], absolute: false));
+        return url(URL::temporarySignedRoute('demande.completer', now()->addDays(self::JOURS_LIEN), ['message' => $m->id, ...($exemple ? ['exemple' => 1] : [])], absolute: false));
     }
 
     /** Message prêt à envoyer pour demander ce qui manque. $lien : pour WhatsApp ; dans l'e-mail, c'est un bouton. */

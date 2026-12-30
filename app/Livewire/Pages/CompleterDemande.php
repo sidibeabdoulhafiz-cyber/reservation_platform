@@ -26,11 +26,16 @@ class CompleterDemande extends Component
 
     public bool $envoye = false;
 
+    /** Ouvert par l'équipe depuis un e-mail d'exemple : tout marche, rien n'est enregistré. */
+    #[Locked]
+    public bool $exemple = false;
+
     public function mount(Message $message): void
     {
         abort_unless($message->estOrganisateur(), 404);
 
         $this->messageId = $message->id;
+        $this->exemple = request()->boolean('exemple');
         foreach (['type_evenement', 'evenement', 'lieu', 'participants', 'heure_depart', 'heure_retour', 'points_ramassage', 'deroulement', 'budget'] as $champ) {
             $this->{$champ} = (string) $message->{$champ};
         }
@@ -51,6 +56,11 @@ class CompleterDemande extends Component
         }
 
         $valeurs = $this->valeursTrajet($this->validate($this->reglesTrajet(), $this->messagesTrajet()));
+        if ($this->exemple) {
+            $this->envoye = true;
+
+            return;
+        }
         RateLimiter::hit($cle, 3600);
 
         $avant = $m->getAttributes();

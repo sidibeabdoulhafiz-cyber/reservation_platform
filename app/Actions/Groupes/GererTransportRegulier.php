@@ -4,6 +4,7 @@ namespace App\Actions\Groupes;
 
 use App\Enums\StatutTransportRegulier;
 use App\Models\TransportRegulier;
+use App\Mail\InfoDossierTransport;
 use App\Models\User;
 use App\Models\Vehicule;
 use App\Support\Audit;
@@ -107,8 +108,23 @@ class GererTransportRegulier
             'accepte_at' => null,
         ]);
         Audit::noter('regulier.devis', 'Devis de transport régulier envoyé '.$t->ref, $t, ['prix_mensuel' => $prixMensuel], null, $admin);
-        Notifier::dossier($t, 'Votre devis de transport régulier', 'voici notre proposition : '.TransportGroupe::fcfa($prixMensuel).' par mois'
+        $e = self::emailDevis($t, $prixMensuel, $nbVehicules, $dateDebut, $dateFin, $message);
+        Notifier::dossier($t, $e->titre, $e->texte);
+    }
+
+    /** E-mail du devis, sans rien enregistrer. */
+    public static function emailDevis(TransportRegulier $t, int $prixMensuel, ?int $nbVehicules, ?string $dateDebut, ?string $dateFin, ?string $message): InfoDossierTransport
+    {
+        $t = (clone $t)->forceFill(['prix_mensuel' => $prixMensuel, 'nb_vehicules' => $nbVehicules ?: $t->nb_vehicules, 'date_debut' => $dateDebut ?: $t->date_debut, 'date_fin' => $dateFin ?: $t->date_fin]);
+
+        return new InfoDossierTransport($t, 'Votre devis de transport régulier', 'voici notre proposition : '.TransportGroupe::fcfa($prixMensuel).' par mois'
             .($t->nb_vehicules ? ' ('.$t->nb_vehicules.' véhicule'.($t->nb_vehicules > 1 ? 's' : '').')' : '').'.'.($message ? ' '.$message : '').' Acceptez-la depuis votre lien de suivi.');
+    }
+
+    /** E-mail d'annulation, sans rien enregistrer. */
+    public static function emailAnnulation(TransportRegulier $t, ?string $motif): InfoDossierTransport
+    {
+        return new InfoDossierTransport($t, 'Demande de transport régulier annulée', 'votre demande '.$t->ref.' est annulée.'.($motif ? ' Motif : '.$motif.'.' : ''));
     }
 
     public function accepterDevis(TransportRegulier $t, ?User $client = null): void
@@ -193,7 +209,8 @@ class GererTransportRegulier
         }
         $t->update(['statut' => StatutTransportRegulier::Annule, 'annule_at' => now(), 'motif_annulation' => $motif]);
         Audit::noter('regulier.annule', 'Transport régulier annulé '.$t->ref, $t, [], $motif, $acteur);
-        Notifier::dossier($t, 'Demande de transport régulier annulée', 'votre demande '.$t->ref.' est annulée.'.($motif ? ' Motif : '.$motif.'.' : ''));
+        $e = self::emailAnnulation($t, $motif);
+        Notifier::dossier($t, $e->titre, $e->texte);
         if ($parClient) {
             Notifier::dossierEquipe($t, 'Transport régulier annulé par le client', $t->contact_nom.' a annulé sa demande '.$t->ref.'.');
         }

@@ -70,6 +70,22 @@ class Lot50AnnulationsLeveesTest extends TestCase
         return app(ScanBillet::class)->handle($r->billets()->first()->numero, $this->admin, 'aller', $r->fresh()->depart_id)['statut'];
     }
 
+    public function test_exemple_de_l_email_sans_prevenir_le_client(): void
+    {
+        [$d, $r] = $this->annule();
+        $page = Livewire::actingAs($this->admin)->test(Remboursements::class);
+        $page->mountAction('lever')->callMountedAction(['exemple' => true])->assertActionMounted('lever')->unmountAction();
+        $page->mountAction('leverUn', ['r' => $r->id])->callMountedAction(['exemple' => true]);
+        Mail::assertSent(\App\Mail\RepriseVoyage::class, 2);
+        Mail::assertNotSent(\App\Mail\RepriseVoyage::class, fn ($m) => $m->hasTo($r->user->email));
+        $this->assertNull($r->fresh()->reprise_proposee_at);
+        $this->assertSame($d->statut, $d->fresh()->statut);
+        // Le vrai bouton marche toujours, depuis la même fenêtre.
+        $page->callMountedAction()->assertHasNoErrors();
+        Mail::assertSent(\App\Mail\RepriseVoyage::class, fn ($m) => $m->hasTo($r->user->email));
+        $this->assertNotNull($r->fresh()->reprise_proposee_at);
+    }
+
     public function test_du_bouton_au_scan_avec_les_memes_qr_codes(): void
     {
         [$d, $r] = $this->annule();

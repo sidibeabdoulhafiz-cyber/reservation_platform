@@ -59,7 +59,7 @@ class CreateCommunique extends CreateRecord
 
     protected function essai(): Action
     {
-        return Action::make('essai')->label('M’envoyer un essai')->icon('heroicon-o-envelope')->color('gray')->action(function () {
+        return Action::make('essai')->label('M’envoyer un exemple')->icon('heroicon-o-envelope')->color('gray')->action(function () {
             $c = CommuniqueResource::brouillon($this->form->getState());
             $moi = auth()->user();
             try {

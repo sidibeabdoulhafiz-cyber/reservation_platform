@@ -9,6 +9,7 @@ use App\Models\CategorieVip;
 use App\Models\Evenement;
 use App\Models\Reservation;
 use App\Models\ReservationVip;
+use App\Mail\InfoVip;
 use App\Models\User;
 use App\Models\Vehicule;
 use App\Support\Audit;
@@ -113,7 +114,25 @@ class GererReservationVip
         $this->exigerPrix($prix);
         $vip->update(['prix_final' => $prix, 'statut' => StatutVip::AttentePaiement, 'message_client' => $message ?: $vip->message_client]);
         Audit::noter('vip.acceptee', 'Transport privé accepté '.$vip->ref, $vip, ['prix' => $prix], null, $admin);
-        Notifier::vip($vip, 'Votre transport privé est disponible', 'votre demande est acceptée. Réglez '.self::fcfa($prix).' pour confirmer votre véhicule.'.($message ? ' Message de l’équipe : '.$message : ''));
+        $e = self::emailAccepte($vip, $prix, $message);
+        Notifier::vip($vip, $e->titre, $e->texte);
+    }
+
+    /** E-mails du transport privé, sans rien enregistrer. */
+    public static function emailAccepte(ReservationVip $vip, int $prix, ?string $message): InfoVip
+    {
+        return new InfoVip((clone $vip)->forceFill(['prix_final' => $prix]), 'Votre transport privé est disponible', 'votre demande est acceptée. Réglez '.self::fcfa($prix).' pour confirmer votre véhicule.'.($message ? ' Message de l’équipe : '.$message : ''));
+    }
+
+    public static function emailDevis(ReservationVip $vip, int $prix, ?string $message): InfoVip
+    {
+        return new InfoVip((clone $vip)->forceFill(['prix_final' => $prix]), 'Votre devis de transport privé', 'voici notre proposition : '.self::fcfa($prix).'.'.($message ? ' '.$message : '').' Acceptez-la depuis votre espace pour réserver.');
+    }
+
+    public static function emailAnnulation(ReservationVip $vip, ?string $motif): InfoVip
+    {
+        return new InfoVip($vip, 'Transport privé annulé', 'votre réservation de transport privé '.$vip->ref.' est annulée.'.($motif ? ' Motif : '.$motif.'.' : '')
+            .($vip->montantPaye() > 0 ? ' Les sommes versées vous seront remboursées.' : ''));
     }
 
     public function envoyerDevis(ReservationVip $vip, int $prix, ?string $message, User $admin): void
@@ -122,7 +141,8 @@ class GererReservationVip
         $this->exigerPrix($prix);
         $vip->update(['prix_final' => $prix, 'statut' => StatutVip::DevisEnvoye, 'message_client' => $message]);
         Audit::noter('vip.devis', 'Devis de transport privé envoyé '.$vip->ref, $vip, ['prix' => $prix], null, $admin);
-        Notifier::vip($vip, 'Votre devis de transport privé', 'voici notre proposition : '.self::fcfa($prix).'.'.($message ? ' '.$message : '').' Acceptez-la depuis votre espace pour réserver.');
+        $e = self::emailDevis($vip, $prix, $message);
+        Notifier::vip($vip, $e->titre, $e->texte);
     }
 
     public function accepterDevis(ReservationVip $vip, User $client): void
@@ -274,8 +294,8 @@ class GererReservationVip
             Audit::noter('vip.annulee', 'Transport privé annulé '.$vip->ref, $vip, ['a_rembourser' => (int) $paye->sum('montant')], $motif, $acteur);
         });
 
-        Notifier::vip($vip, 'Transport privé annulé', 'votre réservation de transport privé '.$vip->ref.' est annulée.'.($motif ? ' Motif : '.$motif.'.' : '')
-            .($vip->montantPaye() > 0 ? ' Les sommes versées vous seront remboursées.' : ''));
+        $e = self::emailAnnulation($vip, $motif);
+        Notifier::vip($vip, $e->titre, $e->texte);
     }
 
     private function exigerStatut(ReservationVip $vip, array $statuts): void

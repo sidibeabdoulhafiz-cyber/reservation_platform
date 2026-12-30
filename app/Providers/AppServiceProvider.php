@@ -50,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Login::class, [GardeConnexion::class, 'reussie']);
         Event::listen(PasswordReset::class, [GardeConnexion::class, 'motDePasseRefait']);
 
+        Event::listen(\Illuminate\Mail\Events\MessageSending::class, [\App\Support\ExempleEmail::class, 'preparer']);
         Event::listen(MessageSent::class, [JournalEmails::class, 'remis']);
 
         // MAIL_MAILER=brevo : envoi par l'API Brevo (voir config/mail.php).

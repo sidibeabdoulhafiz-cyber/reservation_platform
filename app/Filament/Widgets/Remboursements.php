@@ -17,6 +17,7 @@ use App\Support\ListeRemboursements;
 use App\Support\PaiementJourJ;
 use App\Support\QuestionRemboursement;
 use App\Support\SuiviReprises;
+use App\Support\ExempleEmail;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
@@ -136,7 +137,8 @@ class Remboursements extends Widget implements HasActions, HasSchemas
                     .($r->enReprise() ? ' (déjà prévenu : lui renvoyer l’e-mail)' : ($r->reprise_reponse === 'non' ? ' (préfère être remboursé)' : (! $enMasse->contains($r->id) ? ' (annulé à part)' : '')))])->all())
                 ->default($this->reprenables()->filter(fn (Reservation $r) => ! $r->reprise_proposee_at && $enMasse->contains($r->id))->modelKeys())];
             })
-            ->action(fn (array $data) => $this->prevenir($data['clients'] ?? []));
+            ->extraModalFooterActions(ExempleEmail::bouton())
+            ->action(fn (array $data, Action $action, array $arguments) => ExempleEmail::ou($action, $arguments, fn () => $this->exempleReprise($data['clients'] ?? []), fn () => $this->prevenir($data['clients'] ?? [])));
     }
 
     /** La même chose pour une seule personne ; les autres clients du départ ne changent pas. */
@@ -147,7 +149,15 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             ->requiresConfirmation()->modalHeading(fn (array $arguments) => 'Annuler l’annulation de '.Reservation::with('user')->find($arguments['r'] ?? 0)?->user?->name.' ?')
             ->modalDescription('Seul ce client reçoit l’e-mail. Sa place est gardée et ses QR codes redeviennent valables dès qu’il confirme. Si son départ était annulé, il rouvre sur le site. Les autres clients restent annulés.')
             ->modalSubmitActionLabel('Oui, prévenir ce client')->modalCancelActionLabel('Fermer')
-            ->action(fn (array $arguments) => $this->prevenir([$arguments['r'] ?? 0]));
+            ->extraModalFooterActions(ExempleEmail::bouton())
+            ->action(fn (array $arguments, Action $action) => ExempleEmail::ou($action, $arguments, fn () => $this->exempleReprise([$arguments['r'] ?? 0]), fn () => $this->prevenir([$arguments['r'] ?? 0])));
+    }
+
+    private function exempleReprise(array $ids): \App\Mail\RepriseVoyage
+    {
+        $r = Reservation::with(['user', 'depart.tarifs.zone'])->whereKey($ids)->firstOrFail();
+
+        return new \App\Mail\RepriseVoyage($r, app(\App\Actions\Departs\FusionnerDeparts::class)->rendezVous($r->depart, (int) $r->zone_id));
     }
 
     private function prevenir(array $ids): void

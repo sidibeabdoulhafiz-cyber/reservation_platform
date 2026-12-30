@@ -6,8 +6,10 @@ use App\Actions\Messages\CreerEvenementBrouillon;
 use App\Actions\Messages\RepondreMessage;
 use App\Filament\Resources\Evenements\EvenementResource;
 use App\Filament\Resources\Messages\Pages\ManageMessages;
+use App\Mail\ReponseMessage;
 use App\Models\Message;
 use App\Support\DemandeTransport;
+use App\Support\ExempleEmail;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
@@ -177,7 +179,11 @@ class MessageResource extends Resource
                 TextInput::make('sujet')->label('Objet')->required()->maxLength(150),
                 Textarea::make('texte')->label('Message')->required()->rows(16)->maxLength(5000),
             ])
-            ->action(function (array $data, Message $record, RepondreMessage $repondre) {
+            ->extraModalFooterActions(ExempleEmail::bouton())
+            ->action(function (array $data, Message $record, RepondreMessage $repondre, Action $action, array $arguments) {
+                if ($arguments['exemple'] ?? false) {
+                    return ExempleEmail::ou($action, $arguments, fn () => new ReponseMessage($record, $data['sujet'], $data['texte'], true), fn () => null);
+                }
                 try {
                     $repondre->handle($record, $data['sujet'], $data['texte'], 'en_cours', Auth::user(), completer: true);
                     Notification::make()->title('Questions envoyées à '.$record->email)->success()->send();
@@ -205,7 +211,11 @@ class MessageResource extends Resource
                 Textarea::make('texte')->label('Message')->required()->rows(12)->maxLength(5000),
                 Select::make('statut')->label('Statut après envoi')->options(self::STATUTS)->required(),
             ])
-            ->action(function (array $data, Message $record, RepondreMessage $repondre) {
+            ->extraModalFooterActions(ExempleEmail::bouton())
+            ->action(function (array $data, Message $record, RepondreMessage $repondre, Action $action, array $arguments) {
+                if ($arguments['exemple'] ?? false) {
+                    return ExempleEmail::ou($action, $arguments, fn () => new ReponseMessage($record, $data['sujet'], $data['texte']), fn () => null);
+                }
                 try {
                     $repondre->handle($record, $data['sujet'], $data['texte'], $data['statut'], Auth::user());
                     Notification::make()->title('Réponse envoyée à '.$record->email)->success()->send();

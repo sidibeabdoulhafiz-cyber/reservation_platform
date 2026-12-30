@@ -1,6 +1,17 @@
 <x-mail::message>
-@foreach (preg_split('/\R/u', $texte) as $ligne)
-{{ $ligne }}<br>
+{{-- Une ligne vide ferme la liste : sinon la suite du message reste décalée sous le dernier tiret. --}}
+@php($liste = false)
+@foreach (array_map('trim', preg_split('/\R/u', $texte)) as $ligne)
+@php($tiret = (bool) preg_match('/^[-*] /', $ligne))
+@if ($liste && ! $tiret)
+
+@endif
+@if ($ligne === '')
+
+@else
+{{ $ligne }}{!! $tiret ? '' : '<br>' !!}
+@endif
+@php($liste = $tiret)
 @endforeach
 
 <x-mail::panel>

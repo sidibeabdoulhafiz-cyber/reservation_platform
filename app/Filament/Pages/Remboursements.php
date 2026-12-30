@@ -3,9 +3,11 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Widgets\Remboursements as Cadre;
+use App\Mail\SuiviRemboursement;
 use App\Models\Reservation;
 use App\Support\EnvoiRemboursements;
 use BackedEnum;
+use App\Support\ExempleEmail;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Textarea;
@@ -70,7 +72,11 @@ class Remboursements extends Page
                             ->default($clients->whereNull('rembourse_mail_demande_at')->whereNull('rembourse_client')->modelKeys()),
                     ];
                 })
-                ->action(function (array $data) {
+                ->extraModalFooterActions(ExempleEmail::bouton())
+                ->action(function (array $data, Action $action, array $arguments) {
+                    if ($arguments['exemple'] ?? false) {
+                        return ExempleEmail::ou($action, $arguments, fn () => new SuiviRemboursement(EnvoiRemboursements::demandables()->whereKey($data['clients'])->firstOrFail(), false, trim($data['texte'])), fn () => null);
+                    }
                     $n = EnvoiRemboursements::demander($data['clients'], $data['texte'], auth()->user());
                     Notification::make()->title($n ? 'E-mails validés : '.$n : 'Déjà envoyé il y a moins d’une heure')->body($n ? 'Ils partent dans les prochaines minutes. Les réponses arrivent ici.' : null)->color($n ? 'success' : 'warning')->send();
                 }),

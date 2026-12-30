@@ -13,6 +13,7 @@ use App\Models\Vehicule;
 use App\Models\VoyageGroupe;
 use App\Support\TransportVip;
 use BackedEnum;
+use App\Support\ExempleEmail;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Textarea;
@@ -107,8 +108,11 @@ class VoyageGroupeResource extends Resource
                         Textarea::make('message')->label('Détail du devis (visible par le client)')->rows(3)->maxLength(1000)
                             ->placeholder('Ex. 1 car de 70 places climatisé, péage et carburant compris, chauffeur nourri par le groupe.'),
                     ])
-                    ->action(fn (VoyageGroupe $g, array $data, Action $action) => static::essayer($action, fn () => app(GererVoyageGroupe::class)
-                        ->envoyerDevis($g, (int) $data['prix'], $data['nb_vehicules'] ? (int) $data['nb_vehicules'] : null, $data['message'] ?? null, auth()->user()), 'Devis envoyé au client')),
+                    ->extraModalFooterActions(ExempleEmail::bouton())
+                    ->action(fn (VoyageGroupe $g, array $data, Action $action, array $arguments) => ExempleEmail::ou($action, $arguments,
+                        fn () => GererVoyageGroupe::emailDevis($g, (int) $data['prix'], $data['nb_vehicules'] ? (int) $data['nb_vehicules'] : null, $data['message'] ?? null),
+                        fn () => static::essayer($action, fn () => app(GererVoyageGroupe::class)
+                            ->envoyerDevis($g, (int) $data['prix'], $data['nb_vehicules'] ? (int) $data['nb_vehicules'] : null, $data['message'] ?? null, auth()->user()), 'Devis envoyé au client'))),
                 Action::make('affecter')->label('Affecter')->icon('heroicon-o-truck')->color('warning')
                     ->visible(fn (VoyageGroupe $g) => ! $g->statut->estFinal())
                     ->modalHeading('Véhicules et chauffeurs du voyage')
@@ -151,7 +155,9 @@ class VoyageGroupeResource extends Resource
                             ? 'Le client a déjà payé '.static::fcfa($g->montantPaye()).' : ses paiements passeront dans « Remboursement à faire ».'
                             : 'Le client est prévenu par e-mail.')
                         ->schema([Textarea::make('motif')->label('Motif (envoyé au client)')->required()->rows(2)->maxLength(500)])
-                        ->action(fn (VoyageGroupe $g, array $data, Action $action) => static::essayer($action, fn () => app(GererVoyageGroupe::class)->annuler($g, auth()->user(), $data['motif']), 'Voyage annulé')),
+                        ->extraModalFooterActions(ExempleEmail::bouton())
+                        ->action(fn (VoyageGroupe $g, array $data, Action $action, array $arguments) => ExempleEmail::ou($action, $arguments, fn () => GererVoyageGroupe::emailAnnulation($g, $data['motif']),
+                            fn () => static::essayer($action, fn () => app(GererVoyageGroupe::class)->annuler($g, auth()->user(), $data['motif']), 'Voyage annulé'))),
                 ])->icon('heroicon-m-ellipsis-vertical'),
             ]);
     }
