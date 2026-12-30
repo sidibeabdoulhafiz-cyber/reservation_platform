@@ -212,7 +212,7 @@ class AbsentsEtMoyenDePaiementTest extends TestCase
         foreach ([$passe, $note, $avenir, $annule] as $r) {
             app(\App\Actions\Reservations\CancelReservation::class)->handle($r, $this->admin);
         }
-        $dit = fn (Reservation $r) => $this->post($r->fresh()->lienRemboursement(), ['reponse' => 'reste'])->assertRedirect();
+        $dit = fn (Reservation $r) => $this->post($r->fresh()->lienRemboursement(), ['reponse' => 'reste', 'confirme' => 1])->assertRedirect();
         auth()->logout();
 
         // Départ à venir : l'équipe valide la place, rien n'est réactivé tout seul.

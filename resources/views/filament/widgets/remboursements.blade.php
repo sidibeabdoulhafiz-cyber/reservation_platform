@@ -57,17 +57,23 @@
         @endif
         @if ($confirmesClient->isNotEmpty())
             <div class="rmb-s" wire:key="confirmes-client">
-                <details wire:ignore.self wire:key="confirmes-client-liste">
+                @if ($oublies)<p class="fort" style="margin:0 0 8px">{{ count($oublies) }} client{{ count($oublies) > 1 ? 's' : '' }} à appeler. Réponse donnée : « rien reçu », puis « J’ai reçu l’argent », seul bouton de l’ancienne page. Si l’argent n’est pas arrivé, touchez « Pas encore remboursé ».</p>@endif
+                <details wire:ignore.self wire:key="confirmes-client-liste" @if ($oublies) open @endif>
                     <summary style="margin-top:0">Réponses des clients à vérifier ({{ $confirmesClient->count() }})</summary>
                     <ul>
-                        @foreach ($confirmesClient as $c)
+                        @foreach ($confirmesClient->sortByDesc(fn ($x) => in_array($x->id, $oublies, true)) as $c)
                             <li wire:key="cc-{{ $c->id }}">
                                 <span><b>{{ $c->user?->name ?? 'Client supprimé' }}</b><small>{{ $c->ref }}{{ $c->depart ? ' · '.$c->depart->nom : '' }} · {{ $f($c->montant) }}</small><small>{{ $c->rembourse_client === 'reste' ? 'A répondu « J’ai continué avec CotaTrans »' : 'A répondu « Oui »' }} le {{ $c->rembourse_client_at->format('d/m à H\hi') }}</small></span>
                                 @if ($c->rembourse_client === 'reste')
                                     <x-filament::badge color="info">A continué</x-filament::badge>
                                     {{ ($this->corrigerAction)(['r' => $c->id]) }}
                                 @else
-                                    <x-filament::badge color="success">Remboursé</x-filament::badge>
+                                    @if (in_array($c->id, $oublies, true))
+                                        <x-filament::badge color="danger">À appeler</x-filament::badge>
+                                        @if ($tel = $c->telContact())<a href="tel:{{ preg_replace('/[^\d+]/', '', $tel) }}">{{ $tel }}</a>@endif
+                                    @else
+                                        <x-filament::badge color="success">Remboursé</x-filament::badge>
+                                    @endif
                                     {{ ($this->remettreAction)(['r' => $c->id]) }}
                                 @endif
                             </li>

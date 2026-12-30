@@ -136,7 +136,8 @@ class Catalogue extends Component
         return view('livewire.evenements.catalogue')
             ->title('')
             ->layoutData([
-                'description' => 'CotaTrans : réservez votre transport aller-retour en car pour vos événements et sorties à Abidjan (concerts, festivals, matchs, journées récréatives). Ramassage près de chez toi, paiement Mobile Money, billet QR.',
+                'jsonld' => [\App\Support\Seo::catalogue()],
+                'description' => \App\Support\Seo::DESCRIPTION,
                 'canonical' => route('home'),
             ]);
     }

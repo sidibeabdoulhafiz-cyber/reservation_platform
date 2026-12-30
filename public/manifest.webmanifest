@@ -1,7 +1,7 @@
 {
-  "name": "CotaTrans · Transport événementiel",
+  "name": "CotaTrans · Transport en car avec chauffeur",
   "short_name": "CotaTrans",
-  "description": "Ton aller-retour en car pour tes concerts, festivals, matchs et sorties à Abidjan.",
+  "description": "Transport en car avec chauffeur à Abidjan : personnel, élèves, équipes, groupes et événements.",
   "lang": "fr",
   "start_url": "/?source=app",
   "scope": "/",

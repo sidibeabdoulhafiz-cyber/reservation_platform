@@ -33,8 +33,12 @@
                     @endforeach
                 </div>
             @elseif ($etat === 'refuse')
-                <p>Notre équipe vous contacte pour vous rendre {{ number_format((int) $r->montant, 0, ',', ' ') }} FCFA. Vous avez changé d’avis ?</p>
-                <form method="POST" action="{{ $lien }}">@csrf<button type="submit" name="reponse" value="oui" class="btn btn-ghost">Finalement, je viens</button></form>
+                <p>Notre équipe vous contacte pour vous rendre {{ number_format((int) $r->montant, 0, ',', ' ') }} FCFA. <b>Vous n’avez rien d’autre à faire.</b></p>
+                <details>
+                    <summary style="min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline">J’ai changé d’avis, je veux voyager</summary>
+                    <p>Votre place sera réactivée et vous ne serez plus remboursé.</p>
+                    <form method="POST" action="{{ $lien }}">@csrf<button type="submit" name="reponse" value="oui" class="btn" style="width:100%">Oui, je viens finalement</button></form>
+                </details>
             @else
                 <p>Une question ? <a href="{{ route('contact') }}">Contactez-nous</a>.</p>
             @endif

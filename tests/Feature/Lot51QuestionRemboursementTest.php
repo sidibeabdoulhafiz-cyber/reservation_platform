@@ -76,12 +76,11 @@ class Lot51QuestionRemboursementTest extends TestCase
     public function test_oui_met_a_jour_le_back_office_et_se_corrige(): void
     {
         $this->actingAs($this->client)->postJson(route('remboursement.repondre', $this->r), ['reponse' => 'oui'])->assertOk()->assertJson(['rembourse' => true]);
-        $this->postJson(route('remboursement.repondre', $this->r), ['reponse' => 'non'])->assertOk()->assertJson(['rembourse' => true]);
         $r = $this->r->fresh();
         $this->assertNotNull($r->rembourse_at);
         $this->assertFalse($r->remboursement_a_faire);
         $this->assertSame('oui', $r->rembourse_client);
-        $this->get(route('reservations.show', $r))->assertOk()->assertSee('noté le 01/10/2027')->assertDontSee('question-remb', false);
+        $this->get(route('reservations.show', $r))->assertOk()->assertSee('noté le 01/10/2027')->assertSee('Corriger ma réponse')->assertDontSee('question-remb', false);
 
         Livewire::actingAs($this->admin)->test(Remboursements::class, ['surPage' => true])->assertSee('Réponses des clients à vérifier (1)')->assertSee('Awa Koné')
             ->assertSee('Aucun remboursement en attente')->callAction('remettre', arguments: ['r' => $r->id])->assertSee('À rembourser maintenant (2 personnes)');

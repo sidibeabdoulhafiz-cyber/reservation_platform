@@ -60,14 +60,15 @@ class EmailRemboursementTest extends TestCase
         $lien = $oui->fresh()->lienRemboursement();
         $this->get($lien)->assertOk()->assertSee('Avez-vous été remboursé ?')->assertDontSee('Awa Oui')->assertDontSee($oui->user->email);
         $this->assertNull($oui->fresh()->rembourse_client, 'Ouvrir le lien ne répond rien.');
-        $this->post($lien, ['reponse' => 'oui'])->assertRedirect();
-        $this->get($lien)->assertSee('tout est réglé');
-        $this->post($lien, ['reponse' => 'non']);
+        $this->post($lien, ['reponse' => 'oui'])->assertOk()->assertSee('Rien n’est encore enregistré')->assertSee('revenir aux choix');
+        $this->assertNull($oui->fresh()->rembourse_client, 'Un seul appui ne ferme jamais le dossier.');
+        $this->post($lien, ['reponse' => 'oui', 'confirme' => 1])->assertRedirect();
+        $this->get($lien)->assertSee('Je me suis trompé');
         $this->assertSame(['oui', false], [$oui->fresh()->rembourse_client, (bool) $oui->fresh()->remboursement_a_faire]);
 
         $lien2 = $non->fresh()->lienRemboursement();
         $this->post($lien2, ['reponse' => 'non'])->assertRedirect();
-        $this->get($lien2)->assertSee('notre équipe s’en occupe')->assertSee('J’ai reçu l’argent');
+        $this->get($lien2)->assertSee('notre équipe s’en occupe')->assertSee('Vous n’avez rien d’autre à faire')->assertSee('L’argent est arrivé depuis');
         $this->assertTrue($non->fresh()->reclame());
 
         // Les deux sortent tout seuls du tableau de bord ; il ne reste que celui qui attend vraiment.
@@ -115,7 +116,7 @@ class EmailRemboursementTest extends TestCase
         Mail::assertSent(SuiviRemboursement::class, 1);
         Mail::assertSent(SuiviRemboursement::class, fn ($m) => $m->preuve && $m->hasTo($r->user->email) && count($m->attachments()) === 1 && str_contains($m->render(), 'WAVE-1'));
         $this->assertNotNull($r->fresh()->preuve_envoyee_at);
-        $this->post($r->fresh()->lienRemboursement(), ['reponse' => 'oui']);
+        $this->post($r->fresh()->lienRemboursement(), ['reponse' => 'oui', 'confirme' => 1]);
         $this->assertSame(0, Reservation::query()->reclamees()->count(), 'Confirmé : il quitte aussi les réclamations.');
 
         Setting::set('remboursement_preuve_minutes', '1440');
@@ -123,5 +124,33 @@ class EmailRemboursementTest extends TestCase
         Setting::set('remboursement_preuve_minutes', '-1');
         $this->assertNull(EnvoiRemboursements::programmerPreuve($r)['preuve_envoi_at']);
         Livewire::actingAs($this->admin)->test(Settings::class)->assertSet('data.remboursement_preuve_minutes', -1);
+    }
+
+    /** Plainte d'un client : il n'avait que « J'ai reçu », et il était noté remboursé après un seul appui. */
+    public function test_un_client_non_rembourse_peut_toujours_corriger(): void
+    {
+        [$seul, $note, $ancien] = [$this->resa('Awa Seule'), $this->resa('Yao Note'), $this->resa('Koffi Ancien')];
+        app(MarquerRembourse::class)->handle($note, $this->admin);
+        app(MarquerRembourse::class)->handle($ancien, $this->admin);
+        auth()->logout();
+        $this->travel(5)->minutes();
+        foreach ([$seul, $note] as $r) {
+            $this->post($r->fresh()->lienRemboursement(), ['reponse' => 'oui', 'confirme' => 1])->assertRedirect();
+            $this->travel(2)->minutes();
+            $this->post($r->fresh()->lienRemboursement(), ['reponse' => 'non'])->assertRedirect();
+            $this->get($r->fresh()->lienRemboursement())->assertSee('Vous attendez toujours votre argent');
+        }
+        // Personne ne l'avait remboursé : il revient dans la liste. Noté par l'équipe : réclamation.
+        $this->assertSame([null, true, 'non'], [$seul->fresh()->rembourse_at, (bool) $seul->fresh()->remboursement_a_faire, $seul->fresh()->rembourse_client]);
+        $this->assertTrue($note->fresh()->reclame());
+        $this->assertSame(2, \App\Models\Alerte::where('user_id', $this->admin->id)->where('titre', 'like', '%n’a pas été remboursé')->count());
+
+        // Clients déjà touchés par l'ancienne page : signalés à l'équipe, qui les remet dans la liste.
+        app(MarquerRembourse::class)->reponseClient($ancien->fresh(), $ancien->user, false);
+        $this->travel(1)->minutes();
+        app(MarquerRembourse::class)->reponseClient($ancien->fresh(), $ancien->user, true);
+        Livewire::actingAs($this->admin)->test(Remboursements::class, ['surPage' => true])->assertSee('1 client à appeler')->assertSee('Koffi Ancien')
+            ->callAction('remettre', arguments: ['r' => $ancien->id])->assertDontSee('client à appeler');
+        $this->assertTrue((bool) $ancien->fresh()->remboursement_a_faire);
     }
 }

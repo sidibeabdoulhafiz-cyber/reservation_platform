@@ -163,6 +163,12 @@ class Reservation extends Model
         return $this->rembourse_at ? ! in_array($this->rembourse_client, ['oui', self::RESTE], true) && ! $this->reclamation_close_at : (bool) $this->remboursement_a_faire;
     }
 
+    /** Il a répondu « Oui, j'ai reçu l'argent » : il peut encore dire qu'il s'est trompé, tant que l'équipe n'a pas clos le dossier. */
+    public function peutCorrigerReponse(): bool
+    {
+        return $this->rembourse_client === 'oui' && $this->rembourse_at !== null && ! $this->reclamation_close_at;
+    }
+
     /** Le client qui paie à la montée peut annuler lui-même, tant que son car n'est pas parti et qu'il n'est pas monté. */
     public function annulableParClient(): bool
     {

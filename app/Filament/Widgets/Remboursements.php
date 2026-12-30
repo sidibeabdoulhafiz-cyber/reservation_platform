@@ -224,6 +224,7 @@ class Remboursements extends Widget implements HasActions, HasSchemas
             'reprises' => ['places' => (int) $reprenables->where('reprise_reponse', null)->sum('quantite'), 'attente' => (int) $reprenables->filter->enReprise()->sum('quantite')],
             'personnes' => (int) $aFaire->sum('places'),
             'montant' => (int) $aFaire->sum('montant'),
+            'oublies' => $this->surPage ? QuestionRemboursement::oubliesPossibles() : [],
             'confirmesClient' => $this->surPage ? QuestionRemboursement::confirmes() : collect(),
             'groupes' => $aFaire->groupBy('groupe'),
             'lien' => ReservationResource::getUrl('index', ['filters' => ['remboursement_a_faire' => ['value' => '1']]]),

@@ -102,7 +102,7 @@
     </section>
 
     @if ($s === $E::DevisEnvoye)
-        <button type="button" class="cta" wire:click="accepterDevis" wire:loading.attr="disabled">Accepter le devis de {{ $f((int) $g->prix_final) }} FCFA</button>
+        <button type="button" class="cta" wire:click="accepterDevis" wire:confirm="Accepter ce devis de {{ $f((int) $g->prix_final) }} FCFA ?" wire:loading.attr="disabled">Accepter le devis de {{ $f((int) $g->prix_final) }} FCFA</button>
         <p class="hint" style="text-align:center">Une question sur le devis ? Appelez-nous ou écrivez-nous sur WhatsApp en indiquant la référence {{ $g->ref }}.</p>
     @endif
 

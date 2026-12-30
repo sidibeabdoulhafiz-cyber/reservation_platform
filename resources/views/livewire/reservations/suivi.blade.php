@@ -36,9 +36,11 @@
         @if ($r->remboursementAConfirmer() && (int) $r->user_id === (int) auth()->id())
             <section class="panel noprint" style="margin-bottom:20px">
                 <h2 style="font-size:1.15rem;margin:0 0 6px">{{ $r->reclame() ? 'Vous dites ne pas avoir reçu l’argent' : 'Avez-vous bien reçu l’argent ?' }}</h2>
-                <p style="margin:0 0 12px">{{ $r->reclame() ? 'Notre équipe vérifie le virement et vous contacte. Si l’argent est arrivé entre-temps, dites-le-nous ici.' : 'Regardez l’historique de votre compte mobile money, puis répondez-nous.' }}</p>
-                <button type="button" class="btn" data-q-ouvrir>{{ $r->reclame() ? 'J’ai reçu l’argent' : 'Répondre' }}</button>
+                <p style="margin:0 0 12px">{{ $r->reclame() ? 'Notre équipe vérifie le virement et vous contacte. Vous n’avez rien d’autre à faire. Répondez de nouveau seulement si l’argent est arrivé depuis.' : 'Regardez l’historique de votre compte mobile money, puis répondez-nous.' }}</p>
+                <button type="button" class="btn" data-q-ouvrir>Répondre</button>
             </section>
+        @elseif ($r->peutCorrigerReponse() && (int) $r->user_id === (int) auth()->id())
+            <p class="noprint" style="margin:-8px 0 20px">Vous nous avez dit avoir reçu l’argent. <a href="{{ $r->lienRemboursement() }}" style="display:inline-block;padding:10px 0">Ce n’est pas exact ? Corriger ma réponse</a></p>
         @endif
     @elseif ((int) $r->user_id === (int) auth()->id() && \App\Support\QuestionAbsence::concerne($r))
         <section class="panel noprint" style="margin-bottom:20px">

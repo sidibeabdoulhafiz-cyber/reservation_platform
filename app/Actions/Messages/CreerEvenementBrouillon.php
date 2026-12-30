@@ -39,7 +39,7 @@ class CreerEvenementBrouillon
         $evenement = Evenement::create([
             'titre' => $titre,
             'slug' => $slug,
-            'categorie' => self::devinerCategorie($titre.' '.$message->message),
+            'categorie' => ['concert' => 'concert', 'festival' => 'festival', 'match' => 'match', 'sortie' => 'sortie', 'soiree' => 'sortie'][$message->type_evenement] ?? self::devinerCategorie($titre.' '.$message->message),
             'description' => $description ?: null,
             'lieu' => $message->lieu ?: 'À préciser',
             'ville' => 'Abidjan',

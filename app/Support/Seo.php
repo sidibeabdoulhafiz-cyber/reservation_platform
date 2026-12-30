@@ -7,6 +7,19 @@ use App\Models\Setting;
 /** Données structurées schema.org (JSON-LD) des pages de services : aide Google à comprendre et présenter l'offre. */
 final class Seo
 {
+    /** Description de la plateforme pour Google et les partages (160 caractères au plus). */
+    public const DESCRIPTION = 'CotaTrans, transport en car avec chauffeur à Abidjan : personnel, élèves, équipes et clubs, voyages de groupe, événements et trajets privés. Devis gratuit.';
+
+    /** Tous les services, reliés à l'entreprise. */
+    public static function catalogue(): array
+    {
+        return ['@context' => 'https://schema.org'] + self::entreprise() + [
+            'description' => self::DESCRIPTION,
+            'hasOfferCatalog' => ['@type' => 'OfferCatalog', 'name' => 'Services de transport CotaTrans', 'itemListElement' => collect(Services::tous())
+                ->map(fn ($s) => ['@type' => 'Offer', 'itemOffered' => ['@type' => 'Service', 'name' => $s['titre'], 'description' => $s['court'], 'url' => $s['url']]])->values()->all()],
+        ];
+    }
+
     /** CotaTrans comme entreprise locale (Abidjan, Côte d'Ivoire). */
     public static function entreprise(): array
     {

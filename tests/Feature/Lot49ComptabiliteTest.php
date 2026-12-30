@@ -221,4 +221,41 @@ class Lot49ComptabiliteTest extends TestCase
         $this->get('/admin')->assertOk()->assertSee('Argent sur SasPay');
         $this->actingAs(User::factory()->create(['role' => 'controleur', 'actif' => true]))->get('/admin/comptabilite')->assertForbidden();
     }
+
+    public function test_argent_des_contrats_par_service_et_export(): void
+    {
+        $this->resa(10000, false);
+        $t = \App\Models\TransportRegulier::create(['ref' => 'TRP-1', 'jeton' => str_repeat('a', 40), 'type_client' => 'entreprise', 'etablissement' => 'Usine Test', 'commune_etablissement' => 'Yopougon', 'effectif' => 30, 'date_debut' => '2026-12-01',
+            'contact_nom' => 'Awa', 'contact_tel' => '0700000000', 'contact_email' => 'a@example.test', 'prix_mensuel' => 800000, 'statut' => 'en_cours']);
+        $page = Livewire::actingAs($this->admin)->test(Comptabilite::class)->assertSee(['Contrats du mois', 'Usine Test', 'Reste à recevoir : 800 000 F']);
+        $page->mountAction('noterEntree', ['contrat' => $t->id])->assertActionDataSet(['montant' => 800000, 'payeur' => 'Usine Test'])
+            ->setActionData(['montant' => 500000, 'moyen' => 'virement'])->callMountedAction()->assertHasNoErrors()->assertSee('Reste à recevoir : 300 000 F');
+        $page->callAction('noterEntree', ['montant' => 50000, 'payeur' => 'Famille Koné', 'service' => 'groupe', 'moyen' => 'especes', 'recu_at' => '2026-12-20'])->assertHasNoErrors();
+
+        [$de, $a] = [now()->startOfMonth(), now()->endOfMonth()];
+        $r = Calcul::resume($de, $a);
+        $this->assertSame([10000, 550000, 440, 559560], [$r['encaisse'], $r['entrees'], $r['frais'], $r['resultat']]);
+        $this->assertSame(['Transport du personnel' => 500000, 'Voyage de groupe' => 50000, 'Cars pour les événements' => 10000], Calcul::parService($de, $a)->map(fn ($s) => $s['encaisse'])->all());
+        $this->assertSame(560000, Calcul::parMoyen($de, $a)->sum());
+        // Le tableur donne le même résultat que la page.
+        $total = Calcul::journal($de, $a)->last();
+        $this->assertSame(559560, $total[6] - $total[7]);
+        $page->callAction('exporter')->assertFileDownloaded('comptabilite-2026-12.xlsx');
+
+        // Une erreur s'annule, elle ne s'efface pas.
+        $e = \App\Models\EntreeArgent::where('service', 'groupe')->sole();
+        $page->callAction('annulerEntree', arguments: ['e' => $e->id])->assertDontSee('Famille Koné');
+        $e->delete();
+        $this->assertNotNull($e->fresh()->annulee_at);
+        $this->assertSame(500000, Calcul::resume($de, $a)['entrees']);
+
+        try {
+            app(\App\Actions\Comptabilite\NoterEntree::class)->handle(['montant' => 100, 'payeur' => 'X', 'service' => 'pirate', 'moyen' => 'wave'], $this->admin);
+            $this->fail('Service inconnu accepté.');
+        } catch (ValidationException $x) {
+            $this->assertStringContainsString('service', $x->getMessage());
+        }
+        $this->expectException(HttpException::class);
+        app(\App\Actions\Comptabilite\NoterEntree::class)->handle(['montant' => 100], User::factory()->create(['role' => 'client']));
+    }
 }

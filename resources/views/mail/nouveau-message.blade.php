@@ -1,5 +1,5 @@
 <x-mail::message>
-# {{ $m->estOrganisateur() ? 'Nouvelle demande organisateur' : 'Nouveau message de contact' }}
+# {{ $complete ? 'Le client a complété sa demande' : ($m->estOrganisateur() ? 'Nouvelle demande organisateur' : 'Nouveau message de contact') }}
 
 <x-mail::panel>
 **De :** {{ $m->nom }}{{ $m->organisation ? ' ('.$m->organisation.')' : '' }}<br>
@@ -8,15 +8,21 @@
 **Téléphone :** {{ $m->tel }}<br>
 @endif
 @if ($m->estOrganisateur())
-**Événement :** {{ $m->evenement }}<br>
+**Événement :** {{ $m->evenement }}{{ $m->type_evenement ? ' ('.(\App\Support\DemandeTransport::TYPES[$m->type_evenement] ?? $m->type_evenement).')' : '' }}<br>
 **Date :** {{ $m->date_evenement?->locale('fr')->translatedFormat('l j F Y') ?? 'non précisée' }}<br>
 **Lieu :** {{ $m->lieu ?: 'non précisé' }}<br>
 **Participants attendus :** {{ $m->participants ? number_format($m->participants, 0, ',', ' ') : 'non précisé' }}<br>
+**Horaires :** {{ \App\Support\DemandeTransport::horaires($m) ?? 'non précisés' }}<br>
+**Ramassage :** {{ $m->points_ramassage ?: 'non précisé' }}<br>
 @else
 **Sujet :** {{ $m->sujet ?: '—' }}<br>
 @endif
 </x-mail::panel>
 
+@if ($m->deroulement)
+**Déroulement :** {{ $m->deroulement }}
+
+@endif
 @if ($m->message)
 {{ $m->message }}
 @endif

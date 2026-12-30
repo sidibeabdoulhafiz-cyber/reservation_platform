@@ -15,20 +15,20 @@ class NouveauMessage extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Message $m) {}
+    public function __construct(public Message $m, public bool $complete = false) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: $this->m->estOrganisateur()
+            subject: $this->complete ? '✅ Demande complétée : '.$this->m->evenement : ($this->m->estOrganisateur()
                 ? '📅 Nouvelle demande organisateur : '.$this->m->evenement
-                : '✉️ Nouveau message : '.($this->m->sujet ?: $this->m->nom),
+                : '✉️ Nouveau message : '.($this->m->sujet ?: $this->m->nom)),
             replyTo: [new Address($this->m->email, $this->m->nom)],
         );
     }
 
     public function content(): Content
     {
-        return new Content(markdown: 'mail.nouveau-message', with: ['m' => $this->m]);
+        return new Content(markdown: 'mail.nouveau-message', with: ['m' => $this->m, 'complete' => $this->complete]);
     }
 }

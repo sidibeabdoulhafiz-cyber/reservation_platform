@@ -3,6 +3,8 @@
         $enCours = $this->enCours;
         $hero = $this->heroImage;
         $nb = $this->evenements->count();
+        // Une recherche sans résultat garde la partie « Événements » affichée.
+        $avecEvenements = $nb > 0 || $q !== '' || $quand !== 'tout' || $cat !== '';
     @endphp
 
     {{-- 0. Promotion du moment : visible dès l'arrivée, avant la bannière --}}
@@ -131,6 +133,11 @@
         </div>
     @endif
 
+    {{-- 2. Les services, avant tout le reste --}}
+    <div wire:ignore>
+        @include('livewire.evenements.partials.services')
+    </div>
+
     {{-- Promotions : ce qu'elles touchent, combien on gagne, quand en profiter --}}
     @foreach ($promos as $annonce)
         @php
@@ -186,10 +193,11 @@
         <div class="sec-head">
             <div>
                 <h2 class="sec-title">Événements disponibles</h2>
-                <p class="sec-lead" style="margin:0">Choisissez votre événement, on s’occupe du trajet.</p>
+                <p class="sec-lead" style="margin:0">{{ $avecEvenements ? 'Choisissez votre événement, on s’occupe du trajet.' : 'Pas de départ ouvert en ce moment. Les prochains seront publiés ici.' }}</p>
             </div>
         </div>
 
+        @if ($avecEvenements)
         <form class="search" role="search" wire:submit="$refresh">
             <label for="q" class="sr">Rechercher un événement</label>
             <x-ico name="search" size="20" class="search-ico" />
@@ -220,6 +228,7 @@
                 </select>
             </label>
         </div>
+        @endif
 
         @if ($filtre)
             <p class="result-line" aria-live="polite">
@@ -230,14 +239,16 @@
 
         <div wire:loading.class="loading" wire:target="q,quand,cat,effacer">
             @if ($this->evenements->isEmpty())
-                <div class="panel empty">
-                    <x-ico name="calendar" size="34" />
-                    <h3>{{ $filtre ? 'Aucun événement ne correspond' : 'Aucun événement pour le moment' }}</h3>
-                    <p class="hint">{{ $filtre ? 'Essayez un autre mot-clé, une autre catégorie ou une autre période.' : 'Les prochains départs seront publiés ici très bientôt.' }}</p>
-                    @if ($filtre)
+                @if ($filtre)
+                    <div class="panel empty">
+                        <x-ico name="calendar" size="34" />
+                        <h3>Aucun événement ne correspond</h3>
+                        <p class="hint">Essayez un autre mot-clé, une autre catégorie ou une autre période.</p>
                         <button type="button" class="btn btn-ghost" style="margin-top:12px" wire:click="effacer">Voir tous les événements</button>
-                    @endif
-                </div>
+                    </div>
+                @else
+                    <p style="margin:14px 0 0"><a class="btn btn-ghost" href="{{ route('organisateurs') }}">Organiser le transport de mon événement</a></p>
+                @endif
             @else
                 <div class="cards">
                     @foreach ($this->evenements as $evt)
@@ -299,11 +310,12 @@
         </div>
     </section>
 
-    {{-- 4. Fonctionnement : le trajet en 4 arrêts (CSS pur, se joue à l'apparition) --}}
+    {{-- 4. Réserver pour un événement : le trajet en 4 arrêts (CSS pur, se joue à l'apparition) --}}
+    @if ($avecEvenements)
     <div wire:ignore>
     <section id="comment-ca-marche" class="bleed sec-white">
         <div class="in">
-            <h2 class="sec-title" data-anim>Comment ça marche ?</h2>
+            <h2 class="sec-title" data-anim>Réserver pour un événement</h2>
             <p class="sec-lead" data-anim>De chez vous jusqu’à l’événement : 4 étapes, 2 minutes.</p>
 
             <div class="trajet-how" data-anim>
@@ -333,29 +345,18 @@
     </section>
     </div>
 
-    <div wire:ignore>
-    {{-- Nos autres services : groupes et transport régulier (liens utiles aussi pour le référencement) --}}
-    <section id="services" class="svc-sec svc-accueil" aria-labelledby="titre-services">
-        <h2 id="titre-services" class="sec-title" data-anim>Entreprises, écoles et groupes</h2>
-        <p class="sec-lead" data-anim>CotaTrans vous transporte aussi au quotidien à Abidjan, et de ville en ville.</p>
-        <div class="svc-cartes">
-            @foreach (\App\Support\Services::tous() as $s)
-                <a class="svc-carte" href="{{ $s['url'] }}" data-anim><x-ico :name="$s['ico']" size="24" /><div><b>{{ $s['titre'] }}</b><small>{{ $s['court'] }}</small></div></a>
-            @endforeach
-        </div>
-        <p style="margin:18px 0 0"><a class="btn btn-ghost" href="{{ route('services') }}">Comparer nos services <x-ico name="arrow-right" size="18" /></a></p>
-    </section>
-    @include('livewire.groupes.partials.styles')
+    @endif
 
+    <div wire:ignore>
     {{-- 5. Avantages --}}
     <section id="avantages" class="sec">
         <h2 class="sec-title" data-anim>Pourquoi CotaTrans ?</h2>
-        <p class="sec-lead" data-anim>Vous profitez de l’événement, on gère le trajet.</p>
+        <p class="sec-lead" data-anim>Vous vous occupez de votre journée, nous nous occupons du trajet.</p>
         <div class="benefits">
-            <div class="benefit" data-anim><span class="b-ico"><x-ico name="route" size="24" /></span><h3>Ramassage près de chez vous</h3><p>Un point de rassemblement principal et des arrêts dans les quartiers traversés, avec l’heure de passage.</p></div>
-            <div class="benefit" data-anim><span class="b-ico"><x-ico name="bus" size="24" /></span><h3>Retour garanti</h3><p>Fini la chasse au taxi à la sortie : votre car vous ramène après l’événement.</p></div>
-            <div class="benefit" data-anim><span class="b-ico"><x-ico name="users" size="24" /></span><h3>Pratique en groupe</h3><p>Réservez pour vos amis en une fois. Chacun reçoit son propre billet.</p></div>
-            <div class="benefit" data-anim><span class="b-ico"><x-ico name="ticket" size="24" /></span><h3>Prix fixe, sans surprise</h3><p>Le prix affiché comprend l’aller et le retour. Rien à payer à bord.</p></div>
+            <div class="benefit" data-anim><span class="b-ico"><x-ico name="route" size="24" /></span><h3>Ramassage près de chez vous</h3><p>Des arrêts dans les quartiers traversés, avec l’heure de passage de chacun.</p></div>
+            <div class="benefit" data-anim><span class="b-ico"><x-ico name="bus" size="24" /></span><h3>L’aller et le retour</h3><p>Le même service vous emmène et vous ramène. Personne ne cherche un taxi le soir.</p></div>
+            <div class="benefit" data-anim><span class="b-ico"><x-ico name="users" size="24" /></span><h3>Le bon véhicule</h3><p>Le véhicule est choisi selon le nombre de personnes et votre trajet.</p></div>
+            <div class="benefit" data-anim><span class="b-ico"><x-ico name="wallet" size="24" /></span><h3>Un prix clair</h3><p>Vous connaissez le prix avant de vous engager : au mois, au voyage ou à la place.</p></div>
         </div>
     </section>
 
@@ -364,12 +365,12 @@
         <div class="in">
             <div class="trust-head" data-anim>
                 <h2>Voyagez en toute confiance</h2>
-                <p>Chaque étape est contrôlée, du paiement à la montée dans le car.</p>
+                <p>Au quotidien comme pour un seul voyage.</p>
             </div>
             <ul class="trust-list">
-                <li data-anim><x-ico name="shield" size="26" /><div><b>Paiements vérifiés</b><span>Chaque paiement est contrôlé par notre équipe avant l’émission des billets.</span></div></li>
-                <li data-anim><x-ico name="qr" size="26" /><div><b>Billets infalsifiables</b><span>Un QR code unique par passager, scanné à la montée de l’aller et du retour.</span></div></li>
-                <li data-anim><x-ico name="users" size="26" /><div><b>Liste des passagers à bord</b><span>L’agent connaît les passagers attendus à chaque arrêt.</span></div></li>
+                <li data-anim><x-ico name="user" size="26" /><div><b>Un chauffeur identifié</b><span>Vous connaissez le véhicule et le chauffeur avant le départ.</span></div></li>
+                <li data-anim><x-ico name="users" size="26" /><div><b>Liste des passagers</b><span>L’agent sait qui monte, et à quel arrêt.</span></div></li>
+                <li data-anim><x-ico name="shield" size="26" /><div><b>Paiements vérifiés</b><span>Mobile Money ou carte. Chaque paiement est contrôlé avant la confirmation.</span></div></li>
                 <li data-anim><x-ico name="headset" size="26" /><div><b>Une équipe joignable</b><span>Une question avant ou pendant le trajet ? Nous vous répondons.</span></div></li>
             </ul>
         </div>
@@ -381,14 +382,12 @@
     {{-- 7. Appel à l'action --}}
     <section class="cta-band" data-anim>
         <div>
-            <h2>Prêt pour votre prochain événement ?</h2>
-            <p>{{ auth()->check() ? 'Réservez votre place maintenant : les cars se remplissent vite.' : 'Créez votre compte en 30 secondes et réservez votre place, ou celles de vos amis.' }}</p>
+            <h2>Parlons de votre transport</h2>
+            <p>Dites-nous qui vous transportez et où. Le devis est gratuit et sans engagement.</p>
         </div>
         <div class="cta-actions">
-            @guest
-                <a href="{{ route('register') }}" class="btn btn-lg">Créer mon compte</a>
-            @endguest
-            <a href="#evenements" class="btn btn-lg {{ auth()->check() ? '' : 'btn-ghost' }}">Voir les événements</a>
+            <a href="#services" class="btn btn-lg">Choisir un service</a>
+            @if ($avecEvenements)<a href="#evenements" class="btn btn-lg btn-ghost">Voir les événements</a>@else<a href="{{ route('contact') }}" class="btn btn-lg btn-ghost">Nous contacter</a>@endif
         </div>
     </section>
     </div>
@@ -467,6 +466,7 @@
         .pass-perf::before { left: -30px; } .pass-perf::after { right: -30px; }
         .pass-bas { display: grid; grid-template-columns: 104px 1fr; gap: 16px; align-items: center; padding: 16px 18px 20px; }
         .pass-qr { width: 104px; height: 104px; padding: 6px; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+        .pass-arrets { display: grid; gap: 10px; font-weight: 600; font-size: 14px; } .pass-arrets span { position: relative; padding-left: 18px; } .pass-arrets span::before { content: ''; position: absolute; left: 0; top: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
         .pass-infos { display: grid; gap: 8px; }
         .pass-infos div { display: grid; line-height: 1.2; }
         .pass-infos small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }

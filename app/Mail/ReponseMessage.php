@@ -17,7 +17,7 @@ class ReponseMessage extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Message $m, public string $sujet, public string $texte) {}
+    public function __construct(public Message $m, public string $sujet, public string $texte, public bool $completer = false) {}
 
     public function envelope(): Envelope
     {
@@ -32,9 +32,9 @@ class ReponseMessage extends Mailable
     public function content(): Content
     {
         return new Content(markdown: 'mail.reponse-message', with: [
-            'm' => $this->m, 'texte' => $this->texte,
+            'completer' => $this->completer, 'm' => $this->m, 'texte' => $this->texte,
             // Formulaire de contact déjà rempli : la suite arrive dans le back-office, pas dans une boîte e-mail.
-            'lien' => url(URL::signedRoute('contact', ['suite' => $this->m->id], absolute: false)),
+            'lien' => $this->completer ? \App\Support\DemandeTransport::lien($this->m) : url(URL::signedRoute('contact', ['suite' => $this->m->id], absolute: false)),
         ]);
     }
 }

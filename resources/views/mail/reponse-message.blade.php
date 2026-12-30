@@ -8,11 +8,17 @@
 {{ \Illuminate\Support\Str::limit($m->message ?: $m->objet(), 300) }}
 </x-mail::panel>
 
+@if ($completer)
+Touchez ce bouton pour nous répondre. Merci de ne pas répondre directement à cet e-mail.
+@else
 Une autre question ? Écrivez-nous avec ce bouton. Merci de ne pas répondre directement à cet e-mail.
+@endif
 
 <x-mail::button :url="$lien">
-Répondre à CotaTrans
+{{ $completer ? 'Compléter ma demande' : 'Répondre à CotaTrans' }}
 </x-mail::button>
 
+@unless ($completer)
 L’équipe CotaTrans
+@endunless
 </x-mail::message>

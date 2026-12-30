@@ -21,6 +21,10 @@ class Demande extends Component
     #[Locked]
     public ?string $destinationSlug = null;
 
+    /** Page « Transport des équipes et des clubs » : même formulaire, présentation à part. */
+    #[Locked]
+    public bool $equipes = false;
+
     public string $ville_depart = 'Abidjan';
 
     public string $lieu_depart = '';
@@ -58,6 +62,10 @@ class Demande extends Component
 
     public function mount(?string $destination = null): void
     {
+        if (request()->routeIs('groupe.equipes')) {
+            $this->equipes = true;
+            $this->motif = 'sport';
+        }
         if ($destination !== null) {
             $dest = TransportGroupe::destination($destination);
             abort_unless($dest, 404);
@@ -134,6 +142,19 @@ class Demande extends Component
     }
 
     /** @return array<string, string> */
+    public static function faqEquipes(): array
+    {
+        return [
+            'Quelles équipes transportez-vous ?' => 'Football, basket, handball, volley, athlétisme, arts martiaux : clubs, académies, équipes d’entreprise ou d’école, à partir de '.GererVoyageGroupe::PERSONNES_MIN.' personnes. Nous transportons aussi les supporters.',
+            'Pouvez-vous nous emmener à un match dans Abidjan ?' => 'Oui. Nous assurons les trajets vers les stades et les terrains d’Abidjan, comme les déplacements vers les autres villes de Côte d’Ivoire.',
+            'Le chauffeur attend-il la fin du match ?' => 'Oui, pour un aller-retour le même véhicule vous ramène. Indiquez l’heure prévue de fin de match dans votre demande.',
+            'Y a-t-il de la place pour le matériel ?' => 'Indiquez vos sacs et votre matériel dans la demande : nous proposons un véhicule adapté.',
+            'Peut-on prévoir toute une saison ?' => 'Oui. Envoyez-nous votre calendrier dans les précisions, nous préparons un devis pour l’ensemble des déplacements.',
+            'Combien ça coûte ?' => 'Le prix dépend du trajet, du nombre de personnes et du temps d’attente. Le devis est gratuit et sans engagement.',
+        ];
+    }
+
+    /** @return array<string, string> */
     public static function faq(?array $dest = null): array
     {
         $trajet = $dest ? 'Abidjan – '.$dest['ville'] : 'votre trajet';
@@ -151,9 +172,13 @@ class Demande extends Component
     public function render()
     {
         $dest = TransportGroupe::destination($this->destinationSlug);
-        $url = $dest ? route('groupe.destination', $dest['slug']) : route('groupe.demande');
+        $url = $dest ? route('groupe.destination', $dest['slug']) : route($this->equipes ? 'groupe.equipes' : 'groupe.demande');
+        $faq = $this->equipes ? self::faqEquipes() : self::faq($dest);
 
-        if ($dest) {
+        if ($this->equipes) {
+            $titre = 'Transport des équipes sportives et des clubs à Abidjan';
+            $description = 'Location de car avec chauffeur pour équipes et clubs à Abidjan et en Côte d’Ivoire : matchs, stades, tournois, stages et supporters. Devis gratuit.';
+        } elseif ($dest) {
             $titre = 'Location de car Abidjan – '.$dest['ville'].' pour voyage de groupe';
             $description = 'Voyage de groupe Abidjan – '.$dest['ville'].' (environ '.$dest['km'].' km) : location de car ou minicar avec chauffeur pour famille, entreprise, église, école ou équipe sportive. Devis gratuit, paiement Mobile Money.';
         } else {
@@ -161,7 +186,7 @@ class Demande extends Component
             $description = 'Location de car avec chauffeur pour vos voyages de groupe en Côte d’Ivoire : Abidjan – Yamoussoukro, Bouaké, San-Pédro, Korhogo… Mariages, funérailles, séminaires, sorties scolaires. Devis gratuit en 2 minutes.';
         }
 
-        $fil = ['Accueil' => route('home'), 'Voyage de groupe' => route('groupe.demande')];
+        $fil = ['Accueil' => route('home')] + ($this->equipes ? ['Transport des équipes et des clubs' => $url] : ['Voyage de groupe' => route('groupe.demande')]);
         if ($dest) {
             $fil['Abidjan – '.$dest['ville']] = $url;
         }
@@ -169,7 +194,7 @@ class Demande extends Component
 
         return view('livewire.groupes.demande', [
             'dest' => $dest,
-            'faq' => self::faq($dest),
+            'faq' => $faq,
             'villes' => TransportGroupe::VILLES,
             'motifs' => TransportGroupe::MOTIFS,
             'destinations' => collect(TransportGroupe::DESTINATIONS)->keys()->map(fn ($s) => TransportGroupe::destination($s))->all(),
@@ -177,8 +202,8 @@ class Demande extends Component
             'description' => $description,
             'canonical' => $url,
             'jsonld' => [
-                Seo::service($titre, 'Location de car avec chauffeur pour voyage de groupe', $description, $url, $zones),
-                Seo::faq(self::faq($dest)),
+                Seo::service($titre, $this->equipes ? 'Transport d’équipes sportives' : 'Location de car avec chauffeur pour voyage de groupe', $description, $url, $zones),
+                Seo::faq($faq),
                 Seo::filAriane($fil),
             ],
         ]);

@@ -1,7 +1,9 @@
 <div>
     <nav class="svc-fil" aria-label="Fil d’Ariane">
         <a href="{{ route('home') }}">Accueil</a> ›
-        @if ($dest)
+        @if ($equipes)
+            <span>Transport des équipes et des clubs</span>
+        @elseif ($dest)
             <a href="{{ route('groupe.demande') }}">Voyage de groupe</a> › <span>Abidjan – {{ $dest['ville'] }}</span>
         @else
             <span>Voyage de groupe</span>
@@ -10,7 +12,10 @@
 
     <div class="page-form">
         <section class="form-intro">
-            @if ($dest)
+            @if ($equipes)
+                <h1>Le transport des équipes et des clubs</h1>
+                <p class="lead-txt">Match à domicile, déplacement, tournoi ou stage : un car avec chauffeur emmène vos joueurs, votre staff et vos supporters au stade, puis ramène tout le monde. À Abidjan et partout en Côte d’Ivoire.</p>
+            @elseif ($dest)
                 <h1>Location de car Abidjan – {{ $dest['ville'] }} pour votre groupe</h1>
                 <p class="lead-txt">Vous partez à plusieurs vers {{ $dest['ville'] }}, {{ $dest['phrase'] }} ? CotaTrans met à votre disposition un car ou un minicar avec chauffeur, rien que pour votre groupe. Environ {{ $dest['km'] }} km et {{ $dest['duree'] }} de route au départ d’Abidjan.</p>
             @else
@@ -19,7 +24,7 @@
             @endif
             <ul class="perks">
                 <li><x-ico name="bus" /> <span><b>Un car rien que pour vous</b>, du minicar au car grand confort, plusieurs véhicules pour les grands groupes</span></li>
-                <li><x-ico name="route" /> <span><b>Départ où vous voulez</b> : devant votre église, votre entreprise, votre quartier</span></li>
+                <li><x-ico name="route" /> <span><b>Départ où vous voulez</b> : {{ $equipes ? 'votre siège, votre terrain ou un quartier central' : 'devant votre église, votre entreprise, votre quartier' }}</span></li>
                 <li><x-ico name="repeat" /> <span><b>Aller simple ou aller-retour</b>, le jour même ou après plusieurs jours sur place</span></li>
                 <li><x-ico name="wallet" /> <span><b>Paiement Mobile Money</b> (Wave, Orange Money, MTN, Moov) ou carte, acompte possible</span></li>
             </ul>
@@ -43,14 +48,14 @@
                             @error('ville_depart') <span class="err">{{ $message }}</span> @enderror
                         </label>
                         <label class="field">Destination *
-                            <input type="text" wire:model.blur="ville_arrivee" list="villes-ci" autocomplete="off" placeholder="Ex. Bouaké">
+                            <input type="text" wire:model.blur="ville_arrivee" list="villes-ci" autocomplete="off" placeholder="{{ $equipes ? 'Ex. Abidjan ou Bouaké' : 'Ex. Bouaké' }}">
                             @error('ville_arrivee') <span class="err">{{ $message }}</span> @enderror
                         </label>
                         <label class="field">Lieu de départ
-                            <input type="text" wire:model.blur="lieu_depart" placeholder="Ex. Église de la Riviera 2">
+                            <input type="text" wire:model.blur="lieu_depart" placeholder="{{ $equipes ? 'Ex. Siège du club, Cocody' : 'Ex. Église de la Riviera 2' }}">
                         </label>
                         <label class="field">Lieu d’arrivée
-                            <input type="text" wire:model.blur="lieu_arrivee" placeholder="Facultatif">
+                            <input type="text" wire:model.blur="lieu_arrivee" placeholder="{{ $equipes ? 'Ex. Nom du stade' : 'Facultatif' }}">
                         </label>
                         <label class="field">Date de l’aller *
                             <input type="date" wire:model.blur="jour" min="{{ now()->addDay()->toDateString() }}">
@@ -92,7 +97,7 @@
                             </select>
                         </label>
                     </div>
-                    <label class="field">Précisions (bagages, arrêts, attente sur place, climatisation…)
+                    <label class="field">{{ $equipes ? 'Précisions (heure du match, matériel, autres dates…)' : 'Précisions (bagages, arrêts, attente sur place, climatisation…)' }}
                         <textarea rows="3" wire:model.blur="besoins" maxlength="1500"></textarea>
                         @error('besoins') <span class="err">{{ $message }}</span> @enderror
                     </label>
@@ -114,7 +119,7 @@
                             @error('contact_email') <span class="err">{{ $message }}</span> @enderror
                         </label>
                         <label class="field">Organisation
-                            <input type="text" wire:model.blur="organisation" autocomplete="organization" placeholder="Église, entreprise, association…">
+                            <input type="text" wire:model.blur="organisation" autocomplete="organization" placeholder="{{ $equipes ? 'Nom du club ou de l’équipe' : 'Église, entreprise, association…' }}">
                         </label>
                     </div>
                 </fieldset>
@@ -137,6 +142,7 @@
         </ol>
     </section>
 
+    @unless ($equipes)
     <section class="svc-sec">
         <h2>Pour qui ?</h2>
         <p>Nos cars avec chauffeur transportent tous les groupes qui voyagent ensemble en Côte d’Ivoire.</p>
@@ -145,11 +151,12 @@
             <div class="svc-carte"><x-ico name="flag" size="22" /><div><b>Entreprises</b><small>Séminaires, team building, sorties du personnel à Assinie ou Grand-Bassam.</small></div></div>
             <div class="svc-carte"><x-ico name="sparkles" size="22" /><div><b>Églises et associations</b><small>Pèlerinages à Yamoussoukro, conventions, sorties de fidèles.</small></div></div>
             <div class="svc-carte"><x-ico name="ticket" size="22" /><div><b>Écoles et universités</b><small>Sorties pédagogiques, voyages d’études, compétitions scolaires.</small></div></div>
-            <div class="svc-carte"><x-ico name="ball" size="22" /><div><b>Sport</b><small>Équipes et supporters pour les matchs à l’extérieur.</small></div></div>
+            <a class="svc-carte" href="{{ route('groupe.equipes') }}"><x-ico name="ball" size="22" /><div><b>Équipes et clubs</b><small>Joueurs, staff et supporters vers les stades.</small></div></a>
             <div class="svc-carte"><x-ico name="sun" size="22" /><div><b>Tourisme</b><small>Excursions à Man, San-Pédro, Assinie ou dans le parc de la Comoé.</small></div></div>
         </div>
     </section>
 
+    @endunless
     <section class="svc-sec">
         <h2>Destinations fréquentes au départ d’Abidjan</h2>
         <p>Location de car Abidjan – Bouaké, Abidjan – Yamoussoukro, Abidjan – San-Pédro… Les distances sont indiquées à titre indicatif.</p>
@@ -176,6 +183,7 @@
         <h2>Nos autres services</h2>
         <div class="svc-autres">
             <a href="{{ route('services') }}"><x-ico name="sparkle" size="18" /> Tous nos services</a>
+            <a href="{{ route($equipes ? 'groupe.demande' : 'groupe.equipes') }}"><x-ico name="{{ $equipes ? 'route' : 'ball' }}" size="18" /> {{ $equipes ? 'Voyage de groupe' : 'Transport des équipes et des clubs' }}</a>
             <a href="{{ route('regulier.scolaire') }}"><x-ico name="bus" size="18" /> Transport scolaire à Abidjan</a>
             <a href="{{ route('regulier.personnel') }}"><x-ico name="users" size="18" /> Transport du personnel</a>
             <a href="{{ route('home') }}#evenements"><x-ico name="ticket" size="18" /> Transport vers les événements</a>

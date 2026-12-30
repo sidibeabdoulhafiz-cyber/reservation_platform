@@ -44,7 +44,13 @@ class GererVoyageGroupe
 
         $depart = trim($d['ville_depart']);
         $arrivee = trim($d['ville_arrivee']);
-        if (mb_strtolower($depart) === mb_strtolower($arrivee)) {
+        // Une équipe peut aller à un stade de sa propre ville : les deux lieux suffisent alors à décrire le trajet.
+        $memeVille = mb_strtolower($depart) === mb_strtolower($arrivee);
+        if ($memeVille && ($d['motif'] ?? '') === 'sport') {
+            if (trim((string) ($d['lieu_depart'] ?? '')) === '' || trim((string) ($d['lieu_arrivee'] ?? '')) === '') {
+                throw ValidationException::withMessages(['ville_arrivee' => 'Pour un trajet dans la même ville, indiquez le lieu de départ et le stade ou la salle.']);
+            }
+        } elseif ($memeVille) {
             throw ValidationException::withMessages(['ville_arrivee' => 'La destination doit être différente de la ville de départ.']);
         }
         $personnes = (int) $d['nb_personnes'];

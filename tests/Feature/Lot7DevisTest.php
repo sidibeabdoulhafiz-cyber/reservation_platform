@@ -29,6 +29,7 @@ class Lot7DevisTest extends TestCase
         Livewire::test(Organisateurs::class)
             ->set('nom', 'Awa Koné')->set('email', 'awa@exemple.com')->set('tel', '0700000000')
             ->set('evenement', 'Festival des grillades')->set('participants', '2000')
+            ->set('type_evenement', 'festival')->set('date_evenement', now()->addMonth()->toDateString())->set('lieu', 'Stade FHB')->set('points_ramassage', 'Yopougon')->set('horaires_inconnus', true)
             ->set('type_trajet', 'aller_simple')->set('budget', '1500000')
             ->call('envoyer')
             ->assertHasNoErrors()

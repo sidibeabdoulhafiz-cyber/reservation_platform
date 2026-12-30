@@ -11,8 +11,8 @@
         $nomSite = 'CotaTrans';
         $titreComplet = isset($title) && $title
             ? $title.' · '.$nomSite
-            : $nomSite.' · Transport aller-retour pour vos événements et sorties à Abidjan';
-        $desc = $description ?? 'CotaTrans, le transport aller-retour de vos événements et sorties à Abidjan : concerts, festivals, matchs, journées récréatives. Réservez votre place en car, ramassage près de chez vous, paiement Mobile Money, billet QR code.';
+            : $nomSite.' · Transport en car avec chauffeur à Abidjan';
+        $desc = $description ?? \App\Support\Seo::DESCRIPTION;
         $urlCanonique = $canonical ?? url()->current();
         $imagePartage = $ogImage ?? asset('images/og-cotatrans.jpg');
         $prive = ($noindex ?? false) || request()->routeIs('login', 'register', 'password.*', 'verification.*', 'reservations.*', 'profile.*', 'controle.*', 'dashboard', 'dev.*');
@@ -51,7 +51,7 @@
                 'name' => 'CotaTrans',
                 'url' => url('/'),
                 'logo' => asset('images/logo-icone.svg'),
-                'description' => 'Transport aller-retour en car pour les événements et sorties : concerts, festivals, matchs.',
+                'description' => \App\Support\Seo::DESCRIPTION,
                 'areaServed' => ['@type' => 'City', 'name' => 'Abidjan'],
                 'sameAs' => $reseaux,
             ],
@@ -105,8 +105,8 @@
         $onglets = match ($role) {
             'visiteur' => [
                 ['Accueil', route('home'), 'home', $estAccueil, 0],
-                ['Événements', route('home').'#evenements', 'search', request()->routeIs('evenements.*'), 0],
-                ['Devis', route('organisateurs'), 'chat', request()->routeIs('organisateurs'), 0],
+                ['Services', route('services'), 'bus', request()->routeIs('services', 'groupe.*', 'regulier.*', 'vip.*', 'organisateurs'), 0],
+                ['Événements', route('home').'#evenements', 'calendar', request()->routeIs('evenements.*'), 0],
                 ['Connexion', route('login'), 'user', request()->routeIs('login', 'register'), 0],
             ],
             'conducteur' => [
@@ -172,7 +172,7 @@
 
             <div class="nav-main">
                 @foreach ($onglets as [$libelle, $lien, $ico, $actif, $badge])
-                    @continue(in_array($libelle, ['Compte', 'Connexion', 'Devis'], true))
+                    @continue(in_array($libelle, ['Compte', 'Connexion', 'Services'], true))
                     <a href="{{ $lien }}" @class(['on' => $actif])>{{ $libelle }}
                         @if ($badge > 0)
                             <span class="pastille">{{ $badge }}</span>
@@ -188,6 +188,7 @@
                         <div class="menu-pop">
                             <a href="{{ route('services') }}"><x-ico name="sparkle" size="18" /> <b>Tous nos services</b></a>
                             <a href="{{ route('groupe.demande') }}"><x-ico name="route" size="18" /> Voyage de groupe</a>
+                            <a href="{{ route('groupe.equipes') }}"><x-ico name="ball" size="18" /> Équipes et clubs</a>
                             <a href="{{ route('regulier.scolaire') }}"><x-ico name="bus" size="18" /> Transport scolaire</a>
                             <a href="{{ route('regulier.personnel') }}"><x-ico name="users" size="18" /> Transport du personnel</a>
                             @if (\App\Support\TransportVip::actif())
@@ -200,7 +201,7 @@
 
             <div class="nav-user">
                 @guest
-                    <a href="{{ route('organisateurs') }}" class="nav-btn outline desk" data-devis-cta><x-ico name="chat" size="18" /> Devis</a>
+                    <a href="{{ route('services') }}" class="nav-btn outline desk" data-devis-cta><x-ico name="chat" size="18" /> Devis</a>
                 @endguest
                 @auth
                     @php $nbAlertes = \App\Models\Alerte::where('user_id', $user->id)->whereNull('lu_at')->count(); @endphp
@@ -269,7 +270,7 @@
         <div class="in">
             <div class="foot-brand">
                 <img src="{{ asset('images/logo-horizontal-blanc.svg') }}" alt="CotaTrans" width="134" height="38" loading="lazy">
-                <p>Le transport aller-retour de vos événements et sorties à Abidjan : concerts, festivals, matchs. Ramassage près de chez vous, un billet QR par passager.</p>
+                <p>{{ \App\Support\Services::DESCRIPTION }}</p>
                 {{-- Affiché seulement si l'appareil peut installer l'application (Android, ordinateur Chrome/Edge, iPhone avec Safari). --}}
                 <button type="button" class="app-btn installer" data-installer-app hidden>
                     <span class="app-ico"><x-ico name="download" size="20" /></span>
@@ -298,6 +299,7 @@
                 <h4>Nos services</h4>
                 <a href="{{ route('services') }}">Tous nos services</a>
                 <a href="{{ route('groupe.demande') }}">Voyage de groupe en car</a>
+                <a href="{{ route('groupe.equipes') }}">Transport des équipes et des clubs</a>
                 <a href="{{ route('regulier.scolaire') }}">Transport scolaire à Abidjan</a>
                 <a href="{{ route('regulier.personnel') }}">Transport du personnel</a>
                 @if (\App\Support\TransportVip::actif())
@@ -319,8 +321,8 @@
             </div>
         </div>
         <div class="copy">
-            <span>© {{ date('Y') }} CotaTrans · Transport événementiel à Abidjan</span>
-            <span>Paiement Mobile Money · Billet QR code</span>
+            <span>© {{ date('Y') }} CotaTrans · Transport en car avec chauffeur à Abidjan</span>
+            <span>Devis gratuit · Paiement Mobile Money</span>
         </div>
     </footer>
 
@@ -425,7 +427,7 @@
     <nav @class(['tabbar', 'tabbar-plus' => $avecPlus]) aria-label="Navigation mobile" style="--nb-onglets: {{ count($onglets) + ($avecPlus ? 1 : 0) }}">
         @foreach ($onglets as [$libelle, $lien, $ico, $actif, $badge])
             @if ($avecPlus && $loop->index === 2)
-                <a href="{{ route('home') }}#evenements" class="tab-reserver" aria-label="Réserver un trajet">
+                <a href="{{ route('home') }}#services" class="tab-reserver" aria-label="Choisir un transport">
                     <span class="tab-plus"><x-ico name="plus" size="26" /></span>
                 </a>
             @endif

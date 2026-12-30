@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\JournalAudit;
 use App\Models\Reservation;
 use App\Models\Setting;
 use App\Models\User;
@@ -33,11 +34,29 @@ final class QuestionRemboursement
             ->first(fn (Reservation $r) => ! $r->enReprise());   // on lui demande déjà s'il voyage
     }
 
+    /**
+     * Clients qui avaient dit « Je n'ai rien reçu », puis « Oui » sans la confirmation demandée aujourd'hui : l'ancienne page ne leur
+     * laissait que ce bouton. Ils attendent peut-être encore leur argent.
+     *
+     * @return list<int>
+     */
+    public static function oubliesPossibles(): array
+    {
+        $ids = Reservation::where('rembourse_client', 'oui')->whereNotNull('rembourse_at')->whereNull('reclamation_close_at')->where('rembourse_client_at', '>=', now()->subDays(30))->pluck('id');
+
+        return JournalAudit::where('action', 'reservation.remboursement_client')->where('cible_type', 'Reservation')->whereIn('cible_id', $ids)->orderBy('id')->get(['id', 'cible_id', 'resume', 'details'])
+            ->groupBy('cible_id')->filter(function (Collection $l) {
+                $dernier = $l->last();
+
+                return str_starts_with($dernier->resume, 'Le client confirme') && ! ($dernier->details['confirme'] ?? false) && $l->contains(fn ($j) => ! str_starts_with($j->resume, 'Le client confirme'));
+            })->keys()->map(fn ($id) => (int) $id)->values()->all();
+    }
+
     /** À vérifier (30 derniers jours) : le client dit être remboursé avant que l'équipe le note, ou dit avoir voyagé alors qu'il est noté remboursé. */
     public static function confirmes(): Collection
     {
         return Reservation::with(['user', 'depart'])->whereNotNull('rembourse_at')
-            ->where(fn ($q) => $q->where(fn ($w) => $w->where('rembourse_client', 'oui')->whereColumn('rembourse_at', '>=', 'rembourse_client_at'))->orWhere('rembourse_client', Reservation::RESTE))
+            ->where(fn ($q) => $q->where(fn ($w) => $w->where('rembourse_client', 'oui')->whereColumn('rembourse_at', '>=', 'rembourse_client_at'))->orWhere('rembourse_client', Reservation::RESTE)->orWhereIn('id', self::oubliesPossibles()))
             ->where('rembourse_client_at', '>=', now()->subDays(30))->orderByDesc('rembourse_client_at')->get();
     }
 }

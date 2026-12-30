@@ -32,7 +32,8 @@ class SiteVitrineTest extends TestCase
         Livewire::test(Organisateurs::class)
             ->set('nom', 'Koffi Yao')->set('email', 'koffi@exemple.com')->set('tel', '07 00 00 00 01')
             ->set('evenement', 'Festival des grillades')->set('date_evenement', now()->addMonth()->toDateString())
-            ->set('lieu', 'Stade FHB')->set('participants', '3000')->set('message', 'Public surtout à Yopougon.')
+            ->set('lieu', 'Stade FHB')->set('participants', '3000')->set('type_evenement', 'festival')
+            ->set('heure_depart', '14:00')->set('heure_retour', '23:00')->set('points_ramassage', "Yopougon, Siporex\nAbobo, mairie")->set('message', 'Public surtout à Yopougon.')
             ->call('envoyer')
             ->assertHasNoErrors()
             ->assertSet('envoye', true)
@@ -105,7 +106,7 @@ class SiteVitrineTest extends TestCase
             ->assertSee('<link rel="canonical"', false)
             ->assertSee('property="og:image"', false)
             ->assertSee('"@type":"Organization"', false)
-            ->assertSee('Transport aller-retour pour vos événements et sorties à Abidjan', false)
+            ->assertSee('Transport en car avec chauffeur à Abidjan', false)->assertSee(\App\Support\Seo::DESCRIPTION, false)
             ->assertSee('index, follow', false);
 
         $this->get(route('evenements.show', $evt))->assertOk()

@@ -26,6 +26,7 @@ Route::get('/organisateurs', Organisateurs::class)->name('organisateurs');
 Route::get('/transport-prive', \App\Livewire\Vip\Demande::class)->name('vip.demande');
 // Voyages de groupe de ville en ville et transport régulier (scolaire, universitaire, personnel) : pages indexables + suivi par lien secret.
 Route::get('/voyage-de-groupe', \App\Livewire\Groupes\Demande::class)->name('groupe.demande');
+Route::get('/transport-equipes-sportives', \App\Livewire\Groupes\Demande::class)->name('groupe.equipes');
 Route::get('/voyage-de-groupe/suivi/{voyageGroupe}', \App\Livewire\Groupes\Suivi::class)->middleware('throttle:60,1')->name('groupe.suivi');
 Route::get('/voyage-de-groupe/{destination}', \App\Livewire\Groupes\Demande::class)->where('destination', 'abidjan-[a-z-]+')->name('groupe.destination');
 Route::get('/transport-scolaire', \App\Livewire\Regulier\Demande::class)->name('regulier.scolaire');
@@ -44,6 +45,9 @@ Route::post('/reprise/{reservation:id}', [\App\Http\Controllers\RepriseControlle
 // « Avez-vous été remboursé ? » : lien signé reçu par e-mail. Ouvrir la page ne répond rien, il faut toucher un bouton.
 Route::get('/remboursement/{reservation:id}', [\App\Http\Controllers\RemboursementLienController::class, 'page'])->whereNumber('reservation')->middleware('throttle:60,1')->name('remboursement.reponse');
 Route::post('/remboursement/{reservation:id}', [\App\Http\Controllers\RemboursementLienController::class, 'repondre'])->whereNumber('reservation')->middleware('throttle:10,1');
+// Demande de devis à compléter par le client, par lien signé envoyé par l'équipe.
+Route::get('/demande/{message}/completer', \App\Livewire\Pages\CompleterDemande::class)->whereNumber('message')
+    ->middleware(['throttle:60,1', \Illuminate\Routing\Middleware\ValidateSignature::relative(['fbclid', 'gclid', 'utm_source', 'utm_medium', 'utm_campaign', '_se'])])->name('demande.completer');
 Route::view('/nos-services', 'pages.services')->name('services');
 Route::get('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'page'])->whereNumber('user')->middleware('throttle:30,1')->name('offres.refuser');
 Route::post('/offres/{user}', [\App\Http\Controllers\OffresController::class, 'changer'])->whereNumber('user')->middleware('throttle:30,1');
@@ -66,6 +70,7 @@ Route::get('/robots.txt', fn () => response(implode("\n", [
     'Disallow: /avis/',
     'Disallow: /reprise/',
     'Disallow: /remboursement/',
+    'Disallow: /demande/',
     'Disallow: /mes-reservations',
     'Disallow: /profile',
     'Disallow: /captures/',

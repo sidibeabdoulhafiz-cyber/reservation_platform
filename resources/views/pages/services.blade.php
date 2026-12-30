@@ -2,7 +2,7 @@
     $services = \App\Support\Services::tous();
     $whatsapp = \App\Support\Services::whatsapp();
     $titre = 'Nos services de transport à Abidjan';
-    $description = 'Transport du personnel, des élèves et des étudiants, voyages de groupe, transport privé et transport d’événements à Abidjan, en car avec chauffeur. Devis gratuit.';
+    $description = 'Transport du personnel, des élèves, des étudiants, des équipes et des clubs, voyages de groupe, événements et trajets privés à Abidjan. Devis gratuit.';
 @endphp
 <x-layouts.site :title="$titre" :description="$description" :canonical="route('services')"
     :jsonld="[\App\Support\Seo::filAriane(['Accueil' => route('home'), 'Nos services' => route('services')])]">

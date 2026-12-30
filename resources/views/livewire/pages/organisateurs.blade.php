@@ -21,7 +21,8 @@
                 <a href="{{ route('home') }}" class="btn btn-ghost">Retour à l’accueil</a>
             </div>
         @else
-            <h2>Demander un devis en 1 minute</h2>
+            <h2>Demander un devis en 2 minutes</h2>
+            <p class="hint">Vous partez en petit groupe, avec un car rien que pour vous ? <a href="{{ route('groupe.demande') }}">Demandez plutôt un voyage de groupe</a> : vous suivez votre devis en ligne.</p>
             <form wire:submit="envoyer" novalidate>
                 <div class="hp" aria-hidden="true"><label>Site web <input type="text" wire:model="site_web" tabindex="-1" autocomplete="off"></label></div>
 
@@ -46,44 +47,12 @@
                     </div>
                 </fieldset>
 
-                <fieldset>
-                    <legend>L’événement</legend>
-                    <label class="field">Nom de l’événement *
-                        <input type="text" wire:model.blur="evenement" placeholder="Ex. Festival des grillades">
-                        @error('evenement') <span class="err">{{ $message }}</span> @enderror
-                    </label>
-                    <div class="grid2">
-                        <label class="field">Date
-                            <input type="date" wire:model.blur="date_evenement" min="{{ now()->toDateString() }}">
-                            @error('date_evenement') <span class="err">{{ $message }}</span> @enderror
-                        </label>
-                        <label class="field">Participants attendus
-                            <input type="number" inputmode="numeric" min="1" wire:model.blur="participants" placeholder="Ex. 2000">
-                            @error('participants') <span class="err">{{ $message }}</span> @enderror
-                        </label>
-                    </div>
-                    <label class="field">Lieu
-                        <input type="text" wire:model.blur="lieu" placeholder="Ex. Stade FHB, Abidjan">
-                    </label>
-                    <div class="grid2">
-                        <label class="field">Type de trajet
-                            <select wire:model.blur="type_trajet">
-                                <option value="aller_retour">Aller et retour</option>
-                                <option value="aller_simple">Aller seulement</option>
-                                <option value="a_definir">À définir avec vous</option>
-                            </select>
-                            @error('type_trajet') <span class="err">{{ $message }}</span> @enderror
-                        </label>
-                        <label class="field">Budget indicatif (FCFA)
-                            <input type="number" inputmode="numeric" min="0" step="1000" wire:model.blur="budget" placeholder="Facultatif">
-                            @error('budget') <span class="err">{{ $message }}</span> @enderror
-                        </label>
-                    </div>
-                    <label class="field">Précisions (quartiers de votre public, horaires, besoins…)
-                        <textarea rows="4" wire:model.blur="message" maxlength="3000"></textarea>
-                        @error('message') <span class="err">{{ $message }}</span> @enderror
-                    </label>
-                </fieldset>
+                @include('livewire.pages.partials.champs-trajet')
+
+                <label class="field">Autres précisions
+                    <textarea rows="2" wire:model.blur="message" maxlength="3000" placeholder="Facultatif"></textarea>
+                    @error('message') <span class="err">{{ $message }}</span> @enderror
+                </label>
 
                 <button type="submit" class="cta center" wire:loading.attr="disabled">
                     <span wire:loading.remove wire:target="envoyer">Demander mon devis</span>

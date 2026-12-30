@@ -97,7 +97,7 @@
     </section>
 
     @if ($s === \App\Enums\StatutVip::DevisEnvoye)
-        <button type="button" class="cta" wire:click="accepterDevis" wire:loading.attr="disabled">Accepter le devis de {{ $f((int) $v->prix_final) }} FCFA</button>
+        <button type="button" class="cta" wire:click="accepterDevis" wire:confirm="Accepter ce devis de {{ $f((int) $v->prix_final) }} FCFA ?" wire:loading.attr="disabled">Accepter le devis de {{ $f((int) $v->prix_final) }} FCFA</button>
     @endif
 
     @if ($v->peutPayer())

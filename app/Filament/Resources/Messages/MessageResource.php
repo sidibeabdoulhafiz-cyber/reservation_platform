@@ -7,6 +7,7 @@ use App\Actions\Messages\RepondreMessage;
 use App\Filament\Resources\Evenements\EvenementResource;
 use App\Filament\Resources\Messages\Pages\ManageMessages;
 use App\Models\Message;
+use App\Support\DemandeTransport;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
@@ -70,21 +71,29 @@ class MessageResource extends Resource
                 ->schema([
                     TextEntry::make('type')->label('Type')->formatStateUsing(fn ($state) => $state === 'organisateur' ? 'Demande organisateur' : 'Contact'),
                     TextEntry::make('created_at')->label('Reçu le')->dateTime('d/m/Y H:i'),
+                    TextEntry::make('a_demander')->label('Il manque pour le devis')->columnSpanFull()->color('warning')->listWithLineBreaks()->bulleted()
+                        ->state(fn (?Message $record) => $record ? array_values(DemandeTransport::manquants($record)) : [])
+                        ->helperText('Fermez cette fenêtre, puis touchez « Demander les infos » : le message est déjà écrit.')
+                        ->visible(fn (?Message $record) => $record && DemandeTransport::ouverte($record) && DemandeTransport::manquants($record)),
                     TextEntry::make('nom'),
                     TextEntry::make('organisation')->placeholder('—'),
                     TextEntry::make('email')->label('E-mail')->copyable(),
                     TextEntry::make('tel')->label('Téléphone')->placeholder('—')->copyable(),
                     TextEntry::make('evenement')->label('Événement')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
+                    TextEntry::make('type_evenement')->label('Type d’événement')->formatStateUsing(fn (?string $state) => DemandeTransport::TYPES[$state] ?? $state)->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('date_evenement')->label('Date')->date('d/m/Y')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('lieu')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('type_trajet')->label('Type de trajet')->formatStateUsing(fn (?string $state) => ['aller_retour' => 'Aller et retour', 'aller_simple' => 'Aller seulement', 'a_definir' => 'À définir'][$state] ?? '—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
+                    TextEntry::make('horaires')->label('Horaires')->state(fn (?Message $record) => $record ? DemandeTransport::horaires($record) : null)->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
+                    TextEntry::make('points_ramassage')->label('Points de ramassage')->placeholder('—')->extraAttributes(['style' => 'white-space:pre-line'])->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('budget')->label('Budget indicatif')->formatStateUsing(fn ($state) => $state ? number_format((int) $state, 0, ',', ' ').' FCFA' : '—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('participants')->label('Participants')->placeholder('—')->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('sujet')->placeholder('—')->visible(fn (?Message $record) => ! $record?->estOrganisateur()),
+                    TextEntry::make('deroulement')->label('Déroulement')->placeholder('—')->columnSpanFull()->extraAttributes(['style' => 'white-space:pre-line'])->visible(fn (?Message $record) => $record?->estOrganisateur()),
                     TextEntry::make('message')->placeholder('—')->columnSpanFull(),
                 ])
                 ->columnSpanFull(),
-            Section::make('Réponses envoyées')
+            Section::make('Échanges')
                 ->visible(fn (?Message $record) => filled($record?->reponses))
                 ->schema([
                     TextEntry::make('historique')->hiddenLabel()->html()
@@ -110,7 +119,8 @@ class MessageResource extends Resource
                     ->formatStateUsing(fn (string $state) => self::STATUTS[$state] ?? $state)
                     ->color(fn (string $state) => match ($state) {
                         'nouveau' => 'warning', 'en_cours' => 'info', 'traite' => 'success', default => 'gray'
-                    }),
+                    })
+                    ->description(fn (Message $record) => $record->complete_at ? 'Complétée par le client' : (DemandeTransport::ouverte($record) && DemandeTransport::manquants($record) ? 'Infos à demander' : null)),
                 TextColumn::make('type')->badge()
                     ->formatStateUsing(fn (string $state) => $state === 'organisateur' ? 'Organisateur' : 'Contact')
                     ->color(fn (string $state) => $state === 'organisateur' ? 'primary' : 'gray'),
@@ -132,6 +142,7 @@ class MessageResource extends Resource
                 SelectFilter::make('statut')->options(self::STATUTS),
             ])
             ->recordActions([
+                self::actionInfos(),
                 self::actionRepondre(),
                 self::actionBrouillon(),
                 ActionGroup::make([
@@ -144,9 +155,37 @@ class MessageResource extends Resource
 
                             return $data;
                         }),
+                    Action::make('infosWhatsapp')->label('Demander sur WhatsApp')->icon('heroicon-o-chat-bubble-left-right')->color('success')
+                        ->visible(fn (Message $record) => DemandeTransport::ouverte($record) && DemandeTransport::manquants($record) && DemandeTransport::whatsapp($record))
+                        ->url(fn (Message $record) => DemandeTransport::whatsapp($record), shouldOpenInNewTab: true),
                     DeleteAction::make(),
                 ])->tooltip('Plus d’actions'),
             ]);
+    }
+
+    /** Demande au client ce qui manque pour le devis : e-mail déjà écrit, avec son lien « Compléter ma demande ». */
+    public static function actionInfos(): Action
+    {
+        return Action::make('infos')->label('Demander les infos')->icon('heroicon-o-question-mark-circle')->color('warning')
+            ->visible(fn (Message $record) => DemandeTransport::ouverte($record) && DemandeTransport::manquants($record) !== [])
+            ->modalHeading(fn (Message $record) => 'Demander les infos à '.$record->nom)
+            ->modalDescription(fn (Message $record) => 'Part à '.$record->email.', avec un bouton « Compléter ma demande ». Ses réponses arrivent ici, et vous êtes prévenu par e-mail.')
+            ->modalSubmitActionLabel('Envoyer l’e-mail')
+            ->modalWidth('2xl')
+            ->fillForm(fn (Message $record) => ['sujet' => 'Votre transport « '.str($record->objet())->limit(80).' » : il nous manque quelques infos', 'texte' => DemandeTransport::texteInfos($record)])
+            ->schema([
+                TextInput::make('sujet')->label('Objet')->required()->maxLength(150),
+                Textarea::make('texte')->label('Message')->required()->rows(16)->maxLength(5000),
+            ])
+            ->action(function (array $data, Message $record, RepondreMessage $repondre) {
+                try {
+                    $repondre->handle($record, $data['sujet'], $data['texte'], 'en_cours', Auth::user(), completer: true);
+                    Notification::make()->title('Questions envoyées à '.$record->email)->success()->send();
+                } catch (\Throwable $e) {
+                    report($e);
+                    Notification::make()->title('L’e-mail n’a pas pu partir')->body('Envoyez les questions par WhatsApp avec le menu « … », ou vérifiez les réglages e-mail.')->danger()->send();
+                }
+            });
     }
 
     public static function actionRepondre(): Action
@@ -185,7 +224,7 @@ class MessageResource extends Resource
             ->color('info')
             ->requiresConfirmation(fn (Message $record) => ! $record->evenement_id)
             ->modalHeading('Créer l’événement en brouillon ?')
-            ->modalDescription('Un brouillon est créé avec les infos de la demande (nom, date, lieu, description). Un admin le complète ensuite : affiche, départs, tarifs, puis publication.')
+            ->modalDescription(fn (Message $record) => (DemandeTransport::estPrive($record) ? 'Cette demande ressemble à un trajet privé : un événement ne sert que si des gens doivent réserver leur place sur le site. ' : '').'Un brouillon est créé avec les infos de la demande (nom, date, lieu, description). Un admin le complète ensuite : affiche, départs, tarifs, puis publication.')
             ->modalSubmitActionLabel('Créer le brouillon')
             ->action(function (Message $record, CreerEvenementBrouillon $creer, Component $livewire) {
                 $existait = (bool) $record->evenement_id;

@@ -17,6 +17,8 @@ class SitemapController extends Controller
             ['loc' => route('groupe.demande'), 'changefreq' => 'monthly', 'priority' => '0.8'],
             ['loc' => route('regulier.scolaire'), 'changefreq' => 'monthly', 'priority' => '0.8'],
             ['loc' => route('regulier.personnel'), 'changefreq' => 'monthly', 'priority' => '0.8'],
+            ['loc' => route('groupe.equipes'), 'changefreq' => 'monthly', 'priority' => '0.8'],
+            ...collect([...(\App\Support\TransportVip::actif() ? [route('vip.demande')] : [])])->map(fn ($u) => ['loc' => $u, 'changefreq' => 'monthly', 'priority' => '0.7'])->all(),
             ...collect(\App\Support\TransportGroupe::DESTINATIONS)->keys()
                 ->map(fn ($slug) => ['loc' => route('groupe.destination', $slug), 'changefreq' => 'monthly', 'priority' => '0.7'])->all(),
             ['loc' => route('contact'), 'changefreq' => 'yearly', 'priority' => '0.4'],

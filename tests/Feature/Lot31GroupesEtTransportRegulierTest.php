@@ -87,7 +87,7 @@ class Lot31GroupesEtTransportRegulierTest extends TestCase
 
     public function test_pages_publiques_indexables_avec_donnees_structurees(): void
     {
-        foreach (['/voyage-de-groupe', '/voyage-de-groupe/abidjan-bouake', '/transport-scolaire', '/transport-du-personnel'] as $url) {
+        foreach (['/voyage-de-groupe', '/voyage-de-groupe/abidjan-bouake', '/transport-equipes-sportives', '/transport-scolaire', '/transport-du-personnel'] as $url) {
             $r = $this->get($url)->assertOk();
             $html = $r->getContent();
             $this->assertStringContainsString('<meta name="robots" content="index, follow', $html, $url);
@@ -102,18 +102,31 @@ class Lot31GroupesEtTransportRegulierTest extends TestCase
         $this->get('/voyage-de-groupe/abidjan-bouake')->assertSee('Location de car Abidjan – Bouaké', false)->assertSee('350 km');
         $this->get('/transport-scolaire')->assertSee('Transport scolaire et universitaire à Abidjan');
         $this->get('/transport-du-personnel')->assertSee('Transport du personnel à Abidjan');
+        $this->get('/transport-equipes-sportives')->assertSee('Le transport des équipes et des clubs')->assertSee('Transport des équipes sportives et des clubs à Abidjan');
+        $this->get('/')->assertSee(route('groupe.equipes'))->assertSee('OfferCatalog', false)->assertSee(\App\Support\Seo::DESCRIPTION)->assertSee('id="comment-ca-marche"', false)->assertDontSee('Rechercher un artiste');
+        $this->assertLessThanOrEqual(160, mb_strlen(\App\Support\Seo::DESCRIPTION));
         $this->get('/voyage-de-groupe/abidjan-inconnue')->assertNotFound();
     }
 
     public function test_sitemap_robots_et_liens_du_site(): void
     {
-        $this->get('/sitemap.xml')->assertOk()
+        $this->get('/sitemap.xml')->assertOk()->assertSee(route('groupe.equipes'))
             ->assertSee(route('groupe.demande'))->assertSee(route('regulier.scolaire'))->assertSee(route('regulier.personnel'))
             ->assertSee(route('groupe.destination', 'abidjan-yamoussoukro'));
         $this->get('/robots.txt')->assertSee('Disallow: /voyage-de-groupe/suivi/')->assertSee('Disallow: /transport-regulier/suivi/');
 
         $accueil = $this->get('/')->assertOk();
         $accueil->assertSee(route('groupe.demande'))->assertSee(route('regulier.scolaire'))->assertSee(route('regulier.personnel'))->assertSee('Nos services');
+    }
+
+    public function test_un_club_demande_un_car_pour_un_stade_de_sa_ville(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->get('/transport-equipes-sportives')->assertOk();
+        $page = \Livewire\Livewire::test(\App\Livewire\Groupes\Demande::class)->set('motif', 'sport')->set('ville_arrivee', 'Abidjan')->set('jour', now()->addDays(5)->toDateString())->set('retour_jour', now()->addDays(5)->toDateString())->set('retour_heure', '20:00')
+            ->set('nb_personnes', 25)->set('contact_nom', 'Club Test')->set('contact_tel', '0700000000')->call('envoyer')->assertHasErrors('ville_arrivee');
+        $page->set('lieu_depart', 'Siège, Cocody')->set('lieu_arrivee', 'Stade')->call('envoyer')->assertHasNoErrors();
+        $this->assertSame('sport', \App\Models\VoyageGroupe::sole()->motif);
     }
 
     // ---------- Voyage de groupe ----------

@@ -6,7 +6,7 @@ namespace App\Support;
 final class Services
 {
     /** Présentation de CotaTrans, reprise telle quelle dans tous les e-mails et messages. */
-    public const DESCRIPTION = 'Votre transport en car avec chauffeur, à Abidjan et vers les autres villes de Côte d’Ivoire.';
+    public const DESCRIPTION = 'Votre transport en car avec chauffeur, à Abidjan et vers les autres villes de Côte d’Ivoire : personnel, élèves, équipes et clubs, voyages de groupe, trajets privés et événements.';
 
     public const MISSION = 'Notre mission : vous emmener et vous ramener simplement, pour vos événements comme au quotidien.';
 
@@ -52,6 +52,13 @@ final class Services
                 'pour' => 'Universités, grandes écoles, associations d’étudiants',
                 'points' => ['Navettes calées sur vos horaires de cours', 'Au mois, au trimestre ou à l’année', 'Vacances exclues sur demande'],
                 'ico' => 'flag', 'url' => route('regulier.scolaire', ['pour' => 'universite']), 'devis' => route('regulier.scolaire', ['pour' => 'universite']).'#demande', 'bouton' => 'Demander un devis',
+            ],
+            'equipes' => [
+                'titre' => 'Transport des équipes et des clubs',
+                'court' => 'Votre équipe au stade ou au gymnase, à l’heure, et tous ensemble au retour.',
+                'pour' => 'Clubs, équipes, académies, fédérations, supporters',
+                'points' => ['Matchs à domicile, à l’extérieur et tournois', 'De la place pour les joueurs, le staff et les sacs', 'Aller et retour avec le même véhicule'],
+                'ico' => 'ball', 'url' => route('groupe.equipes'), 'devis' => route('groupe.equipes').'#demande', 'bouton' => 'Demander un devis',
             ],
             'groupe' => [
                 'titre' => 'Voyage de groupe',

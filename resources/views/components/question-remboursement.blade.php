@@ -70,17 +70,23 @@
             <p><b>{{ $qr->titreAvecDate() ?: 'Votre réservation' }}</b><br>Réservation {{ $qr->ref }}, payée {{ number_format($qr->montant, 0, ',', ' ') }} FCFA<br>Votre QR code n’a pas été scanné.</p>
             <p class="err" data-q-erreur role="alert" hidden></p>
             <button type="button" class="btn btn-block" data-q-reponse="voyage">Oui, j’ai voyagé</button>
-            <button type="button" class="btn btn-ghost btn-block" data-q-reponse="oui">Non, et j’ai été remboursé</button>
+            <button type="button" class="btn btn-ghost btn-block" data-q-reponse="oui" data-q-confirme="Confirmez seulement si l’argent est bien arrivé sur votre compte.">Non, et j’ai été remboursé</button>
             <button type="button" class="btn btn-ghost btn-block" data-q-reponse="non">Non, et je ne suis pas remboursé</button>
         @else
             <h2 id="q-remb-titre" tabindex="-1" autofocus>{{ $qr->rembourse_at ? 'Avez-vous bien reçu votre remboursement ?' : 'Avez-vous été remboursé ?' }}</h2>
             <p><b>{{ $qr->titreAvecDate() ?: 'Votre réservation' }}</b><br>Réservation {{ $qr->ref }} annulée<br>Montant : <b>{{ number_format($qr->montant, 0, ',', ' ') }} FCFA</b>@if ($qr->rembourse_at)<br>Envoyé par CotaTrans, noté le {{ $qr->rembourse_at->format('d/m/Y') }}@if ($qr->rembourse_reference)<br>Référence : {{ $qr->rembourse_reference }}@endif @endif</p>
             <p class="err" data-q-erreur role="alert" hidden></p>
-            <button type="button" class="btn btn-block" data-q-reponse="oui">Oui, j’ai reçu l’argent</button>
-            @if ($qr->peutAvoirContinue())<button type="button" class="btn btn-ghost btn-block" data-q-reponse="reste">J’ai continué avec CotaTrans</button>@endif
+            <button type="button" class="btn btn-block" data-q-reponse="oui" data-q-confirme="Confirmez seulement si l’argent est bien arrivé sur votre compte.">Oui, j’ai reçu l’argent</button>
+            @if ($qr->peutAvoirContinue())<button type="button" class="btn btn-ghost btn-block" data-q-reponse="reste" data-q-confirme="Confirmez seulement si vous avez gardé votre voyage : vous ne serez pas remboursé.">J’ai continué avec CotaTrans</button>@endif
             <button type="button" class="btn btn-ghost btn-block" data-q-reponse="non">{{ $qr->rembourse_at ? 'Non, je n’ai rien reçu' : 'Non, pas encore' }}</button>
         @endif
             <button type="button" class="q-plus-tard" data-q-fermer>Fermer</button>
+        </div>
+        <div data-q-verif hidden>
+            <h2 tabindex="-1">Vous confirmez ?</h2>
+            <p data-q-verif-texte></p>
+            <button type="button" class="btn btn-block" data-q-valider>Oui, je confirme</button>
+            <button type="button" class="btn btn-ghost btn-block" data-q-retour>Revenir aux choix</button>
         </div>
         <div data-q-merci hidden>
             <h2 data-q-message role="status"></h2>
@@ -116,7 +122,7 @@
             var d = document.getElementById('question-remb');
             if (!d || d.dataset.pret) return;
             d.dataset.pret = '1';
-            var memoire = 'ct-remb-' + d.dataset.ref, change = false;
+            var memoire = 'ct-remb-' + d.dataset.ref, change = false, choisi = null;
             function vu() { try { return localStorage.getItem(memoire) === '1'; } catch (e) { return false; } }
             function envoyer(url, donnees) {
                 return fetch(url, { method: 'POST', credentials: 'same-origin', keepalive: true, body: JSON.stringify(donnees || {}),
@@ -169,12 +175,22 @@
                 if (e.target.closest('[data-q-fermer]')) return fermer();
                 var sujet = e.target.closest('[data-q-sujet]');
                 if (sujet) return sujet.setAttribute('aria-pressed', sujet.getAttribute('aria-pressed') !== 'true');
-                var b = e.target.closest('[data-q-reponse]');
+                var verif = d.querySelector('[data-q-verif]'), question = d.querySelector('[data-q-question]');
+                if (e.target.closest('[data-q-retour]')) { verif.hidden = true; question.hidden = false; return; }
+                var valide = e.target.closest('[data-q-valider]'), b = valide ? choisi : e.target.closest('[data-q-reponse]');
                 if (!b) return;
+                // Une réponse qui ferme le dossier est toujours demandée deux fois.
+                if (b.dataset.qConfirme && !valide) {
+                    choisi = b;
+                    d.querySelector('[data-q-verif-texte]').textContent = b.dataset.qConfirme;
+                    question.hidden = true; verif.hidden = false; verif.querySelector('h2').focus();
+                    return;
+                }
+                verif.hidden = true; question.hidden = false;
                 var tous = d.querySelectorAll('[data-q-reponse]'), err = d.querySelector('[data-q-erreur]');
                 tous.forEach(function (x) { x.disabled = true; });
                 err.hidden = true;
-                var donnees = { reponse: b.dataset.qReponse }, texte = d.querySelector('[data-q-texte]');
+                var donnees = { reponse: b.dataset.qReponse, confirme: !!valide }, texte = d.querySelector('[data-q-texte]');
                 if (texte) {
                     var sujets = [].map.call(d.querySelectorAll('[data-q-sujet][aria-pressed=true]'), function (x) { return x.dataset.qSujet; }).join(', ');
                     donnees.texte = [sujets, texte.value.trim()].filter(Boolean).join(' : ');

@@ -26,7 +26,7 @@ class RemboursementClientController extends Controller
     {
         $this->verifier($request, $reservation);
         $reponse = $request->validate(['reponse' => ['required', 'in:oui,non,reste']])['reponse'];
-        $reponse === 'reste' ? $continuer->clientDit($reservation, $request->user()) : $action->reponseClient($reservation, $request->user(), $reponse === 'oui');
+        $reponse === 'reste' ? $continuer->clientDit($reservation, $request->user()) : $action->reponseClient($reservation, $request->user(), $reponse === 'oui', $request->boolean('confirme'));
         $r = $reservation->fresh();
         if ($r->rembourse_client === Reservation::RESTE) {
             return response()->json(['rembourse' => false, 'message' => $r->remboursement_a_faire

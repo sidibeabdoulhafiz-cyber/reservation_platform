@@ -3,7 +3,9 @@
 namespace App\Actions\Reservations;
 
 use App\Models\Reservation;
+use App\Models\SortieArgent;
 use App\Models\User;
+use App\Support\Alertes;
 use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
 
@@ -27,9 +29,12 @@ class MarquerRembourse
      * Le client répond lui-même. Pas encore noté : « Oui » le sort de « À rembourser », « Non » l'y garde, signalé.
      * Déjà noté par l'équipe : « Oui » confirme, « Non » ouvre une réclamation (page à part, il ne revient pas dans « À rembourser »).
      */
-    public function reponseClient(Reservation $reservation, User $client, bool $oui): bool
+    public function reponseClient(Reservation $reservation, User $client, bool $oui, bool $confirme = false): bool
     {
         abort_unless((int) $reservation->user_id === (int) $client->getKey(), 403);
+        if (! $oui && $reservation->fresh()?->peutCorrigerReponse()) {
+            return $this->corrigerOui($reservation, $client);
+        }
         $reponse = ['rembourse_client' => $oui ? 'oui' : 'non', 'rembourse_client_at' => now()];
         if (Reservation::whereKey($reservation->getKey())->whereNotNull('rembourse_at')->exists()) {
             $fait = (bool) Reservation::whereKey($reservation->getKey())->whereNotNull('rembourse_at')->whereNull('reclamation_close_at')
@@ -40,10 +45,34 @@ class MarquerRembourse
             $fait = (bool) Reservation::whereKey($reservation->getKey())->where('remboursement_a_faire', true)->whereNull('rembourse_at')->update($reponse);
         }
         if ($fait) {
-            Audit::noter('reservation.remboursement_client', ($oui ? 'Le client confirme avoir été remboursé : ' : 'Le client dit ne pas avoir reçu son remboursement : ').$reservation->ref, $reservation, ['montant' => (int) $reservation->montant], null, $client);
+            Audit::noter('reservation.remboursement_client', ($oui ? 'Le client confirme avoir été remboursé : ' : 'Le client dit ne pas avoir reçu son remboursement : ').$reservation->ref, $reservation, ['montant' => (int) $reservation->montant, 'confirme' => $confirme], null, $client);
         }
 
         return $fait;
+    }
+
+    /**
+     * Le client avait répondu « Oui » et corrige : « Je n'ai rien reçu ». L'équipe est prévenue, aucun argent ne bouge.
+     * « Remboursé » venait de sa seule réponse : retour dans « À rembourser ». Noté par l'équipe, ou relié à une sortie d'argent : réclamation.
+     */
+    private function corrigerOui(Reservation $reservation, User $client): bool
+    {
+        return DB::transaction(function () use ($reservation, $client) {
+            $r = Reservation::whereKey($reservation->getKey())->lockForUpdate()->firstOrFail();
+            if (! $r->peutCorrigerReponse()) {
+                return false;
+            }
+            $seul = $r->rembourse_client_at?->lte($r->rembourse_at)
+                && ! SortieArgent::whereNotNull('reservation_ids')->pluck('reservation_ids')->flatten()->map(fn ($id) => (int) $id)->contains((int) $r->id);
+            Reservation::whereKey($r->id)->update(['rembourse_client' => 'non', 'rembourse_client_at' => now(), 'rembourse_question_at' => now()]
+                + ($seul ? ['rembourse_at' => null, 'remboursement_a_faire' => true] : []));
+            Audit::noter('reservation.remboursement_client', 'Le client corrige sa réponse, il n’a pas reçu son remboursement : '.$r->ref, $r, ['montant' => (int) $r->montant, 'remis_a_rembourser' => $seul], null, $client);
+            DB::afterCommit(fn () => User::where('role', 'admin')->where('actif', true)->get()->each(fn ($u) => rescue(fn () => Alertes::envoyer($u,
+                ($client->name ?: 'Un client').' n’a pas été remboursé', $r->ref.', '.number_format((int) $r->montant, 0, ',', ' ').' FCFA. Il avait répondu « Oui » et corrige sa réponse.',
+                url($seul ? '/admin/remboursements' : '/admin/remboursements-reclames'), ['tag' => 'remb-corrige-'.$r->id]))));
+
+            return true;
+        }, 3);
     }
 
     /** Le client s'est trompé en répondant « Oui » : il revient dans « À rembourser ». La question ne lui est pas reposée. */

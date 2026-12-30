@@ -98,7 +98,7 @@
     </section>
 
     @if ($s === $E::DevisEnvoye)
-        <button type="button" class="cta" wire:click="accepterDevis" wire:loading.attr="disabled">Accepter le devis de {{ $f((int) $t->prix_mensuel) }} FCFA par mois</button>
+        <button type="button" class="cta" wire:click="accepterDevis" wire:confirm="Accepter ce devis de {{ $f((int) $t->prix_mensuel) }} FCFA par mois ?" wire:loading.attr="disabled">Accepter le devis de {{ $f((int) $t->prix_mensuel) }} FCFA par mois</button>
         <p class="hint" style="text-align:center">Le contrat et la facturation mensuelle sont établis ensuite avec vous. Une question ? Indiquez la référence {{ $t->ref }}.</p>
     @endif
 

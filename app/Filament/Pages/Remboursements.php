@@ -56,7 +56,7 @@ class Remboursements extends Page
             Action::make('demander')->label('Faire le point avec les clients')->icon('heroicon-o-envelope')
                 ->visible(fn () => EnvoiRemboursements::demandables()->exists())
                 ->modalHeading('Envoyer l’e-mail « Remboursé, ou avez-vous continué avec nous ? »')
-                ->modalDescription('Chaque client reçoit un lien protégé, rien que pour lui, et répond sans se connecter. « J’ai reçu l’argent » ou « J’ai continué avec CotaTrans » (départ passé) : il sort des remboursements. « Je n’ai rien reçu » après un remboursement noté : il passe dans « Remboursements réclamés ». Les clients dont le voyage est déjà confirmé ne sont pas dans cette liste.')
+                ->modalDescription('Chaque client reçoit un lien protégé, rien que pour lui, et répond sans se connecter. « J’ai reçu l’argent » ou « J’ai continué avec CotaTrans » (départ passé) : il sort des remboursements. « Je n’ai rien reçu » après un remboursement noté : il passe dans « Remboursements réclamés ». Une réponse qui ferme le dossier est toujours confirmée une deuxième fois, et le client peut la corriger. Les clients dont le voyage est déjà confirmé ne sont pas dans cette liste.')
                 ->modalSubmitActionLabel('Valider et envoyer')->modalCancelActionLabel('Fermer')
                 ->schema(function () {
                     $clients = EnvoiRemboursements::demandables()->with('user')->orderBy('id')->get();
